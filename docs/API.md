@@ -243,6 +243,29 @@ the factual comparison result and, when approved by the existing verification
 proof path, the transaction hash and block reference. It does not return
 contractor identity, project narrative, evidence metadata or Passport history.
 
+## Digital Contracts
+
+Digital Contracts are optional foundational records connecting an owning
+CLIENT, the project's currently assigned CONTRACTOR, and the project. They do
+not change project lifecycle or require a contract before milestone execution.
+Each record has a generated unique reference and starts in `DRAFT` status.
+
+`POST /api/v1/contracts` accepts `projectId` and `contractorId`; the authenticated
+CLIENT supplies the client relationship. A CLIENT must own the project, and the
+contractor must be the contractor currently assigned to it. ADMIN may create a
+contract for a project that has an owning client. CONTRACTOR and other roles
+cannot create contracts.
+
+`GET /api/v1/contracts` returns contracts for the authenticated CLIENT or
+CONTRACTOR; ADMIN can read all contracts. `GET /api/v1/contracts/:contractId`
+uses the same party-based access rules and returns 404 for an inaccessible or
+unknown record. Responses use the `{ "data": ..., "meta": {} }` envelope and
+omit the client's raw user ID.
+
+Status values are `DRAFT`, `ACTIVE`, `COMPLETED`, and `CANCELLED`. This phase
+does not add document storage, signing, versioning, contract hashing, or
+blockchain anchoring.
+
 ## Projects
 
 Fields are the Prisma `Project` columns plus the contractor and client display names. No nested

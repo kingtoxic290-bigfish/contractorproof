@@ -1,6 +1,7 @@
 import type { PublicUser } from "../../types/auth";
 import { isRole } from "../../types/roles";
 import { asNullableString, asRequiredString, isPlainRecord } from "../shared/query";
+import { isProjectLifecycleStatus, type ProjectLifecycleStatus } from "../projects/types";
 
 export type { PublicUser };
 
@@ -121,6 +122,7 @@ export type ContractorPassportMilestone = {
 
 export type ContractorPassportProject = {
   id: string;
+  lifecycleStatus?: ProjectLifecycleStatus;
   name: string;
   description: string | null;
   clientId: string | null;
@@ -364,6 +366,9 @@ function parsePassportProject(value: unknown): ContractorPassportProject | null 
     return null;
   }
   const id = asRequiredString(value.id);
+  const lifecycleStatus = isProjectLifecycleStatus(value.lifecycleStatus)
+    ? value.lifecycleStatus
+    : undefined;
   const name = asRequiredString(value.name);
   const description = asNullableString(value.description);
   const clientId = asNullableString(value.clientId);
@@ -420,6 +425,7 @@ function parsePassportProject(value: unknown): ContractorPassportProject | null 
   }
   return {
     id,
+    ...(lifecycleStatus ? { lifecycleStatus } : {}),
     name,
     description,
     clientId,

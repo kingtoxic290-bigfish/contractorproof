@@ -35,11 +35,11 @@ export function ProjectsPage() {
       <PageHeader
         title={isContractor ? "My Assigned Projects" : "Projects"}
         description={isContractor
-          ? "These are projects assigned to you. Open a project to review its milestones and submit evidence."
+          ? "Open a project, review the active milestone, and submit the work evidence required for that stage."
           : isClient
-            ? "Manage your projects, contractor assignments, milestones, and evidence."
+            ? "Review active projects and move directly to the next milestone decision."
             : isAdmin
-              ? "Manage system projects and contractor assignments, and review authorized evidence."
+              ? "Review project activity, contractor assignments, and milestone progress."
               : "Projects available within your authorized oversight scope."}
         actions={
           canCreateProject ? (

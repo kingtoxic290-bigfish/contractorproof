@@ -74,6 +74,34 @@ enum BlockchainEventType {
   VARIATION
 }
 
+enum NotificationType {
+  PROJECT_INVITATION
+  INVITATION_ACCEPTED
+  INVITATION_REJECTED
+  EVIDENCE_SUBMITTED
+  EVIDENCE_REVIEWED
+  EVIDENCE_CORRECTION_REQUIRED
+  MILESTONE_VERIFIED
+  MILESTONE_REJECTED
+  ATTESTATION_COMPLETED
+  PROJECT_COMPLETED
+}
+
+enum ProjectInvitationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+enum ContractStatus {
+  DRAFT
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
 /// Fingerprint compare result. Not a workflow status and not EvidenceStatus.
 enum VerificationStatus {
   MATCH
@@ -98,6 +126,8 @@ model User {
 
   contractor              Contractor?
   ownedProjects           Project[]              @relation("ProjectClient")
+  contracts               Contract[]             @relation("ContractClient")
+  contractVersions        ContractVersion[]      @relation("ContractVersionCreator")
   uploadedEvidence        Evidence[]             @relation("EvidenceUploader")
   createdEvidenceVersions EvidenceVersion[]      @relation("EvidenceVersionCreator")
   attestations            Attestation[]
@@ -115,6 +145,8 @@ model User {
   procurementLinksCreated ProcurementLink[] @relation("ProcurementLinkActor")
   milestoneStatusHistory MilestoneStatusHistory[]
   projectStatusHistory ProjectStatusHistory[] @relation("ProjectStatusHistoryActor")
+  notifications     Notification[]      @relation("NotificationRecipient")
+  sentInvitations   ProjectInvitation[] @relation("ProjectInvitationInviter")
 }
 
 model Contractor {
@@ -135,6 +167,8 @@ model Contractor {
   updatedAt             DateTime  @updatedAt
 
   projects Project[]
+  contracts Contract[]
+  invitations ProjectInvitation[]
 
   /// Append-only regulatory checks. History is never overwritten.
   crbVerifications CrbVerification[]
@@ -283,14 +317,55 @@ model Project {
   updatedAt             DateTime   @updatedAt
 
   milestones           Milestone[]
+  contracts            Contract[]
   verificationPolicies VerificationPolicy[]
   variations           ContractVariation[]
   blockchainEvents     BlockchainEvent[]
+  notifications        Notification[]
+  invitations          ProjectInvitation[]
 
   @@index([contractorId])
   @@index([clientId])
   @@index([nestContractReference])
   @@index([ocid])
+}
+
+model Contract {
+  id           String         @id @default(uuid())
+  reference    String         @unique
+  clientId     String
+  client       User           @relation("ContractClient", fields: [clientId], references: [id], onDelete: Restrict)
+  contractorId String
+  contractor   Contractor     @relation(fields: [contractorId], references: [id], onDelete: Restrict)
+  projectId    String
+  project      Project        @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  status       ContractStatus @default(DRAFT)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  versions ContractVersion[]
+
+  @@index([clientId])
+  @@index([contractorId])
+  @@index([projectId])
+  @@index([status])
+}
+
+model ContractVersion {
+  id           String   @id @default(uuid())
+  contractId   String
+  contract     Contract @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  versionNumber Int
+  content      String
+  contentHash  String
+  createdById  String?
+  createdBy    User?    @relation("ContractVersionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+
+  @@unique([contractId, versionNumber])
+  @@index([contractId])
+  @@index([contentHash])
+  @@index([createdById])
 }
 
 model VerificationPolicy {
@@ -327,6 +402,7 @@ model Milestone {
   disputes     Dispute[]
   corrections  Correction[]
   variations   ContractVariation[]
+  notifications Notification[]
 
   @@index([projectId])
   @@index([policyId])
@@ -359,6 +435,7 @@ model Evidence {
   corrections  Correction[]
   variations   ContractVariation[]
   disputes     Dispute[]
+  notifications Notification[]
 
   /// Uniqueness of the *current* hash on a milestone. Historical hashes live on EvidenceVersion.
   @@unique([milestoneId, sha256])
@@ -662,5 +739,50 @@ model AuditLog {
 
   @@index([userId])
   @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model Notification {
+  id              String           @id @default(uuid())
+  recipientUserId String
+  recipient       User             @relation("NotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  type            NotificationType
+  title           String
+  message         String
+  readAt          DateTime?
+  createdAt       DateTime         @default(now())
+
+  projectId    String?
+  project      Project?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  milestoneId  String?
+  milestone    Milestone?  @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  evidenceId   String?
+  evidence     Evidence?   @relation(fields: [evidenceId], references: [id], onDelete: SetNull)
+
+  @@index([recipientUserId])
+  @@index([recipientUserId, readAt])
+  @@index([createdAt])
+}
+
+model ProjectInvitation {
+  id                  String                @id @default(uuid())
+  projectId           String
+  project             Project               @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  contractorId        String
+  contractor          Contractor            @relation(fields: [contractorId], references: [id], onDelete: Restrict)
+  invitedByUserId     String
+  invitedBy           User                  @relation("ProjectInvitationInviter", fields: [invitedByUserId], references: [id], onDelete: Restrict)
+  email               String
+  tokenHash           String                @unique
+  status              ProjectInvitationStatus @default(PENDING)
+  expiresAt           DateTime
+  acceptedAt          DateTime?
+  rejectedAt          DateTime?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  @@index([projectId])
+  @@index([contractorId])
+  @@index([status])
   @@index([createdAt])
 }

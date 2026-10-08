@@ -1,4 +1,5 @@
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getContractorPassport,
@@ -41,7 +42,7 @@ function signIn() {
 
 const verifiedProject = () => {
   const base = contractorPassportFixture();
-  return base.projects[0];
+  return { ...base.projects[0], lifecycleStatus: "COMPLETED" as const };
 };
 
 function activeProject() {
@@ -50,6 +51,7 @@ function activeProject() {
     ...project,
     id: "project-2",
     name: "Culvert works",
+    lifecycleStatus: "IN_PROGRESS",
     milestoneStatus: {
       total: 1,
       byStatus: { PENDING: 0, IN_PROGRESS: 1, PENDING_VERIFICATION: 0, VERIFIED: 0, REJECTED: 0 },
@@ -99,35 +101,34 @@ describe("passport verified history and active projects", () => {
     vi.mocked(getContractorPassport).mockResolvedValue(passportWithSplit());
     renderApp("/contractors/c1/passport");
 
-    const history = await screen.findByRole("region", { name: "Verified history" });
-    const active = screen.getByRole("region", { name: "Active projects" });
+    const history = await screen.findByRole("region", { name: "Completed verified project history" });
+    const active = screen.getByRole("region", { name: "Current / active projects" });
+    const user = userEvent.setup();
+    await user.click(within(history).getByText("Technical & Audit Details"));
+    await user.click(within(active).getByText("Technical & Audit Details"));
 
     // Each project appears under exactly one heading.
     expect(within(history).getByRole("heading", { name: "Bridge deck" })).toBeInTheDocument();
     expect(within(active).getByRole("heading", { name: "Culvert works" })).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Open project Passport" })).toHaveLength(2);
+    expect(screen.getAllByRole("link", { name: "View project" })).toHaveLength(2);
   });
 
   it("states that verified history rests only on milestone verification", async () => {
     vi.mocked(getContractorPassport).mockResolvedValue(passportWithSplit());
     renderApp("/contractors/c1/passport");
 
-    const history = await screen.findByRole("region", { name: "Verified history" });
+    const history = await screen.findByRole("region", { name: "Completed verified project history" });
 
-    expect(
-      within(history).getByText(/every milestone it owns has status VERIFIED/i),
-    ).toBeInTheDocument();
-    const active = screen.getByRole("region", { name: "Active projects" });
-    expect(
-      within(active).getByText(/still in progress, awaiting review/i),
-    ).toBeInTheDocument();
+    expect(within(history).getByText(/recorded as completed after all recorded milestones were verified/i)).toBeInTheDocument();
+    const active = screen.getByRole("region", { name: "Current / active projects" });
+    expect(within(active).getByText(/whose recorded lifecycle is not yet completed/i)).toBeInTheDocument();
   });
 
   it("never presents a rating, rank or recommendation", async () => {
     vi.mocked(getContractorPassport).mockResolvedValue(passportWithSplit());
     renderApp("/contractors/c1/passport");
 
-    await screen.findByRole("region", { name: "Verified history" });
+    await screen.findByRole("region", { name: "Completed verified project history" });
     expect(
       screen.queryByText(/Trust Score|reputation score|ranked|recommended contractor|star rating/i),
     ).not.toBeInTheDocument();
@@ -140,8 +141,8 @@ describe("passport verified history and active projects", () => {
     renderApp("/contractors/c1/passport");
 
     expect(await screen.findByRole("heading", { name: "Bridge deck" })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Verified history" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Active projects" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Project history with incomplete lifecycle data" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Current / active projects" })).toBeInTheDocument();
   });
 });
 

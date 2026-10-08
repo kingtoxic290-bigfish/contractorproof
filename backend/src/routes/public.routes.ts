@@ -2,6 +2,7 @@ import { Router } from "express";
 import { createPublicVerification } from "../controllers/publicVerify.controller";
 import { requireMultipartFile } from "../http/multipart";
 import { sendData } from "../http/envelope";
+import { publicInvitationRouter } from "./public.invitation.routes";
 
 export const publicRouter = Router();
 
@@ -15,3 +16,4 @@ publicRouter.get("/verify", (_req, res) => {
 });
 
 publicRouter.post("/verify", requireMultipartFile, createPublicVerification);
+publicRouter.use("/invitations", publicInvitationRouter);

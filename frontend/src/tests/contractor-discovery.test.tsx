@@ -42,26 +42,27 @@ function signInAs(role: "CLIENT" | "CONTRACTOR" | "AUDITOR") {
   });
 }
 
-async function searchFor(user: ReturnType<typeof userEvent.setup>, registrationNumber: string) {
-  await user.type(await screen.findByLabelText("Search by CRB Registration Number"), registrationNumber);
+async function searchFor(user: ReturnType<typeof userEvent.setup>, searchTerm: string) {
+  await user.type(await screen.findByLabelText("Search using the contractor's name or CRB Registration Number."), searchTerm);
   await user.click(screen.getByRole("button", { name: "Search" }));
 }
 
-describe("contractor discovery by CRB Registration Number", () => {
+describe("contractor discovery by name or CRB Registration Number", () => {
   beforeEach(() => {
     signInAs("CLIENT");
     vi.mocked(listContractors).mockResolvedValue([]);
     vi.mocked(searchContractorsByCrbRegistrationNumber).mockResolvedValue([]);
   });
 
-  it("states that the search key is the CRB Registration Number", async () => {
+  it("explains name or CRB search and the future integration purpose without claiming verification", async () => {
     renderApp("/contractors");
     expect(
-      await screen.findByRole("textbox", { name: "Search by CRB Registration Number" }),
+      await screen.findByRole("textbox", { name: "Search using the contractor's name or CRB Registration Number." }),
     ).toBeInTheDocument();
     expect(
-      screen.getAllByText(/does not replace or verify CRB registration/i).length,
+      screen.getAllByText(/intended regulatory identifier for future integration/i).length,
     ).toBeGreaterThan(0);
+    expect(screen.queryByText(/CRB Verified|verified by CRB|live CRB lookup|official CRB result/i)).not.toBeInTheDocument();
   });
 
   // The public landing page hands the number over in the URL, because this
@@ -71,9 +72,19 @@ describe("contractor discovery by CRB Registration Number", () => {
     renderApp("/contractors?crb=CRB%2F1234%2F2024");
 
     const field = await screen.findByRole("textbox", {
-      name: "Search by CRB Registration Number",
+      name: "Search using the contractor's name or CRB Registration Number.",
     });
     expect(field).toHaveValue("CRB/1234/2024");
+    expect(searchContractorsByCrbRegistrationNumber).not.toHaveBeenCalled();
+  });
+
+  it("prefills a contractor name from the landing-page hand-off without searching", async () => {
+    renderApp("/contractors?q=Harbor%20Works");
+
+    const field = await screen.findByRole("textbox", {
+      name: "Search using the contractor's name or CRB Registration Number.",
+    });
+    expect(field).toHaveValue("Harbor Works");
     expect(searchContractorsByCrbRegistrationNumber).not.toHaveBeenCalled();
   });
 
@@ -81,7 +92,7 @@ describe("contractor discovery by CRB Registration Number", () => {
     renderApp("/contractors");
 
     const field = await screen.findByRole("textbox", {
-      name: "Search by CRB Registration Number",
+      name: "Search using the contractor's name or CRB Registration Number.",
     });
     expect(field).toHaveValue("");
   });
@@ -96,9 +107,28 @@ describe("contractor discovery by CRB Registration Number", () => {
     expect((await screen.findAllByText("Harbor Works Ltd")).length).toBeGreaterThan(0);
     expect(screen.getByText("CRB-204")).toBeInTheDocument();
     expect(searchContractorsByCrbRegistrationNumber).toHaveBeenCalledWith("CRB-204");
-    expect(
-      screen.getByRole("link", { name: "Open Contractor Passport" }),
-    ).toHaveAttribute("href", "/contractors/c1/passport");
+    expect(screen.getByRole("link", { name: "View Contractor Passport" })).toHaveAttribute("href", "/contractors/c1/passport");
+    expect(screen.getByText(/ContractorProof record/)).toBeInTheDocument();
+  });
+
+  it("searches using an exact or partial contractor name and returns matching recorded records", async () => {
+    vi.mocked(searchContractorsByCrbRegistrationNumber).mockResolvedValue([harbor]);
+    const user = userEvent.setup();
+    renderApp("/contractors");
+    await searchFor(user, "Harbor");
+
+    expect(await screen.findByRole("heading", { name: "Harbor Works Ltd" })).toBeInTheDocument();
+    expect(searchContractorsByCrbRegistrationNumber).toHaveBeenCalledWith("Harbor");
+  });
+
+  it("submits CRB searches without changing the search term", async () => {
+    vi.mocked(searchContractorsByCrbRegistrationNumber).mockResolvedValue([harbor]);
+    const user = userEvent.setup();
+    renderApp("/contractors");
+    await searchFor(user, "CRB-204");
+
+    expect(await screen.findByRole("heading", { name: "Harbor Works Ltd" })).toBeInTheDocument();
+    expect(screen.getByText("CRB-204")).toBeInTheDocument();
   });
 
   it("trims the registration number before searching", async () => {
@@ -124,6 +154,17 @@ describe("contractor discovery by CRB Registration Number", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/CRB-000/)).toBeInTheDocument();
     // An empty result is not an error, and it is not presented as a failure.
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("shows the same no-result state for an unmatched contractor name", async () => {
+    vi.mocked(searchContractorsByCrbRegistrationNumber).mockResolvedValue([]);
+    const user = userEvent.setup();
+    renderApp("/contractors");
+    await searchFor(user, "Unknown Builder");
+
+    expect(await screen.findByText("No matching ContractorProof contractor.")).toBeInTheDocument();
+    expect(screen.getByText(/Unknown Builder/)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -167,7 +208,7 @@ describe("contractor discovery by CRB Registration Number", () => {
     await user.click(screen.getByRole("button", { name: "Clear search" }));
     expect(screen.queryByText("Harbor Works Ltd")).not.toBeInTheDocument();
 
-    await user.clear(screen.getByLabelText("Search by CRB Registration Number"));
+    await user.clear(screen.getByLabelText("Search using the contractor's name or CRB Registration Number."));
     await searchFor(user, "CRB-999");
     await screen.findByRole("button", { name: "Clear search" });
     expect(searchContractorsByCrbRegistrationNumber).toHaveBeenLastCalledWith("CRB-999");
@@ -180,11 +221,11 @@ describe("discovery states leave no blank screen", () => {
     vi.mocked(listContractors).mockResolvedValue([]);
   });
 
-  it("prompts for a CRB number before anything has been searched", async () => {
+  it("prompts for a name or CRB number before anything has been searched", async () => {
     renderApp("/contractors");
 
     expect(
-      await screen.findByText(/Enter a CRB Registration Number to find a contractor/i),
+      await screen.findByText(/Enter a contractor name or CRB Registration Number/i),
     ).toBeInTheDocument();
   });
 
@@ -202,7 +243,7 @@ describe("discovery states leave no blank screen", () => {
     ).toBeInTheDocument();
   });
 
-  it("still explains CRB's authority after an unknown number", async () => {
+  it("still explains the CRB integration boundary after an unknown search", async () => {
     vi.mocked(searchContractorsByCrbRegistrationNumber).mockResolvedValue([]);
 
     const user = userEvent.setup();
@@ -210,7 +251,7 @@ describe("discovery states leave no blank screen", () => {
     await searchFor(user, "CRB-000");
 
     expect(
-      await screen.findByText(/does not replace CRB registration/i),
+      await screen.findByText(/does not connect to CRB/i),
     ).toBeInTheDocument();
   });
 });

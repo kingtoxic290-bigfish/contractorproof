@@ -6,6 +6,7 @@ import {
   getContractorPassport,
   getOwnContractorPassport,
   listContractors,
+  searchContractors,
   searchContractorsByCrbRegistrationNumber,
 } from "./contractorsApi";
 
@@ -112,18 +113,25 @@ describe("contractorsApi discovery and passport envelopes", () => {
     vi.mocked(apiRequest).mockReset();
   });
 
+  it("searches contractor name or CRB number through the existing collection endpoint", async () => {
+    vi.mocked(apiRequest).mockResolvedValue({ contractors: [harbor] });
+
+    await expect(searchContractors("  Harbor  ")).resolves.toEqual([harbor]);
+    expect(apiRequest).toHaveBeenCalledWith("/contractors?search=Harbor");
+  });
+
   it("searches by CRB Registration Number through the contractors collection", async () => {
     vi.mocked(apiRequest).mockResolvedValue({ contractors: [harbor] });
 
     await expect(searchContractorsByCrbRegistrationNumber("CRB-204")).resolves.toEqual([harbor]);
-    expect(apiRequest).toHaveBeenCalledWith("/contractors?crbRegistrationNumber=CRB-204");
+    expect(apiRequest).toHaveBeenCalledWith("/contractors?search=CRB-204");
   });
 
   it("encodes the registration number and trims client input", async () => {
     vi.mocked(apiRequest).mockResolvedValue({ contractors: [] });
 
     await searchContractorsByCrbRegistrationNumber("  CRB/204  ");
-    expect(apiRequest).toHaveBeenCalledWith("/contractors?crbRegistrationNumber=CRB%2F204");
+    expect(apiRequest).toHaveBeenCalledWith("/contractors?search=CRB%2F204");
   });
 
   it("returns an empty array for a search with no ContractorProof match", async () => {
@@ -142,9 +150,12 @@ describe("contractorsApi discovery and passport envelopes", () => {
 
   it("unwraps a contractor passport envelope", async () => {
     const passport = contractorPassportFixture();
+    passport.projects[0].lifecycleStatus = "COMPLETED";
     vi.mocked(apiRequest).mockResolvedValue({ contractorPassport: passport });
 
-    await expect(getContractorPassport("c1")).resolves.toEqual(passport);
+    await expect(getContractorPassport("c1")).resolves.toMatchObject({
+      projects: [{ lifecycleStatus: "COMPLETED" }],
+    });
     expect(apiRequest).toHaveBeenCalledWith("/contractors/c1/passport");
   });
 

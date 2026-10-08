@@ -1,8 +1,12 @@
 import { screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { authApi } from "../services/api/auth";
 import { loadDashboard } from "../pages/dashboardApi";
 import { renderApp, seedSession } from "./renderApp";
+import { buildCrumbs } from "../components/navigation/Breadcrumbs";
+import { visibleNavItems } from "../components/navigation/navConfig";
+import { i18n } from "../i18n";
 
 vi.mock("../services/api/auth", () => ({
   authApi: {
@@ -25,9 +29,28 @@ vi.mock("../services/api/client", async (importOriginal) => {
 });
 
 describe("navigation", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    localStorage.clear();
+    localStorage.setItem("contractorproof-language", "en");
+    await i18n.changeLanguage("en");
     seedSession();
     vi.mocked(loadDashboard).mockResolvedValue([]);
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await i18n.changeLanguage("en");
+    localStorage.clear();
+  });
+
+  it("links the milestone breadcrumb back to milestone detail on its review route", () => {
+    const crumbs = buildCrumbs("/milestones/22222222-2222-4222-8222-222222222222/review");
+
+    expect(crumbs[1]).toMatchObject({
+      label: "Milestone",
+      to: "/milestones/22222222-2222-4222-8222-222222222222",
+    });
+    expect(crumbs[2]).toMatchObject({ label: "Review Evidence" });
   });
 
   it("renders application navigation for an authenticated auditor", async () => {
@@ -42,7 +65,9 @@ describe("navigation", () => {
 
     expect(await screen.findByRole("heading", { name: "Operations Dashboard" })).toBeInTheDocument();
     expect(screen.getAllByRole("navigation", { name: "Application" }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("link", { name: /Verification/i }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: /^Home$/i })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: /^Dashboard$/i })).toHaveAttribute("href", "/dashboard");
+    expect(screen.getAllByRole("link", { name: /Project History/i }).length).toBeGreaterThan(0);
     expect(screen.queryByRole("link", { name: /Audit trail/i })).not.toBeInTheDocument();
   });
 
@@ -58,20 +83,18 @@ describe("navigation", () => {
 
     expect(await screen.findByRole("heading", { name: "Contractor Work Dashboard" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Audit trail/i })).not.toBeInTheDocument();
-    // Contractor navigation names the same scope as the projects page: assigned
-    // work, not ownership.
-    expect(screen.getByRole("link", { name: /My Assigned Projects/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Home$/i })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: /^Dashboard$/i })).toHaveAttribute("href", "/dashboard");
+    expect(screen.getByRole("link", { name: /^Projects$/i })).toBeInTheDocument();
+    expect(visibleNavItems("CONTRACTOR").find((item) => item.to === "/passports")?.label).toBe("Project History");
     expect(screen.queryByRole("link", { name: /Create Project/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /^Contractors/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Verification/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Variations/i })).not.toBeInTheDocument();
-    // The backend grants CORRECTION_READ / DISPUTE_READ to contractors for their
-    // own records, so these pages are reachable rather than hidden.
-    expect(screen.getByRole("link", { name: /Corrections/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Disputes/i })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Corrections|Disputes/i })).not.toBeInTheDocument();
   });
 
-  it("shows project management navigation to clients", async () => {
+  it("shows English and Kiswahili client navigation and persists explicit switches", async () => {
     vi.mocked(authApi.me).mockResolvedValue({
       id: "client-1",
       email: "client@example.com",
@@ -81,12 +104,31 @@ describe("navigation", () => {
     renderApp("/dashboard");
 
     expect(await screen.findByRole("heading", { name: "Project Management Dashboard" })).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: /Create Project/i })).toHaveLength(2);
-    expect(screen.getByRole("link", { name: /Contractors/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Verification/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Home$/i })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: /^Dashboard$/i })).toHaveAttribute("href", "/dashboard");
+    expect(screen.getAllByRole("link", { name: /Create Project/i })).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Find a Contractor" })).toHaveAttribute("href", "/contractors");
+    expect(screen.getByRole("link", { name: /Project History/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Home" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Dashboard" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Projects" })).toBeInTheDocument();
+
+    const selector = screen.getByRole("combobox", { name: "Select language" });
+    const user = userEvent.setup();
+    await user.selectOptions(selector, "sw");
+    expect(await screen.findByRole("link", { name: "Nyumbani" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Dashibodi" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Miradi" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Tafuta Mkandarasi" })).toBeInTheDocument();
+    expect(localStorage.getItem("contractorproof-language")).toBe("sw");
+
+    await user.selectOptions(selector, "en");
+    expect(await screen.findByRole("link", { name: "Home" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Dashboard" })).toBeInTheDocument();
+    expect(localStorage.getItem("contractorproof-language")).toBe("en");
   });
 
-  it.each(["AUDITOR", "PROCUREMENT_OFFICER"] as const)("allows %s to reach verification", async (role) => {
+  it.each(["AUDITOR", "PROCUREMENT_OFFICER"] as const)("allows %s to reach project history", async (role) => {
     vi.mocked(authApi.me).mockResolvedValue({
       id: "reviewer-1",
       email: "reviewer@example.com",
@@ -94,10 +136,12 @@ describe("navigation", () => {
       role,
     });
 
-    renderApp("/verification");
+    renderApp("/passports");
 
-    expect(await screen.findByRole("heading", { name: "Verification" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Verification/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Project Passports" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Home$/i })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: /^Dashboard$/i })).toHaveAttribute("href", "/dashboard");
+    expect(screen.getByRole("link", { name: /Project History/i })).toBeInTheDocument();
   });
 
   it("shows public verification without authenticated project navigation", async () => {

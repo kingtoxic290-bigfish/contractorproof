@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { apiRequest } from "../../../services/api/client";
+import { apiRequest, apiRequestBlob } from "../../../services/api/client";
 import { evidenceRecord } from "../../../tests/fixtures";
 import {
   listEvidence,
   listEvidenceByMilestone,
   listEvidenceByProject,
+  getEvidenceFile,
   uploadEvidence,
 } from "./evidenceApi";
 
 vi.mock("../../../services/api/client", () => ({
   apiRequest: vi.fn(),
+  apiRequestBlob: vi.fn(),
 }));
 
 const site = evidenceRecord({
@@ -20,6 +22,7 @@ const site = evidenceRecord({
 describe("evidenceApi envelopes", () => {
   beforeEach(() => {
     vi.mocked(apiRequest).mockReset();
+    vi.mocked(apiRequestBlob).mockReset();
   });
 
   it("unwraps a data.evidence collection envelope", async () => {
@@ -80,6 +83,24 @@ describe("evidenceApi envelopes", () => {
       method: "POST",
       body: expect.any(FormData),
     });
+  });
+
+  it("retrieves the selected evidence file through the authenticated file endpoint", async () => {
+    const evidenceId = "11111111-1111-4111-8111-111111111111";
+    const file = new Blob(["stored bytes"], { type: "image/jpeg" });
+    vi.mocked(apiRequestBlob).mockResolvedValue(file);
+
+    await expect(getEvidenceFile(evidenceId, "inline")).resolves.toBe(file);
+    expect(apiRequestBlob).toHaveBeenCalledWith(
+      `/evidence/${evidenceId}/file?disposition=inline`,
+    );
+  });
+
+  it("does not request a file with an invalid evidence identifier", async () => {
+    await expect(getEvidenceFile("not-a-uuid", "attachment")).rejects.toThrow(
+      "A valid evidence identifier is required to retrieve a file.",
+    );
+    expect(apiRequestBlob).not.toHaveBeenCalled();
   });
 
   it("rejects malformed persisted status, hash, and version data", async () => {

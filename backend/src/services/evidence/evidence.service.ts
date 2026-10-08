@@ -2,11 +2,13 @@ import { Prisma } from "@prisma/client";
 import { evidenceRepository } from "../../repositories/evidence.repository";
 import { evidenceVersionRepository } from "../../repositories/evidenceVersion.repository";
 import { projectRepository } from "../../repositories/project.repository";
+import { prisma } from "../../repositories/prisma";
 import { RepositoryError } from "../../repositories/errors";
 import type { StorageService } from "../storage/StorageService";
 import { localStorageService } from "../storage/LocalFilesystemStorageService";
 import { EVIDENCE_ERROR_CODES, EvidenceError } from "./errors";
 import { hashEvidenceBytes } from "./hash";
+import { workflowNotificationService } from "../workflowNotification.service";
 import type {
   AppendEvidenceInput,
   EvidenceBytes,
@@ -105,7 +107,7 @@ export class EvidenceService {
       throw new EvidenceError(EVIDENCE_ERROR_CODES.MILESTONE_NOT_FOUND, "milestone not found");
     }
 
-    return this.persistAfterStore({
+    const result = await this.persistAfterStore({
       fileName: validated.fileName,
       mimeType: validated.mimeType,
       buffer: input.buffer,
@@ -121,6 +123,20 @@ export class EvidenceService {
           createdById: uploadedById,
         }),
     });
+
+    const milestoneRecord = await projectRepository.getMilestoneById(milestoneId);
+    const project = milestoneRecord ? await projectRepository.getProjectById(milestoneRecord.projectId) : null;
+    if (project?.client) {
+      await workflowNotificationService.evidenceSubmitted({
+        evidenceId: result.id,
+        milestoneId: result.milestoneId,
+        projectId: project.id,
+        fileName: result.fileName,
+        uploadedById,
+      });
+    }
+
+    return result;
   }
 
   async appendVersion(input: AppendEvidenceInput): Promise<EvidenceView> {

@@ -7,6 +7,7 @@ import { ApiError } from "../http/errors";
 import { ATTEST_ROLES, type PublicUser } from "../types";
 import { assertCanReadProject, attestationListWhere } from "./access.service";
 import { proofService, type ProofView } from "./proof.service";
+import { workflowNotificationService } from "./workflowNotification.service";
 
 export const ATTEST_ERROR_CODES = {
   CONTRACTOR_ATTEST_FORBIDDEN: "CONTRACTOR_ATTEST_FORBIDDEN",
@@ -152,6 +153,19 @@ export const attestationService = {
         evidenceVersionId: evidence.currentVersionId,
         evidenceHash: evidence.sha256,
       });
+
+      try {
+        await workflowNotificationService.evidenceReviewed({
+          evidenceId: evidence.id,
+          milestoneId: milestone.id,
+          projectId: project.id,
+          decision: input.decision,
+          evidenceFileName: evidence.fileName,
+        });
+      } catch (cause) {
+        console.error("workflow notification failed", cause);
+      }
+
       return {
         attestation: toAttestationView(row),
         proof: anchored.attestationProof,

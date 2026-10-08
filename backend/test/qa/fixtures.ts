@@ -189,6 +189,17 @@ export async function cleanupQaUsers(): Promise<void> {
   await prisma.contractVariation.deleteMany({
     where: { project: { contractor: { userId: { in: ids } } } },
   });
+  await prisma.contractVersion.deleteMany({
+    where: { contract: { OR: [{ clientId: { in: ids } }, { project: { contractor: { userId: { in: ids } } } }] } },
+  });
+  await prisma.contract.deleteMany({
+    where: {
+      OR: [
+        { clientId: { in: ids } },
+        { project: { contractor: { userId: { in: ids } } } },
+      ],
+    },
+  });
   await prisma.attestation.deleteMany({
     where: { milestone: { project: { contractor: { userId: { in: ids } } } } },
   });

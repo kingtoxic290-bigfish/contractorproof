@@ -15,6 +15,7 @@ export type DashboardActivity = {
 export type DashboardAttention = {
   id: string;
   projectId: string;
+  milestoneId: string;
   evidenceId: string;
   status: VerificationState;
 };
@@ -129,24 +130,22 @@ export function getRecentActivity(
 
 export function getDashboardAttention(passports: DashboardProjectPassport[]): DashboardAttention[] {
   return passports.flatMap((passport) =>
-    passport.milestones.flatMap((milestone) =>
-      milestone.evidence.flatMap((evidence) =>
-        evidence.versions.flatMap((version) =>
-          version.verifications
-            .filter((verification) =>
-              verification.status === "MISMATCH" ||
-              verification.status === "PENDING" ||
-              verification.status === "UNAVAILABLE",
-            )
-            .map((verification) => ({
-              id: verification.id,
-              projectId: passport.project.id,
-              evidenceId: evidence.id,
-              status: verification.status,
-            })),
-        ),
-      ),
-    ),
+    passport.milestones.flatMap((milestone) => {
+      if (milestone.status !== "PENDING_VERIFICATION") return [];
+      const evidence = [...milestone.evidence]
+        .filter((record) => record.status === "PENDING_VERIFICATION")
+        .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))[0];
+      if (!evidence) return [];
+      const latestVersion = evidence.versions[evidence.versions.length - 1];
+      const latestVerification = latestVersion?.verifications[latestVersion.verifications.length - 1];
+      return [{
+        id: evidence.id,
+        projectId: passport.project.id,
+        milestoneId: milestone.id,
+        evidenceId: evidence.id,
+        status: latestVerification?.status ?? "PENDING",
+      }];
+    }),
   );
 }
 

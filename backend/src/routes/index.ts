@@ -16,6 +16,9 @@ import { blockchainRouter } from "./blockchain.routes";
 import { publicRouter } from "./public.routes";
 import { nestRouter } from "./nest.routes";
 import { procurementRouter } from "./procurement.routes";
+import { notificationsRouter } from "./notifications.routes";
+import { invitationsRouter } from "./invitations.routes";
+import { contractsRouter } from "./contracts.routes";
 
 export const apiRouter = Router();
 
@@ -38,3 +41,6 @@ apiRouter.use("/public", publicRouter);
 // The old unaudited /integrations/crb/:registrationNumber lookup was removed.
 apiRouter.use("/integrations/nest", nestRouter);
 apiRouter.use("/procurement", procurementRouter);
+apiRouter.use("/notifications", notificationsRouter);
+apiRouter.use("/invitations", invitationsRouter);
+apiRouter.use("/contracts", contractsRouter);

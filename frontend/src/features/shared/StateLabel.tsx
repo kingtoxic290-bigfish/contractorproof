@@ -15,7 +15,7 @@ export function StateLabel({ value, className }: { value: string; className?: st
   return (
     <span
       className={cn(
-        "inline-flex max-w-full items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold",
+        "inline-flex max-w-full items-center gap-1.5 rounded-full border px-2 py-0.5 text-sm font-semibold",
         known ? tone : "border-stone-300 bg-stone-50 text-stone-700",
         className,
       )}

@@ -36,7 +36,7 @@ const STATUS_MEANINGS: Record<string, string> = {
   PENDING: "Work has not started on this milestone.",
   IN_PROGRESS: "The assigned contractor is executing this milestone.",
   PENDING_VERIFICATION:
-    "Evidence has been submitted and is awaiting a recorded verification result and client review.",
+    "Evidence has been submitted and is waiting for client review.",
   VERIFIED: "This milestone passed verification and client review.",
   REJECTED:
     "The recorded submission was rejected. Rework and a new evidence version are required.",
@@ -62,7 +62,7 @@ export function milestoneNextStep(
       case "PENDING":
         return "Next step: start the milestone to record that work has begun.";
       case "IN_PROGRESS":
-        return "Next step: upload evidence for this milestone, then submit it for verification.";
+        return "Next step: upload evidence for this milestone, then submit it for client review.";
       case "REJECTED":
         return "Next step: review the recorded outcome, rework the milestone, upload a new evidence version, then submit it for verification again.";
       case "PENDING_VERIFICATION":
@@ -91,7 +91,7 @@ export function milestoneNextStep(
 
 export function MilestoneStatusBadge({ status }: { status: string }) {
   return (
-    <span className="inline-flex items-center rounded border border-stone-300 bg-stone-50 px-2 py-0.5 text-xs font-medium text-stone-800">
+    <span className="inline-flex items-center rounded border border-stone-300 bg-stone-50 px-2.5 py-1 text-sm font-medium text-stone-800">
       {milestoneStatusLabel(status)}
     </span>
   );
@@ -132,15 +132,17 @@ export function MilestoneHistoryTimeline({
 }: {
   entries: MilestoneStatusHistoryEntry[];
 }) {
-  if (entries.length === 0) {
+  const list = Array.isArray(entries) ? entries : [];
+
+  if (list.length === 0) {
     return (
       <p className="text-sm text-stone-600">No recorded status history for this milestone yet.</p>
     );
   }
 
-return (
+  return (
     <ol className="space-y-3">
-      {entries.map((entry) => {
+      {list.map((entry) => {
         const recorded = formatDateTime(entry.createdAt) ?? entry.createdAt;
         return (
           <li key={entry.id} className="border-l-2 border-stone-200 pl-3">
@@ -185,10 +187,12 @@ export function MilestoneExecutionSummary({
   milestone,
   history,
   historyStatus,
+  readOnly = false,
 }: {
   milestone: Pick<PublicMilestone, "id" | "name" | "status">;
   history: MilestoneStatusHistoryEntry[];
   historyStatus: QueryStatus;
+  readOnly?: boolean;
 }) {
   const { hasRole } = useAuth();
   const evidence = useEvidence(milestone.id, undefined, true);
@@ -199,6 +203,7 @@ export function MilestoneExecutionSummary({
   const verificationStatus = latest?.verificationStatus ?? "PENDING";
   const evidenceStatus = latest?.status ?? "NO_EVIDENCE";
   const counts = workflow.data;
+  const hasHistory = Array.isArray(history) && history.length > 0;
   // Until the request has actually succeeded, the count is unknown rather than
   // zero.
   const evidenceCount = isUnloaded(evidence.status) ? "—" : records.length;
@@ -240,7 +245,7 @@ export function MilestoneExecutionSummary({
       </dl>
 
       <div>
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+        <h3 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
           Recorded review events
         </h3>
         {workflow.status === "loading" ? (
@@ -252,19 +257,14 @@ export function MilestoneExecutionSummary({
         ) : counts ? (
           <dl className="mt-1 grid gap-3 text-xs sm:grid-cols-3">
             <Count label="Client approvals" value={counts.approvedAttestations} />
-            <Count
-              label="Corrections requested"
-              value={counts.corrections}
-              />
-            <Count label="Disputes raised" value={counts.disputes} />
+            <Count label="Client rejections" value={counts.rejectedAttestations} />
+            <Count label="Corrections requested" value={counts.corrections} />
             {counts.openCorrections > 0 ? (
               <Count label="Corrections awaiting resolution" value={counts.openCorrections} />
             ) : null}
+            <Count label="Disputes raised" value={counts.disputes} />
             {counts.openDisputes > 0 ? (
               <Count label="Disputes awaiting resolution" value={counts.openDisputes} />
-            ) : null}
-            {counts.rejectedAttestations > 0 ? (
-              <Count label="Client rejections" value={counts.rejectedAttestations} />
             ) : null}
           </dl>
         ) : (
@@ -285,8 +285,10 @@ export function MilestoneExecutionSummary({
             <p className="text-sm text-stone-600">
               {unloadedMessage(historyStatus, "Status history")}
             </p>
-          ) : (
+          ) : hasHistory ? (
             <MilestoneHistoryTimeline entries={history} />
+          ) : (
+            <p className="text-sm text-stone-600">No recorded status history for this milestone yet.</p>
           )}
         </div>
       </div>
@@ -304,19 +306,23 @@ export function MilestoneExecutionSummary({
         >
           View evidence
         </Link>
-        <Link
-          to={`/corrections?milestoneId=${encodeURIComponent(milestone.id)}`}
-          className="text-sm font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
-        >
-          Corrections
-        </Link>
-        <Link
-          to={`/disputes?milestoneId=${encodeURIComponent(milestone.id)}`}
-          className="text-sm font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
-        >
-          Disputes
-        </Link>
-        {canSubmitProgress ? (
+        {!readOnly ? (
+          <>
+            <Link
+              to={`/corrections?milestoneId=${encodeURIComponent(milestone.id)}`}
+              className="text-sm font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            >
+              Corrections
+            </Link>
+            <Link
+              to={`/disputes?milestoneId=${encodeURIComponent(milestone.id)}`}
+              className="text-sm font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            >
+              Disputes
+            </Link>
+          </>
+        ) : null}
+        {!readOnly && canSubmitProgress ? (
           <Link
             to={`/milestones/${encodeURIComponent(milestone.id)}`}
             className="text-sm font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
@@ -324,7 +330,7 @@ export function MilestoneExecutionSummary({
             Record progress
           </Link>
         ) : null}
-        {canApprove ? (
+        {!readOnly && canApprove ? (
           <Link
             to={`/milestones/${encodeURIComponent(milestone.id)}/review`}
             className="text-sm font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"

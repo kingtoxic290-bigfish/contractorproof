@@ -8,6 +8,7 @@ import {
   BlockchainService,
   type ConfirmedProof,
   type RecordProofInput,
+  type RecoveredProof,
 } from "../blockchain/BlockchainService";
 import { BLOCKCHAIN_ERROR_CODES, BlockchainError } from "../blockchain/errors";
 import { ApiError } from "../http/errors";
@@ -15,6 +16,7 @@ import {
   blockchainEventRepository,
   buildLogicalKey,
 } from "../repositories/blockchainEvent.repository";
+import { normalizeSha256 } from "../repositories/sha256";
 
 /**
  * Task 2B proof orchestration.
@@ -68,6 +70,15 @@ export type ProofBlockchainWriter = {
     variationReference: string;
     actorId: string;
   }): Promise<ConfirmedProof>;
+  /** Optional so existing injected test writers stay valid. */
+  findRecordedVerification?(input: {
+    eventId: string;
+    projectId: string;
+    milestoneId?: string;
+    evidenceHash: string;
+    actorId: string;
+    fromBlock?: number;
+  }): Promise<RecoveredProof | null>;
 };
 
 export type ProofView = {
@@ -136,11 +147,51 @@ async function ensureProjectRegistered(projectId: string, contractorId: string):
   }
 }
 
+/**
+ * Persist a confirmation recovered from an already-mined chain event. Applies
+ * the same guards as a fresh write, and maps every rejection through the same
+ * typed error mapping so a bad recovery is a 502 rather than a fabricated proof.
+ */
+async function confirmRecovered(
+  eventId: string,
+  recovered: RecoveredProof,
+  evidenceHash: string,
+): Promise<ProofView> {
+  try {
+    if (!recovered.txHash || recovered.blockNumber == null || recovered.blockNumber <= 0) {
+      throw new BlockchainError(
+        BLOCKCHAIN_ERROR_CODES.CONFIRMATION_FAILED,
+        "blockchain transaction was not confirmed",
+      );
+    }
+    if (normalizeSha256(recovered.evidenceHash) !== normalizeSha256(evidenceHash)) {
+      throw new BlockchainError(
+        BLOCKCHAIN_ERROR_CODES.EVENT_MISMATCH,
+        "recovered proof did not match the submitted evidence hash",
+      );
+    }
+    const row = await blockchainEventRepository.confirm(eventId, {
+      txHash: recovered.txHash,
+      blockNumber: recovered.blockNumber,
+      evidenceHash,
+    });
+    return toProofView(row);
+  } catch (error) {
+    mapBlockchainFailure(error);
+  }
+}
+
 async function confirmOrReuse(params: {
   event: BlockchainEvent;
   created: boolean;
   submit: () => Promise<ConfirmedProof>;
   evidenceHash: string;
+  /**
+   * Read-only recovery used when the registry reports the event already exists
+   * for a row this process did not create. Optional: without it a duplicate
+   * stays a hard failure, exactly as before.
+   */
+  recover?: (event: BlockchainEvent) => Promise<RecoveredProof | null>;
 }): Promise<ProofView> {
   if (params.event.txHash && params.event.blockNumber != null) {
     return toProofView(params.event);
@@ -164,10 +215,18 @@ async function confirmOrReuse(params: {
     if (
       error instanceof BlockchainError &&
       error.code === BLOCKCHAIN_ERROR_CODES.DUPLICATE_PROOF &&
-      !params.created
+      !params.created &&
+      params.recover
     ) {
-      // Chain already has this eventId; recover confirmation if we can re-read nothing else.
-      // Without a receipt we must not invent txHash — leave pending and surface the error.
+      // The chain already holds this eventId: a previous attempt mined but the
+      // process died before confirm() ran. Recover that confirmation instead of
+      // resubmitting, which would only revert again. Null means no matching
+      // confirmed event exists, so the original failure stands and nothing is
+      // marked confirmed.
+      const recovered = await params.recover(params.event);
+      if (recovered) {
+        return confirmRecovered(params.event.id, recovered, params.evidenceHash);
+      }
     }
     mapBlockchainFailure(error);
   }
@@ -227,6 +286,22 @@ export const proofService = {
           evidenceHash: input.evidenceHash,
           actorId: input.actorId,
         }),
+      recover: (row) => {
+        // Call through the instance: the method needs the service's provider.
+        const chain = writer();
+        if (!chain.findRecordedVerification) {
+          return Promise.resolve(null);
+        }
+        // The row's own id is the stable on-chain eventId. Verify every argument
+        // the original submission carried, including milestoneId.
+        return chain.findRecordedVerification({
+          eventId: row.id,
+          projectId: input.projectId,
+          milestoneId: input.milestoneId,
+          evidenceHash: input.evidenceHash,
+          actorId: input.actorId,
+        });
+      },
     });
   },
 

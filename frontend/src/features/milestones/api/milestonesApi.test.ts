@@ -6,6 +6,7 @@ import {
   getMilestone,
   listMilestones,
   listProjectMilestones,
+  transitionMilestone,
 } from "./milestonesApi";
 
 vi.mock("../../../services/api/client", () => ({
@@ -77,6 +78,34 @@ describe("milestonesApi envelopes", () => {
     await expect(getMilestone("m1")).rejects.toThrow(
       "The milestone response is not in a known format.",
     );
+  });
+
+  it("accepts the minimal milestone record returned by a status transition", async () => {
+    const historyEntry = {
+      id: "history-1",
+      milestoneId: "m1",
+      previousStatus: "PENDING_VERIFICATION",
+      newStatus: "VERIFIED",
+      actorName: "Project Client",
+      actorRole: "CLIENT",
+      evidenceId: "e1",
+      isBaseline: false,
+      reason: null,
+      createdAt: "2026-09-25T10:00:00.000Z",
+    };
+    vi.mocked(apiRequest).mockResolvedValue({
+      data: {
+        milestone: { id: "m1", projectId: "p1", status: "VERIFIED" },
+        historyEntry,
+      },
+    });
+
+    await expect(
+      transitionMilestone("m1", { status: "VERIFIED", evidenceId: "e1" }),
+    ).resolves.toEqual({
+      milestone: { id: "m1", projectId: "p1", status: "VERIFIED" },
+      historyEntry,
+    });
   });
 
   it("unwraps a milestone creation envelope", async () => {

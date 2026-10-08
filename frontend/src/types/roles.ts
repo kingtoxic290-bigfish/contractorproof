@@ -1,3 +1,5 @@
+import type { TFunction } from "i18next";
+
 export const ROLES = [
   "CONTRACTOR",
   "CLIENT",
@@ -10,18 +12,18 @@ export const ROLES = [
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABELS: Record<Role, string> = {
-  CONTRACTOR: "Contractor",
-  CLIENT: "Client",
-  CONSULTANT_ENGINEER: "Consultant engineer",
-  PROCUREMENT_OFFICER: "Procurement officer",
-  AUDITOR: "Auditor",
-  ADMIN: "Administrator",
+  CONTRACTOR: "roles.CONTRACTOR",
+  CLIENT: "roles.CLIENT",
+  CONSULTANT_ENGINEER: "roles.CONSULTANT_ENGINEER",
+  PROCUREMENT_OFFICER: "roles.PROCUREMENT_OFFICER",
+  AUDITOR: "roles.AUDITOR",
+  ADMIN: "roles.ADMIN",
 };
 
 export function isRole(value: string): value is Role {
   return (ROLES as readonly string[]).includes(value);
 }
 
-export function roleLabel(role: Role): string {
-  return ROLE_LABELS[role];
+export function roleLabel(role: Role, t: TFunction): string {
+  return t(ROLE_LABELS[role]);
 }

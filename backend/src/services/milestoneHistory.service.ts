@@ -4,6 +4,7 @@ import { projectRepository } from "../repositories/project.repository";
 import { prisma } from "../repositories/prisma";
 import type { PublicUser } from "../types";
 import { assertCanReadMilestone } from "./access.service";
+import { workflowNotificationService } from "./workflowNotification.service";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -225,10 +226,28 @@ export const milestoneHistoryService = {
           reason,
         },
       });
+
+      if (newStatus === MilestoneStatus.REJECTED || newStatus === MilestoneStatus.VERIFIED) {
+        const milestoneRecord = await tx.milestone.findUnique({
+          where: { id: milestoneId },
+          select: { name: true },
+        });
+        try {
+          await workflowNotificationService.milestoneStatusChanged({
+            milestoneId,
+            projectId: current.projectId,
+            newStatus,
+            milestoneName: milestoneRecord?.name ?? milestoneId,
+          });
+        } catch (cause) {
+          console.error("workflow notification failed", cause);
+        }
+      }
+
       return {
         milestone: { id: updated.id, projectId: updated.projectId, status: updated.status },
         historyEntry: toHistoryView(historyRow),
       };
-    });
+    }, { timeout: 300000 });
   },
 };

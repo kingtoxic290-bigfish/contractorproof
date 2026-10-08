@@ -16,12 +16,12 @@ import {
   transitionMilestone,
 } from "../features/milestones/api/milestonesApi";
 import {
-  assignProjectContractor,
   createProject,
   getProject,
   listProjects,
 } from "../features/projects/api/projectsApi";
 import { listAttestations } from "../features/verification/api/attestationApi";
+import { listProjectInvitations } from "../features/invitations/api/invitationsApi";
 import { authApi } from "../services/api/auth";
 import { loadDashboard } from "../pages/dashboardApi";
 import {
@@ -75,6 +75,12 @@ vi.mock("../features/corrections/api/correctionsApi", () => ({
 
 vi.mock("../features/disputes/api/disputesApi", () => ({
   listDisputes: vi.fn(() => Promise.resolve([])),
+}));
+
+vi.mock("../features/invitations/api/invitationsApi", () => ({
+  createProjectInvitation: vi.fn(),
+  listProjectInvitations: vi.fn(() => Promise.resolve([])),
+  resendProjectInvitation: vi.fn(),
 }));
 
 vi.mock("../pages/dashboardApi", () => ({
@@ -140,6 +146,7 @@ describe("role-based project access", () => {
     vi.mocked(listAttestations).mockResolvedValue([]);
     vi.mocked(listCorrections).mockResolvedValue([]);
     vi.mocked(listDisputes).mockResolvedValue([]);
+    vi.mocked(listProjectInvitations).mockResolvedValue([]);
     vi.mocked(getContractorPassport).mockResolvedValue(
       contractorPassportFixture({
         contractor: {
@@ -175,7 +182,7 @@ describe("role-based project access", () => {
 
       expect(await screen.findByRole("heading", { name: "Contractor Work Dashboard" })).toBeInTheDocument();
       expect(screen.queryByRole("link", { name: /Create Project/i })).not.toBeInTheDocument();
-      expect(screen.getByRole("link", { name: /My Assigned Projects/i })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /^Projects$/i })).toBeInTheDocument();
     });
 
     it("renders no assignment controls on an assigned project", async () => {
@@ -187,9 +194,7 @@ describe("role-based project access", () => {
       expect(screen.queryByLabelText("Contractor")).not.toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "Create milestone" })).not.toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "Add milestone" })).not.toBeInTheDocument();
-      expect(
-        screen.queryByRole("link", { name: "View assigned contractor Passport" }),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "View Contractor Passport" })).not.toBeInTheDocument();
     });
 
     it("renders no assignment controls on a contractor passport", async () => {
@@ -239,7 +244,7 @@ describe("role-based project access", () => {
 
       renderApp(`/milestones/${MILESTONE_ID}`);
 
-      await user.click(await screen.findByRole("button", { name: "Submit for verification" }));
+      await user.click(await screen.findByRole("button", { name: "Submit for client review" }));
 
       expect(transitionMilestone).toHaveBeenCalledWith(MILESTONE_ID, {
         status: "PENDING_VERIFICATION",
@@ -265,7 +270,7 @@ describe("role-based project access", () => {
       signIn("CLIENT");
     });
 
-    it("is offered project creation in navigation and on the projects page", async () => {
+    it("offers contextual project creation on the projects page", async () => {
       renderApp("/projects");
 
       expect(await screen.findByRole("heading", { name: "Projects" })).toBeInTheDocument();
@@ -273,10 +278,7 @@ describe("role-based project access", () => {
         "href",
         "/projects/new",
       );
-      expect(screen.getByRole("link", { name: /Create Project/i })).toHaveAttribute(
-        "href",
-        "/projects/new",
-      );
+      expect(screen.queryByRole("link", { name: /Create Project/i })).not.toBeInTheDocument();
     });
 
     it("reaches the creation route and submits an assigned project", async () => {
@@ -312,40 +314,23 @@ describe("role-based project access", () => {
       );
     });
 
-    it("renders contractor assignment on a project it owns", async () => {
-      const user = userEvent.setup();
+    it("hides contractor assignment confirmation on an already-assigned owned project", async () => {
       renderApp(`/projects/${PROJECT_ID}`);
 
-      expect(await screen.findByText("Assign Contractor")).toBeInTheDocument();
-      expect(screen.getByLabelText("Contractor")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Confirm Assignment" })).toBeInTheDocument();
+      expect(await screen.findByText(/✓ Assigned/)).toBeInTheDocument();
+      expect(screen.queryByText("Assign Contractor")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("Contractor")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Confirm Assignment" })).not.toBeInTheDocument();
       expect(screen.getByRole("link", { name: "Create milestone" })).toHaveAttribute(
         "href",
         `/projects/${PROJECT_ID}/milestones/new`,
       );
-
-      // The panel drives the existing PATCH /projects/:id/contractor contract.
-      vi.mocked(assignProjectContractor).mockResolvedValue({
-        ...clientProject,
-        contractorId: replacementContractor.id,
-        contractorName: replacementContractor.legalName,
-      });
-      await user.selectOptions(
-        screen.getByLabelText("Contractor"),
-        replacementContractor.id,
-      );
-      await user.click(screen.getByRole("button", { name: "Confirm Assignment" }));
-
-      expect(assignProjectContractor).toHaveBeenCalledWith(PROJECT_ID, replacementContractor.id);
-      expect(
-        await screen.findByText(`Project assigned to ${replacementContractor.legalName}.`),
-      ).toBeInTheDocument();
     });
 
     it("links contractor discovery and passport to project creation", async () => {
       renderApp("/contractors");
 
-      expect(await screen.findByRole("heading", { name: "Contractors" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Find a Contractor" })).toBeInTheDocument();
 
       renderApp(`/contractors/${assignedContractor.id}/passport`);
 
@@ -363,7 +348,7 @@ describe("role-based project access", () => {
       signIn("ADMIN");
     });
 
-    it("retains project creation in navigation, on the projects page and by direct route", async () => {
+    it("retains project creation on the projects page and by direct route", async () => {
       renderApp("/projects");
 
       expect(await screen.findByRole("heading", { name: "Projects" })).toBeInTheDocument();
@@ -371,10 +356,7 @@ describe("role-based project access", () => {
         "href",
         "/projects/new",
       );
-      expect(screen.getByRole("link", { name: /Create Project/i })).toHaveAttribute(
-        "href",
-        "/projects/new",
-      );
+      expect(screen.queryByRole("link", { name: /Create Project/i })).not.toBeInTheDocument();
 
       renderApp("/projects/new");
 
@@ -384,19 +366,21 @@ describe("role-based project access", () => {
       expect(screen.getByLabelText("Assigned Contractor")).toBeInTheDocument();
     });
 
-    it("retains contractor assignment and milestone management on a project", async () => {
+    it("hides assignment controls for an assigned project and keeps milestone management", async () => {
       renderApp(`/projects/${PROJECT_ID}`);
 
-      expect(await screen.findByText("Assign Contractor")).toBeInTheDocument();
-      expect(screen.getByLabelText("Contractor")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Confirm Assignment" })).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Add milestone" })).toHaveAttribute(
+      expect((await screen.findAllByText(/✓ Assigned/)).length).toBeGreaterThan(0);
+      expect(screen.queryByText("Assign Contractor")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("Contractor")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Confirm Assignment" })).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Create milestone" })).toHaveAttribute(
         "href",
         `/projects/${PROJECT_ID}/milestones/new`,
       );
-      expect(
-        screen.getByRole("link", { name: "View assigned contractor Passport" }),
-      ).toHaveAttribute("href", `/contractors/${assignedContractor.id}/passport`);
+      expect(screen.getByRole("link", { name: "View Contractor Passport" })).toHaveAttribute(
+        "href",
+        `/contractors/${assignedContractor.id}/passport`,
+      );
     });
 
     it("reaches the milestone creation route", async () => {

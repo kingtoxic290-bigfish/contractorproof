@@ -20,8 +20,8 @@ export function NestLookupForm() {
 
   return (
     <Card
-      title="Synthetic NeST reference lookup"
-      description="This uses the mock NeST adapter. No live NeST API is called. Results are labeled SYNTHETIC_DEMO."
+      title="NeST procurement reference lookup"
+      description="Search for a tender or contract reference in the NeST procurement system."
     >
       <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={onSubmit}>
         <label className="block min-w-0 flex-1 text-sm">

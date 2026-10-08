@@ -50,7 +50,8 @@ export async function listAttestations(filters: {
   const query = params.toString();
 
   const payload = await apiRequest<unknown>(`/attestations${query ? `?${query}` : ""}`);
-  const records = unwrapNamedList(payload, "attestations");
+  const data = isPlainRecord(payload) && isPlainRecord(payload.data) ? payload.data : null;
+  const records = data ? unwrapNamedList(data, "attestations") : null;
   if (!records) {
     throw new Error("The attestation list response is not in a known format.");
   }

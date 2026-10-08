@@ -5,11 +5,15 @@ import { listEvidence } from "../features/evidence/api/evidenceApi";
 import { createAttestation } from "../features/verification/api/attestationApi";
 import { createVerification } from "../features/verification/api/verificationApi";
 import { listVerificationHistory, type VerificationHistoryEntry } from "../features/verification/api/verificationHistoryApi";
+import { listAttestations } from "../features/verification/api/attestationApi";
+import { useOfficialProjectPassport } from "../features/passports/hooks/useOfficialProjectPassport";
+import { getMilestone, listMilestoneHistory, transitionMilestone } from "../features/milestones/api/milestonesApi";
 import { authApi } from "../services/api/auth";
 import { ApiError } from "../services/api/errors";
 import {
   attestationRecord,
   evidenceRecord,
+  milestoneRecord,
   verificationRecord,
 } from "./fixtures";
 import { renderApp, seedSession } from "./renderApp";
@@ -37,6 +41,17 @@ vi.mock("../features/verification/api/verificationHistoryApi", () => ({
 
 vi.mock("../features/verification/api/attestationApi", () => ({
   createAttestation: vi.fn(),
+  listAttestations: vi.fn(),
+}));
+
+vi.mock("../features/milestones/api/milestonesApi", () => ({
+  getMilestone: vi.fn(),
+  listMilestoneHistory: vi.fn(),
+  transitionMilestone: vi.fn(),
+}));
+
+vi.mock("../features/passports/hooks/useOfficialProjectPassport", () => ({
+  useOfficialProjectPassport: vi.fn(),
 }));
 
 const milestoneId = "22222222-2222-4222-8222-222222222222";
@@ -101,6 +116,37 @@ function reviewPath(): string {
   return `/verification?evidenceId=${evidenceId}&milestoneId=${milestoneId}&evidenceVersionId=${versionId}`;
 }
 
+function projectPassport(requiredApprovals = 1) {
+  return {
+    data: {
+      project: { id: "project-1" },
+      milestones: [{
+        id: milestoneId,
+        policy: { id: "policy-1", name: "Review policy", requiredApprovals, allowedRoles: ["CLIENT"] },
+        evidence: [{
+          id: evidenceId,
+          versions: [{
+            id: versionId,
+            blockchainProof: {
+              id: "proof-1",
+              eventType: "VERIFICATION",
+              referenceId: versionId,
+              txHash: "0xconfirmed",
+              blockNumber: 12,
+              confirmationState: "CONFIRMED",
+              confirmed: true,
+              createdAt: "2026-09-24T07:49:43.000Z",
+            },
+          }],
+        }],
+      }],
+    },
+    status: "success",
+    error: null,
+    retry: vi.fn(),
+  };
+}
+
 async function readyToReview() {
   expect(await screen.findByRole("heading", { name: "Evidence being reviewed" })).toBeInTheDocument();
   expect((await screen.findAllByText("site.jpg")).length).toBeGreaterThan(0);
@@ -111,8 +157,15 @@ describe("verification page", () => {
     mockAuditor();
     vi.mocked(listEvidence).mockResolvedValue([pending]);
     vi.mocked(listVerificationHistory).mockResolvedValue([]);
+    vi.mocked(listAttestations).mockResolvedValue([]);
+    vi.mocked(getMilestone).mockResolvedValue(
+      milestoneRecord({ id: milestoneId, name: "Foundation", status: "PENDING_VERIFICATION" }),
+    );
+    vi.mocked(listMilestoneHistory).mockResolvedValue([]);
+    vi.mocked(useOfficialProjectPassport).mockReturnValue(projectPassport() as never);
     vi.mocked(createVerification).mockReset();
     vi.mocked(createAttestation).mockReset();
+    vi.mocked(transitionMilestone).mockReset();
   });
 
   it("shows a loading state for the review queue", async () => {
@@ -150,7 +203,7 @@ describe("verification page", () => {
 
     renderApp(reviewPath());
 
-    expect(await screen.findByRole("heading", { name: "Verification" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Milestone verification" })).toBeInTheDocument();
     expect(await screen.findByText("Persisted verification history")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Human review" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Record APPROVED attestation" })).toBeInTheDocument();
@@ -377,6 +430,116 @@ describe("verification page", () => {
       decision: "APPROVED",
       comment: undefined,
     });
+  });
+
+  it("shows awaiting approval and hides the VERIFIED action when no approval exists", async () => {
+    vi.mocked(authApi.me).mockResolvedValue({
+      id: "client-1",
+      email: "client@example.com",
+      fullName: "Project Client",
+      role: "CLIENT",
+    });
+    vi.mocked(listAttestations).mockResolvedValue([]);
+
+    renderApp(reviewPath());
+
+    expect(await screen.findAllByText("Awaiting approval")).not.toHaveLength(0);
+    expect(screen.getByText("Awaiting approval", { selector: "dd" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mark Milestone Verified" })).not.toBeInTheDocument();
+  });
+
+  it("shows policy approval progress and hides the transition until all required approvals are recorded", async () => {
+    vi.mocked(authApi.me).mockResolvedValue({
+      id: "client-1",
+      email: "client@example.com",
+      fullName: "Project Client",
+      role: "CLIENT",
+    });
+    vi.mocked(getMilestone).mockResolvedValue(
+      milestoneRecord({ id: milestoneId, name: "Foundation", status: "PENDING_VERIFICATION", policyId: "policy-1" }),
+    );
+    vi.mocked(useOfficialProjectPassport).mockReturnValue(projectPassport(2) as never);
+    vi.mocked(listEvidence).mockResolvedValue([
+      evidenceRecord({ ...pending, verificationStatus: "MATCH" }),
+    ]);
+    vi.mocked(listAttestations).mockResolvedValue([
+      attestationRecord({ id: "approval-one", evidenceId, milestoneId, decision: "APPROVED", verifierRole: "CLIENT" }),
+    ]);
+
+    renderApp(reviewPath());
+
+    expect(await screen.findByText("1 of 2 required approvals recorded")).toBeInTheDocument();
+    expect(screen.getByText("Additional approval required before this milestone can be verified.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mark Milestone Verified" })).not.toBeInTheDocument();
+    expect(transitionMilestone).not.toHaveBeenCalled();
+  });
+
+  it("marks a milestone verified after the policy's required approvals and shows actual outcomes", async () => {
+    vi.mocked(authApi.me).mockResolvedValue({
+      id: "client-1",
+      email: "client@example.com",
+      fullName: "Project Client",
+      role: "CLIENT",
+    });
+    vi.mocked(getMilestone).mockResolvedValue(
+      milestoneRecord({ id: milestoneId, name: "Foundation", status: "PENDING_VERIFICATION", policyId: "policy-1" }),
+    );
+    vi.mocked(useOfficialProjectPassport).mockReturnValue(projectPassport(2) as never);
+    vi.mocked(listEvidence).mockResolvedValue([
+      evidenceRecord({ ...pending, verificationStatus: "MATCH" }),
+    ]);
+    vi.mocked(listAttestations).mockResolvedValue([
+      attestationRecord({
+        id: "existing-approval",
+        evidenceId,
+        milestoneId,
+        decision: "APPROVED",
+        verifierRole: "CLIENT",
+      }),
+      attestationRecord({
+        id: "second-approval",
+        evidenceId,
+        milestoneId,
+        decision: "APPROVED",
+        verifierRole: "AUDITOR",
+      }),
+    ]);
+    vi.mocked(transitionMilestone).mockResolvedValue({
+      milestone: milestoneRecord({ id: milestoneId, name: "Foundation", status: "VERIFIED" }),
+      historyEntry: {
+        id: "history-verified",
+        milestoneId,
+        previousStatus: "PENDING_VERIFICATION",
+        newStatus: "VERIFIED",
+        actorName: "Project Client",
+        actorRole: "CLIENT",
+        evidenceId,
+        isBaseline: false,
+        reason: null,
+        createdAt: "2026-09-25T10:00:00.000Z",
+      },
+    });
+    const user = userEvent.setup();
+
+    renderApp(`/verification?projectId=44444444-4444-4444-8444-444444444444&evidenceId=${evidenceId}&milestoneId=${milestoneId}`);
+
+    expect(await screen.findByText("2 of 2 required approvals recorded ✓")).toBeInTheDocument();
+    expect(screen.getByText("The evidence has been reviewed and approved. This milestone is ready to be marked as verified.")).toBeInTheDocument();
+    const audit = screen.getByText("Technical verification and audit details");
+    expect(audit.closest("details")).not.toHaveAttribute("open");
+    await user.click(audit);
+    expect(await screen.findByRole("heading", { name: "1. Submitted evidence" })).toBeInTheDocument();
+    expect(screen.getAllByText(evidenceId).length).toBeGreaterThan(0);
+    await user.click(await screen.findByRole("button", { name: "Mark Milestone Verified" }));
+
+    expect(transitionMilestone).toHaveBeenCalledWith(milestoneId, { status: "VERIFIED", evidenceId });
+    expect(await screen.findByText("Milestone Verified ✓")).toBeInTheDocument();
+    expect(screen.getByText("MATCH ✓")).toBeInTheDocument();
+    expect(screen.getAllByText("Confirmed", { selector: "dd" })).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Continue to project next step" })).toHaveAttribute(
+      "href",
+      "/projects/44444444-4444-4444-8444-444444444444",
+    );
   });
 
   it("records REJECTED without calling it MISMATCH", async () => {

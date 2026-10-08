@@ -11,7 +11,7 @@ import { getProject } from "../features/projects/api/projectsApi";
 import { listContractors } from "../features/contractors/api/contractorsApi";
 import { authApi } from "../services/api/auth";
 import { ApiError } from "../services/api/errors";
-import { milestoneRecord } from "./fixtures";
+import { evidenceRecord, milestoneRecord } from "./fixtures";
 import { renderApp, seedSession } from "./renderApp";
 
 vi.mock("../services/api/auth", () => ({
@@ -59,6 +59,12 @@ vi.mock("../features/projects/api/projectsApi", () => ({
   listProjects: vi.fn(),
   createProject: vi.fn(),
   listProjectLifecycleHistory: vi.fn(() => Promise.resolve([])),
+}));
+
+vi.mock("../features/invitations/api/invitationsApi", () => ({
+  createProjectInvitation: vi.fn(),
+  listProjectInvitations: vi.fn().mockResolvedValue([]),
+  resendProjectInvitation: vi.fn(),
 }));
 
 vi.mock("../features/contractors/api/contractorsApi", () => ({
@@ -176,7 +182,7 @@ describe("milestones", () => {
     expect(await screen.findByText("The requested record was not found.")).toBeInTheDocument();
   });
 
-  it("renders milestone detail from the existing endpoint and links to its evidence", async () => {
+  it("renders milestone detail with technical fields kept secondary", async () => {
     const foundation = milestoneRecord({
       id: "m-detail",
       name: "Foundation",
@@ -188,12 +194,35 @@ describe("milestones", () => {
 
     expect(await screen.findByRole("heading", { name: "Foundation" })).toBeInTheDocument();
     expect(getMilestone).toHaveBeenCalledWith("m-detail");
-    expect(screen.getByRole("link", { name: "View milestone evidence" })).toHaveAttribute(
-      "href",
-      "/evidence?milestoneId=m-detail",
-    );
+    expect(screen.getByText("Technical details")).toBeInTheDocument();
+    expect(screen.getByText(/No description provided/)).toBeInTheDocument();
     expect(await screen.findByText("No evidence uploaded yet.")).toBeInTheDocument();
     expect(listEvidence).toHaveBeenCalledWith({ milestoneId: "m-detail", projectId: undefined });
+  });
+
+  it("makes Review evidence the primary action before evidence and verification when submitted evidence awaits review", async () => {
+    const awaitingReview = milestoneRecord({
+      id: "m-review",
+      name: "Foundation",
+      status: "PENDING_VERIFICATION",
+      projectId: "p1",
+    });
+    vi.mocked(getMilestone).mockResolvedValue(awaitingReview);
+    vi.mocked(listEvidence).mockResolvedValue([
+      evidenceRecord({ id: "e-review", fileName: "foundation.jpg", milestoneId: awaitingReview.id }),
+    ]);
+    renderApp("/milestones/m-review");
+
+    const actionHeading = await screen.findByRole("heading", { name: "Action required" });
+    const reviewLink = screen.getByRole("link", { name: "Review evidence" });
+    const evidenceHeading = screen.getByRole("heading", { name: "Evidence" });
+    const verificationHeading = screen.getByRole("heading", { name: "Execution" });
+
+    expect(reviewLink).toHaveAttribute("href", "/milestones/m-review/review");
+    expect(actionHeading.compareDocumentPosition(reviewLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(reviewLink.compareDocumentPosition(evidenceHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(evidenceHeading.compareDocumentPosition(verificationHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Technical details" })).toBeInTheDocument();
   });
 
   it.each([

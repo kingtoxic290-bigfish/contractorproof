@@ -17,7 +17,7 @@ import { ErrorState } from "../components/feedback/ErrorState";
 import { LoadingState } from "../components/feedback/LoadingState";
 import { Card } from "../components/ui/Card";
 import { PageHeader } from "../components/ui/PageHeader";
-import { StateLabel } from "../features/shared/StateLabel";
+import { ContractorDiscoveryForm } from "../features/contractors/components/ContractorDiscoveryForm";
 import { useAuth } from "../hooks/useAuth";
 import { ApiError } from "../services/api/errors";
 import { loadDashboard } from "./dashboardApi";
@@ -61,7 +61,7 @@ function dashboardErrorMessage(error: unknown): string {
 
 function CountCard({ title, count, icon: Icon }: { title: string; count: number; icon: LucideIcon }) {
   return (
-    <Card icon={Icon}>
+    <Card icon={Icon} className="!p-5">
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-stone-500">{title}</p>
@@ -94,6 +94,45 @@ function VerificationCount({ status, count }: { status: VerificationState; count
       </span>
     </div>
   );
+}
+
+function projectWorkflow(passport: DashboardProjectPassport, role: string) {
+  const currentMilestone = passport.milestones.find((milestone) => milestone.status !== "VERIFIED");
+  const isAwaitingReview = currentMilestone?.status === "PENDING_VERIFICATION";
+  const currentState = currentMilestone
+    ? currentMilestone.status === "PENDING_VERIFICATION"
+      ? "Evidence submitted"
+      : currentMilestone.status === "IN_PROGRESS"
+        ? "In progress"
+        : "Not started"
+    : passport.milestones.length > 0
+      ? "All recorded milestones are verified"
+      : "No milestones yet";
+
+  if (role === "CLIENT" && isAwaitingReview && currentMilestone) {
+    return {
+      currentMilestone,
+      currentState,
+      actionLabel: "Review Evidence",
+      actionHref: `/milestones/${encodeURIComponent(currentMilestone.id)}/review`,
+    };
+  }
+  if (role === "CONTRACTOR" && currentMilestone) {
+    return {
+      currentMilestone,
+      currentState,
+      actionLabel: currentMilestone.status === "IN_PROGRESS" ? "Submit Evidence" : "Open Milestone",
+      actionHref: currentMilestone.status === "IN_PROGRESS"
+        ? `/evidence?projectId=${encodeURIComponent(passport.project.id)}&milestoneId=${encodeURIComponent(currentMilestone.id)}`
+        : `/milestones/${encodeURIComponent(currentMilestone.id)}`,
+    };
+  }
+  return {
+    currentMilestone,
+    currentState,
+    actionLabel: "Open Project",
+    actionHref: `/projects/${encodeURIComponent(passport.project.id)}`,
+  };
 }
 
 export function DashboardPage() {
@@ -136,9 +175,9 @@ export function DashboardPage() {
         actions={hasRole("CLIENT", "ADMIN") ? (
           <Link
             to="/projects/new"
-            className="inline-flex items-center gap-2 rounded-md bg-[#0f3d3a] px-3.5 py-2 text-sm font-semibold text-white hover:bg-[#0d3331] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#0f3d3a] px-4 py-2.5 text-base font-semibold text-white hover:bg-[#0d3331] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
           >
-            <Plus className="h-4 w-4" aria-hidden="true" /> Create Project
+            <Plus className="h-5 w-5" aria-hidden="true" /> Create Project
           </Link>
         ) : null}
       />
@@ -147,6 +186,7 @@ export function DashboardPage() {
       {state.status === "error" ? (
         <ErrorState message={state.message} onRetry={() => setReloadKey((key) => key + 1)} />
       ) : null}
+      {user?.role === "CLIENT" ? <ContractorDiscoveryForm /> : null}
       {state.status === "loaded" ? <DashboardContent passports={state.passports} role={user?.role ?? "ADMIN"} /> : null}
     </section>
   );
@@ -161,15 +201,15 @@ function DashboardContent({ passports, role }: { passports: DashboardProjectPass
     ? [
         { title: "Assigned projects", count: summary.projectCount, icon: Building2 },
         { title: "Milestones in progress", count: summary.inProgressMilestoneCount, icon: Flag },
-        { title: "Evidence awaiting review", count: summary.pendingEvidenceCount, icon: FileCheck2 },
-        { title: "Pending verification", count: summary.verificationCounts.PENDING, icon: Clock3 },
+        { title: "Evidence under client review", count: summary.pendingEvidenceCount, icon: FileCheck2 },
+        { title: "Evidence awaiting a result", count: summary.verificationCounts.PENDING, icon: Clock3 },
       ]
     : role === "CLIENT"
       ? [
           { title: "Active projects", count: summary.activeProjectCount, icon: Building2 },
           { title: "Assigned contractors", count: contractorCount, icon: BadgeCheck },
-          { title: "Evidence awaiting review", count: summary.pendingEvidenceCount, icon: FileCheck2 },
-          { title: "Pending verification", count: summary.verificationCounts.PENDING, icon: Clock3 },
+          { title: "Evidence awaiting your review", count: summary.pendingEvidenceCount, icon: FileCheck2 },
+          { title: "Evidence awaiting a result", count: summary.verificationCounts.PENDING, icon: Clock3 },
         ]
       : [
           { title: "Projects", count: summary.projectCount, icon: Building2 },
@@ -183,19 +223,101 @@ function DashboardContent({ passports, role }: { passports: DashboardProjectPass
   const emptyProjectDescription = role === "CONTRACTOR"
     ? "Projects assigned by a client will appear here."
     : role === "CLIENT"
-      ? "Create a project and assign a contractor to begin."
+      ? "Search by contractor name or CRB Registration Number, review the Contractor Passport, then invite the contractor to a project."
       : "No projects are accessible to this account.";
   const showContractorColumn = role !== "CONTRACTOR";
   const showProofOverview = role !== "CONTRACTOR" && role !== "CLIENT";
+  const showTechnicalOverview = role === "ADMIN" || role === "AUDITOR" || role === "PROCUREMENT_OFFICER";
 
   return (
     <div className="space-y-6">
-      <section aria-label="Role summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {(role === "CLIENT" || role === "ADMIN") && attention.length > 0 ? (
+        <Card title="Action required" description="Review and record decisions on submitted evidence." icon={AlertTriangle} className="border-l-4 border-l-amber-400">
+          <ul className="divide-y divide-stone-200">
+            {attention.map((item) => {
+              const passport = passports.find((entry) => entry.project.id === item.projectId);
+              const project = passport?.project;
+              const milestone = passport?.milestones.find((m) => m.id === item.milestoneId);
+              return (
+                <li key={item.id} className="flex flex-wrap items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
+                  <div>
+                    <p className="text-lg font-semibold text-stone-900">{project?.name ?? "Unknown project"}</p>
+                    <p className="mt-1 text-base text-stone-700">
+                      {milestone ? `${milestone.name} — ` : ""}Evidence submitted and awaiting your review.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-3">
+                    <Link
+                      to={`/milestones/${item.milestoneId}/review`}
+                      className="inline-flex items-center rounded-md bg-[#0f3d3a] px-4 py-2.5 text-base font-semibold text-white hover:bg-[#0d3331] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                    >
+                      Review evidence
+                    </Link>
+                    {project ? (
+                      <Link
+                        to={`/projects/${project.id}`}
+                        className="inline-flex items-center rounded-md border border-stone-300 px-4 py-2.5 text-base font-semibold text-stone-800 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                      >
+                        Open project
+                      </Link>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      ) : null}
+
+      <Card title={projectTitle} description="Project progress and the next action for your role." icon={Building2}>
+        {passports.length === 0 ? (
+          <>
+            <EmptyState title={emptyProjectTitle} description={emptyProjectDescription} />
+            {role === "CLIENT" || role === "ADMIN" ? (
+              <Link to="/projects/new" className="mt-4 inline-flex items-center gap-2 text-base font-semibold text-teal-900 underline underline-offset-4">
+                <Plus className="h-4 w-4" aria-hidden="true" /> Create Project
+              </Link>
+            ) : null}
+          </>
+        ) : (
+          <ul className="divide-y divide-stone-200">
+            {passports.map((passport) => {
+              const workflow = projectWorkflow(passport, role);
+              return (
+                <li key={passport.project.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <Link className="break-words font-semibold text-[#0f3d3a] underline underline-offset-4" to={`/projects/${encodeURIComponent(passport.project.id)}`}>
+                      {passport.project.name}
+                    </Link>
+                    <p className="mt-1 text-sm text-stone-600">
+                      {showContractorColumn ? passport.contractor.legalName : "Assigned project"}
+                    </p>
+                    {passport.project.contractStatus ? (
+                      <p className="mt-1 text-xs text-stone-500">Contract status: {passport.project.contractStatus}</p>
+                    ) : null}
+                    <p className="mt-2 text-sm font-medium text-stone-800">
+                      {workflow.currentMilestone ? `${workflow.currentMilestone.name} · ` : ""}{workflow.currentState}
+                    </p>
+                  </div>
+                  <Link
+                    to={workflow.actionHref}
+                    className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md bg-[#0f3d3a] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0d3331] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                  >
+                    {workflow.actionLabel}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+
+      <section aria-label="Summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {counts.map((count) => <CountCard key={count.title} {...count} />)}
       </section>
 
-      <section className={`grid gap-6 ${showProofOverview ? "lg:grid-cols-2" : ""}`} aria-label="Verification overview">
-        <Card title="Verification overview" description="Persisted verification results, by recorded state." icon={ShieldCheck}>
+      {showTechnicalOverview ? <div className="grid gap-6 lg:grid-cols-2">
+        <Card title="Verification results" description="Persisted verification results, by recorded state." icon={ShieldCheck}>
           {VERIFICATION_STATES.map((status) => (
             <VerificationCount key={status} status={status} count={summary.verificationCounts[status]} />
           ))}
@@ -213,135 +335,15 @@ function DashboardContent({ passports, role }: { passports: DashboardProjectPass
                 <dd className="mt-1 text-2xl font-semibold tabular-nums text-stone-900">{summary.pendingProofCount}</dd>
               </div>
               <div>
-                <dt className="text-sm text-stone-600">Projects with no proof events</dt>
+                <dt className="text-sm text-stone-600">No proof events</dt>
                 <dd className="mt-1 text-2xl font-semibold tabular-nums text-stone-900">{summary.projectsWithoutProof}</dd>
               </div>
             </dl>
           </Card>
         ) : null}
-      </section>
+      </div> : null}
 
-      <Card title="Items requiring attention" description="Factual verification states only; no intent is inferred." icon={AlertTriangle}>
-        {attention.length === 0 ? (
-          <EmptyState title="No attention items." description="No MISMATCH, PENDING or UNAVAILABLE verification results were returned." />
-        ) : (
-          <ul className="divide-y divide-stone-200">
-            {attention.map((item) => {
-              const project = passports.find((entry) => entry.project.id === item.projectId)?.project;
-              return (
-                <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                  <div>
-                    <p className="font-medium text-stone-900">{item.status} detected</p>
-                    <p className="mt-1 text-sm text-stone-600">
-                      Evidence {item.evidenceId}{project ? ` · ${project.name}` : ""}
-                    </p>
-                  </div>
-                  <Link className="text-sm font-semibold text-[#0f3d3a] underline underline-offset-4" to={`/projects/${item.projectId}`}>
-                    Open project
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
-
-      <Card title={projectTitle} description="Projects accessible to this account, with milestone, evidence, and proof summary." icon={Building2}>
-        {passports.length === 0 ? (
-          <>
-            <EmptyState title={emptyProjectTitle} description={emptyProjectDescription} />
-            {role === "CLIENT" || role === "ADMIN" ? (
-              <Link to="/projects/new" className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-teal-900 underline underline-offset-4">
-                <Plus className="h-4 w-4" aria-hidden="true" /> Create Project
-              </Link>
-            ) : null}
-          </>
-        ) : (
-          <>
-            <ul className="divide-y divide-stone-200 md:hidden">
-              {passports.map((passport) => {
-              const evidenceCount = passport.milestones.reduce(
-                (count, milestone) => count + milestone.evidence.length,
-                0,
-              );
-              const proofLabel = passport.blockchainProofs.some((proof) => proof.confirmed)
-                ? "Confirmed"
-                : passport.blockchainProofs.length > 0
-                  ? "Pending"
-                  : "No proof";
-              return (
-                <li key={passport.project.id} className="py-4 first:pt-0 last:pb-0">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <Link className="break-words font-semibold text-[#0f3d3a] underline underline-offset-4" to={`/projects/${passport.project.id}`}>
-                        {passport.project.name}
-                      </Link>
-                      <p className="mt-1 text-sm text-stone-600">
-                        {showContractorColumn ? passport.contractor.legalName : `${passport.milestones.length} milestones`}
-                      </p>
-                    </div>
-                    <StateLabel value={passport.project.contractStatus ?? "Not supplied"} />
-                  </div>
-                  <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
-                    <div><dt className="text-xs text-stone-500">Milestones</dt><dd className="mt-1 font-semibold tabular-nums">{passport.milestones.length}</dd></div>
-                    <div><dt className="text-xs text-stone-500">Evidence</dt><dd className="mt-1 font-semibold tabular-nums">{evidenceCount}</dd></div>
-                    <div><dt className="text-xs text-stone-500">Proof</dt><dd className="mt-1 font-semibold">{proofLabel}</dd></div>
-                  </dl>
-                </li>
-              );
-              })}
-            </ul>
-            <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[620px] table-fixed border-collapse text-left text-sm">
-              <caption className="sr-only">Accessible projects, associated milestones, evidence and proof state</caption>
-              <thead>
-                <tr className="border-b border-stone-300 text-xs uppercase text-stone-600">
-                  <th scope="col" className="px-3 py-3 font-semibold">Project</th>
-                  {showContractorColumn ? <th scope="col" className="px-3 py-3 font-semibold">Contractor</th> : null}
-                  <th scope="col" className="px-3 py-3 font-semibold">Status</th>
-                  <th scope="col" className="px-3 py-3 text-right font-semibold">Milestones</th>
-                  <th scope="col" className="px-3 py-3 text-right font-semibold">Evidence</th>
-                  <th scope="col" className="px-3 py-3 font-semibold">Proof</th>
-                </tr>
-              </thead>
-              <tbody>
-                {passports.map((passport) => {
-                  const evidenceCount = passport.milestones.reduce(
-                    (count, milestone) => count + milestone.evidence.length,
-                    0,
-                  );
-                  const confirmed = passport.blockchainProofs.some((proof) => proof.confirmed);
-                  const proofLabel = confirmed
-                    ? "Confirmed"
-                    : passport.blockchainProofs.length > 0
-                      ? "Pending"
-                      : "No proof";
-                  return (
-                    <tr key={passport.project.id} className="border-b border-stone-200 last:border-b-0">
-                      <th scope="row" className="px-3 py-4 font-medium">
-                        <Link className="text-[#0f3d3a] underline underline-offset-4" to={`/projects/${passport.project.id}`}>
-                          {passport.project.name}
-                        </Link>
-                        <span className="mt-1 block break-all font-mono text-xs font-normal text-stone-500">
-                          {passport.project.id}
-                        </span>
-                      </th>
-                      {showContractorColumn ? <td className="px-3 py-4 text-stone-700">{passport.contractor.legalName}</td> : null}
-                      <td className="px-3 py-4 text-stone-700">{passport.project.contractStatus ?? "Not supplied"}</td>
-                      <td className="px-3 py-4 text-right tabular-nums">{passport.milestones.length}</td>
-                      <td className="px-3 py-4 text-right tabular-nums">{evidenceCount}</td>
-                      <td className="px-3 py-4 text-stone-700">{proofLabel}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            </div>
-          </>
-        )}
-      </Card>
-
-      <Card title="Recent activity" description="Chronological records returned by the project passport projection." icon={Clock3}>
+      {showTechnicalOverview ? <Card title="Recent activity" description="Chronological records returned by the project passport projection." icon={Clock3}>
         {activities.length === 0 ? (
           <EmptyState title="No recent activity available." description="No timestamped project, milestone, evidence, verification, attestation or proof records were returned." />
         ) : (
@@ -362,7 +364,7 @@ function DashboardContent({ passports, role }: { passports: DashboardProjectPass
             ))}
           </ol>
         )}
-      </Card>
+      </Card> : null}
     </div>
   );
 }

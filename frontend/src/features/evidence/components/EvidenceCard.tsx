@@ -1,8 +1,9 @@
 import { Link } from "react-router-dom";
-import { FileCheck2, History, ShieldCheck } from "lucide-react";
+import { FileCheck2, ShieldCheck } from "lucide-react";
 import { Card } from "../../../components/ui/Card";
 import { CopyButton } from "../../../components/ui/CopyButton";
 import { Field, FieldGrid, HashValue } from "../../../components/ui/Field";
+import { useAuth } from "../../../hooks/useAuth";
 import { formatDateTime } from "../../../utils/format";
 import { formatFileSize } from "../validation";
 import type { PublicEvidence } from "../types";
@@ -24,6 +25,8 @@ export function EvidenceCard({
   record: PublicEvidence;
   projectId?: string;
 }) {
+  const { hasRole } = useAuth();
+  const canReview = hasRole("CLIENT", "ADMIN");
   const version = record.currentVersion;
   const created = formatDateTime(record.createdAt);
   const updated = formatDateTime(record.updatedAt);
@@ -42,11 +45,57 @@ export function EvidenceCard({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <h3 className="break-words text-base font-semibold text-stone-900">{record.fileName}</h3>
-            <p className="mt-1 text-sm text-stone-600">Evidence record</p>
+            <p className="mt-1 text-sm font-medium text-stone-700">Evidence submitted</p>
           </div>
           <EvidenceStatus status={record.status} verificationStatus={record.verificationStatus} />
         </div>
 
+        <dl className="grid gap-3 border-y border-stone-200 py-3 text-sm sm:grid-cols-3">
+          <div>
+            <dt className="text-stone-500">Integrity check</dt>
+            <dd className="mt-1 font-semibold text-stone-900">{record.verificationStatus}</dd>
+          </div>
+          <div>
+            <dt className="text-stone-500">Milestone status</dt>
+            <dd className="mt-1 font-semibold text-stone-900">
+              {record.status === "PENDING_VERIFICATION" ? "Awaiting review" : record.status === "VERIFIED" ? "Milestone verified" : "Rework required"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-stone-500">Blockchain proof</dt>
+            <dd className="mt-1 text-stone-700">View technical audit for proof status</dd>
+          </div>
+        </dl>
+        <p className="text-sm text-stone-700">
+          {record.status === "PENDING_VERIFICATION"
+            ? canReview
+              ? "Next: review the submitted evidence and its integrity result."
+              : "Waiting for the owning client to review the submitted evidence."
+            : record.status === "VERIFIED"
+              ? "This evidence belongs to a milestone recorded as verified."
+              : "The milestone needs rework before it can progress."}
+        </p>
+
+        <nav aria-label="Evidence actions" className="flex flex-wrap gap-3">
+          <Link
+            to={`/milestones/${encodeURIComponent(record.milestoneId)}`}
+            className="inline-flex min-h-10 items-center rounded-md border border-stone-300 px-3 py-2 text-sm font-semibold text-stone-800"
+          >
+            Open Milestone
+          </Link>
+          {hasRole("CLIENT", "ADMIN") && record.status === "PENDING_VERIFICATION" ? (
+            <Link
+              to={`/milestones/${encodeURIComponent(record.milestoneId)}/review`}
+              className="inline-flex min-h-10 items-center rounded-md bg-[#0f3d3a] px-3 py-2 text-sm font-semibold text-white"
+            >
+              Review Evidence
+            </Link>
+          ) : null}
+        </nav>
+
+        <details>
+          <summary className="cursor-pointer font-medium text-stone-700">Technical &amp; Audit Details</summary>
+          <div className="mt-4 space-y-4">
         <FieldGrid>
           <Field label="Evidence ID" mono>
             {record.id}
@@ -115,20 +164,13 @@ export function EvidenceCard({
           )}
         </section>
 
-        <nav aria-label="Evidence record links" className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-          <Link
-            to={`/milestones/${encodeURIComponent(record.milestoneId)}`}
-            className="inline-flex items-center gap-1.5 font-semibold text-[#0f3d3a] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
-          >
-            <History className="h-4 w-4" aria-hidden="true" />
-            Milestone this evidence belongs to
-          </Link>
+        <nav aria-label="Evidence audit links" className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
           <Link
             to={`/verification?${reviewParams.toString()}`}
             className="inline-flex items-center gap-1.5 font-semibold text-[#0f3d3a] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
           >
             <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-            Review verification for this evidence
+            Open Technical Audit
           </Link>
           <Link
             to={`/evidence?milestoneId=${encodeURIComponent(record.milestoneId)}`}
@@ -138,6 +180,8 @@ export function EvidenceCard({
             All evidence for this milestone
           </Link>
         </nav>
+          </div>
+        </details>
       </div>
     </Card>
   );

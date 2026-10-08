@@ -23,6 +23,8 @@ import { VERIFICATION_PAGE_ROLES } from "../features/verification/types";
 import { ProjectCreatePage } from "../features/projects/pages/ProjectCreatePage";
 import { ProjectDetailPage } from "../features/projects/pages/ProjectDetailPage";
 import { ProjectsPage } from "../features/projects/pages/ProjectsPage";
+import { NotificationsPage } from "../features/notifications/pages/NotificationsPage";
+import { InvitationPage } from "../features/invitations/pages/InvitationPage";
 import { DashboardPage } from "../pages/DashboardPage";
 import { ForbiddenPage } from "../pages/ForbiddenPage";
 import { LandingPage } from "../pages/LandingPage";
@@ -48,6 +50,7 @@ export function AppRouter() {
         <Route path="/verify" element={<PublicVerificationPage />} />
         <Route path="/public/verify" element={<Navigate to="/verify" replace />} />
         <Route path="/unauthorized" element={<UnauthorizedPage />} />
+        <Route path="/invitations/:token" element={<InvitationPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
 
@@ -60,6 +63,7 @@ export function AppRouter() {
       >
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/contractors" element={<ContractorsPage />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
         <Route
           path="/contractors/me/passport"
           element={

@@ -1,10 +1,13 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getOfficialPassports, getOfficialProjectPassport } from "../features/passports/api/passportsApi";
+import { getProject } from "../features/projects/api/projectsApi";
 import { ApiError } from "../services/api/errors";
 import { authApi } from "../services/api/auth";
 import { passportFixture } from "./passportFixture";
 import { renderApp, seedSession } from "./renderApp";
+import { projectRecord } from "./fixtures";
 
 vi.mock("../services/api/auth", () => ({
   authApi: { me: vi.fn(), login: vi.fn(), register: vi.fn() },
@@ -13,6 +16,15 @@ vi.mock("../services/api/auth", () => ({
 vi.mock("../features/passports/api/passportsApi", () => ({
   getOfficialPassports: vi.fn(),
   getOfficialProjectPassport: vi.fn(),
+}));
+
+vi.mock("../features/projects/api/projectsApi", () => ({
+  getProject: vi.fn(),
+  listProjects: vi.fn(),
+  createProject: vi.fn(),
+  assignProjectContractor: vi.fn(),
+  listProjectLifecycleHistory: vi.fn(() => Promise.resolve([])),
+  transitionProjectLifecycle: vi.fn(),
 }));
 
 function mockAuditor() {
@@ -30,7 +42,20 @@ describe("contractor passports", () => {
     mockAuditor();
     vi.mocked(getOfficialPassports).mockResolvedValue([passportFixture]);
     vi.mocked(getOfficialProjectPassport).mockResolvedValue(passportFixture);
+    vi.mocked(getProject).mockResolvedValue(projectRecord({
+      id: "project-1",
+      name: "Bridge deck",
+      contractorId: "contractor-1",
+      contractorName: "Harbor Works Ltd",
+      lifecycleStatus: "IN_PROGRESS",
+      clientId: "client-1",
+    }));
   });
+
+  async function openTechnicalAudit() {
+    const user = userEvent.setup();
+    await user.click(await screen.findByText("Technical & Audit Details"));
+  }
 
   it("shows loading while the authorized Passport list is pending", async () => {
     vi.mocked(getOfficialPassports).mockReturnValue(new Promise(() => undefined));
@@ -41,7 +66,7 @@ describe("contractor passports", () => {
   it("lists backend contractor and project records with a project Passport link", async () => {
     renderApp("/passports");
     expect(await screen.findByText("Harbor Works Ltd")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Bridge deck" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { name: "Bridge deck" }).length).toBeGreaterThan(0);
     expect(screen.getByText("Project ID: project-1")).toBeInTheDocument();
     expect(screen.getByText(/Demo Procuring Entity/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open passport" })).toHaveAttribute("href", "/passports/project-1");
@@ -58,7 +83,15 @@ describe("contractor passports", () => {
     renderApp("/passports/project-1");
     expect(await screen.findByText("CRB-204")).toBeInTheDocument();
     expect(screen.getByText("CRB_LOOKUP")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Bridge deck" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { name: "Bridge deck" }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("region", { name: "Project story" })).toBeInTheDocument();
+    expect(screen.getByText("Project journey")).toBeInTheDocument();
+    expect(screen.getByText(/Evidence has been submitted for Foundation/)).toBeInTheDocument();
+    expect(screen.getByText("UNAVAILABLE", { selector: "dd" })).toBeInTheDocument();
+    expect(screen.getByText("PENDING", { selector: "dd" })).toBeInTheDocument();
+    expect(screen.getByText("Approved", { selector: "dd" })).toBeInTheDocument();
+    expect(screen.getByText("Awaiting client review")).toBeInTheDocument();
+    await openTechnicalAudit();
     expect(screen.getByText("TN-204 / CT-204")).toBeInTheDocument();
     expect(screen.getAllByText("Foundation").length).toBeGreaterThan(0);
     expect(screen.getByText("Evidence Version 1 · historical")).toBeInTheDocument();
@@ -67,8 +100,30 @@ describe("contractor passports", () => {
     expect(getOfficialProjectPassport).toHaveBeenCalledWith("project-1");
   });
 
+  it("shows a completed project as contractor history rather than an active next action", async () => {
+    vi.mocked(getProject).mockResolvedValue(projectRecord({
+      id: "project-1",
+      name: "Bridge deck",
+      contractorId: "contractor-1",
+      contractorName: "Harbor Works Ltd",
+      lifecycleStatus: "COMPLETED",
+      clientId: "client-1",
+    }));
+    renderApp("/passports/project-1");
+
+    const story = await screen.findByRole("region", { name: "Project story" });
+    expect(story).toHaveTextContent("Completed");
+    expect(story).toHaveTextContent("Project Completed");
+    expect(within(story).getByRole("link", { name: "View Contractor Passport" })).toHaveAttribute(
+      "href",
+      "/contractors/contractor-1/passport",
+    );
+    expect(within(story).queryByRole("link", { name: "Continue project workflow" })).not.toBeInTheDocument();
+  });
+
   it("shows complete SHA-256 values and offers accessible copy controls", async () => {
     renderApp("/passports/project-1");
+    await openTechnicalAudit();
     const hashes = await screen.findAllByText("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
     expect(hashes.some((hash) => hash.classList.contains("break-all"))).toBe(true);
     expect(screen.getAllByRole("button", { name: "Copy SHA-256" }).length).toBeGreaterThan(0);
@@ -76,6 +131,7 @@ describe("contractor passports", () => {
 
   it("preserves all four canonical verification states as technical results", async () => {
     renderApp("/passports/project-1");
+    await openTechnicalAudit();
     for (const state of ["MATCH", "MISMATCH", "PENDING", "UNAVAILABLE"]) {
       expect(await screen.findAllByText(state)).not.toHaveLength(0);
     }
@@ -86,6 +142,7 @@ describe("contractor passports", () => {
 
   it("distinguishes confirmed, pending, and absent proof using transaction and block metadata", async () => {
     renderApp("/passports/project-1");
+    await openTechnicalAudit();
     expect((await screen.findAllByText("CONFIRMED")).length).toBeGreaterThan(0);
     expect(screen.getAllByText("PENDING").length).toBeGreaterThan(0);
     expect(screen.getAllByText("NO PROOF").length).toBeGreaterThan(0);
@@ -96,6 +153,7 @@ describe("contractor passports", () => {
 
   it("renders only safe attestation fields returned by the Passport", async () => {
     renderApp("/passports/project-1");
+    await openTechnicalAudit();
     expect(await screen.findByText("Attestations (1)")).toBeInTheDocument();
     expect(screen.getAllByText("APPROVED").length).toBeGreaterThan(0);
     expect(screen.getAllByText("AUDITOR").length).toBeGreaterThan(0);
@@ -117,6 +175,7 @@ describe("contractor passports", () => {
 
   it("preserves correction, variation snapshots, resolutions, and dated record history", async () => {
     renderApp("/passports/project-1");
+    await openTechnicalAudit();
     expect(await screen.findByText("Corrections (1)")).toBeInTheDocument();
     expect(screen.getByText("Corrected evidence versions")).toBeInTheDocument();
     expect(screen.getAllByText("Retain both evidence versions in the record.").length).toBeGreaterThan(0);
@@ -130,7 +189,8 @@ describe("contractor passports", () => {
 
   it("keeps project detail content responsive-safe for long identifiers and hashes", async () => {
     renderApp("/passports/project-1");
-    await screen.findByText("Harbor Works Ltd");
+    expect((await screen.findAllByText("Harbor Works Ltd")).length).toBeGreaterThan(0);
+    await openTechnicalAudit();
     expect(screen.getByText("project-1")).toHaveClass("break-all");
     expect(screen.getAllByText("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").some((element) => element.classList.contains("break-all"))).toBe(true);
   });
@@ -138,7 +198,7 @@ describe("contractor passports", () => {
   it("shows loading while an individual project Passport is pending", async () => {
     vi.mocked(getOfficialProjectPassport).mockReturnValue(new Promise(() => undefined));
     renderApp("/passports/project-1");
-    expect(await screen.findByText("Loading contractor passport...")).toBeInTheDocument();
+    expect(await screen.findByText("Loading project passport...")).toBeInTheDocument();
   });
 
   it("shows a genuine empty message when no nested history was returned", async () => {
@@ -149,6 +209,7 @@ describe("contractor passports", () => {
       blockchainProofs: [],
     });
     renderApp("/passports/project-1");
+    await openTechnicalAudit();
     expect(await screen.findByText("No milestones were returned in this Passport projection.")).toBeInTheDocument();
     expect(screen.getByText("No variation records were returned for this project.")).toBeInTheDocument();
     expect(screen.getByText("No blockchain proof events were returned for this project.")).toBeInTheDocument();

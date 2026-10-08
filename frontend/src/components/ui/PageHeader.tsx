@@ -25,14 +25,14 @@ export function PageHeader({
           <Icon className="h-5 w-5" aria-hidden="true" />
         </div>
         <div className="min-w-0">
-          <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-stone-500">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-stone-500 sm:text-sm">
             ContractorProof
           </p>
-          <h1 className="mt-1.5 font-serif text-2xl leading-tight text-stone-900 sm:text-3xl">
+          <h1 className="mt-1.5 font-serif text-4xl leading-tight text-stone-900 sm:text-5xl">
             {title}
           </h1>
           {description ? (
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-stone-600">{description}</p>
+            <p className="mt-2 max-w-3xl text-base leading-6 text-stone-600 sm:text-lg">{description}</p>
           ) : null}
         </div>
       </div>

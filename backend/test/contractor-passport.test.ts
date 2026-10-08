@@ -44,6 +44,51 @@ function collectKeys(value: unknown, found: string[] = []): string[] {
 describe("contractor discovery by CRB Registration Number", () => {
   afterEach(cleanupQaUsers);
 
+  it("searches recorded legal names and CRB numbers by case-insensitive partial match", async () => {
+    const client = await registerClient("Name Search Client");
+    const nameMatch = await registerContractor("Harbor Works Limited");
+    const crbMatch = await registerContractor("Different Legal Name");
+    const unrelated = await registerContractor("Mountain Services");
+    await withRegistrationNumber(crbMatch.contractorId, REGISTRATION_NUMBER);
+
+    const nameResponse = await request(app)
+      .get("/api/v1/contractors")
+      .query({ search: "hArBoR wOrKs" })
+      .set("Authorization", `Bearer ${client.token}`);
+    expect(nameResponse.status).toBe(200);
+    expect(nameResponse.body.contractors.map((row: { id: string }) => row.id)).toEqual([
+      nameMatch.contractorId,
+    ]);
+
+    const crbResponse = await request(app)
+      .get("/api/v1/contractors")
+      .query({ search: "phase42-000" })
+      .set("Authorization", `Bearer ${client.token}`);
+    expect(crbResponse.status).toBe(200);
+    expect(crbResponse.body.contractors.map((row: { id: string }) => row.id)).toEqual([
+      crbMatch.contractorId,
+    ]);
+    expect(nameResponse.body.contractors.map((row: { id: string }) => row.id)).not.toContain(unrelated.contractorId);
+  });
+
+  it("rejects a blank or repeated search instead of falling back to a contractor listing", async () => {
+    const client = await registerClient("Search Validation Client");
+    await registerContractor("Search Validation Contractor");
+
+    const blank = await request(app)
+      .get("/api/v1/contractors")
+      .query({ search: "   " })
+      .set("Authorization", `Bearer ${client.token}`);
+    expect(blank.status).toBe(400);
+    expect(blank.body.error.code).toBe("VALIDATION_ERROR");
+
+    const repeated = await request(app)
+      .get("/api/v1/contractors")
+      .query({ search: ["Harbor", "Works"] })
+      .set("Authorization", `Bearer ${client.token}`);
+    expect(repeated.status).toBe(400);
+  });
+
   it("lets a CLIENT search by CRB Registration Number and returns the matching contractor", async () => {
     const client = await registerClient("Discovery Client");
     const contractor = await registerContractor("Discovery Match");

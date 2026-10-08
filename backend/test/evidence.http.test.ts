@@ -276,6 +276,43 @@ describe("Evidence and verification HTTP", () => {
     assertNoLeakage(auditorList.body, [owner.email, stranger.email]);
   });
 
+  it("retrieves stored evidence bytes only for authenticated users with project access", async () => {
+    const owner = await registerContractor();
+    const stranger = await registerContractor("Stranger");
+    const client = await registerClient();
+    const { project, milestone } = await seedOwnedMilestone(owner.contractorId);
+    await prisma.project.update({ where: { id: project.id }, data: { clientId: client.userId } });
+    const bytes = Buffer.from("image evidence bytes");
+    const created = await uploadEvidence(owner.token, milestone.id, "site image.jpg", bytes);
+    const evidenceId = created.body.data.evidence.id as string;
+
+    const unauthenticated = await request(app).get(`/api/v1/evidence/${evidenceId}/file`);
+    expect(unauthenticated.status).toBe(401);
+
+    const ownerFile = await request(app)
+      .get(`/api/v1/evidence/${evidenceId}/file?disposition=inline`)
+      .set("Authorization", `Bearer ${owner.token}`);
+    expect(ownerFile.status).toBe(200);
+    expect(ownerFile.headers["content-type"]).toMatch(/^image\/jpeg/);
+    expect(ownerFile.headers["content-disposition"]).toContain("inline;");
+    expect(ownerFile.headers["content-disposition"]).toContain("filename*=UTF-8''site%20image.jpg");
+    expect(ownerFile.body).toEqual(bytes);
+
+    const clientFile = await request(app)
+      .get(`/api/v1/evidence/${evidenceId}/file?disposition=attachment`)
+      .set("Authorization", `Bearer ${client.token}`);
+    expect(clientFile.status).toBe(200);
+    expect(clientFile.headers["content-disposition"]).toContain("attachment;");
+    expect(clientFile.body).toEqual(bytes);
+
+    const strangerFile = await request(app)
+      .get(`/api/v1/evidence/${evidenceId}/file`)
+      .set("Authorization", `Bearer ${stranger.token}`);
+    expect(strangerFile.status).toBe(404);
+    expect(strangerFile.body.error.code).toBe("EVIDENCE_NOT_FOUND");
+    assertNoLeakage(strangerFile.body, [owner.email, client.email, stranger.email]);
+  });
+
   it("records MATCH and MISMATCH without changing workflow status and ignores requestedById", async () => {
     const owner = await registerContractor();
     const other = await registerContractor("Other");

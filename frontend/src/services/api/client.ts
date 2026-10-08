@@ -94,6 +94,29 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   return payload as T;
 }
 
+export async function apiRequestBlob(path: string): Promise<Blob> {
+  const headers = new Headers();
+  const token = readSessionToken();
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    headers,
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    if (response.status === 401) {
+      clearSessionToken();
+      unauthorizedListener?.();
+    }
+    const error = errorFromBody(payload, response.statusText);
+    throw new ApiError(response.status, error.message, error.resource, error.code);
+  }
+  return response.blob();
+}
+
 export async function getHealth(): Promise<{ status: string; service: string }> {
   const response = await fetch(`${API_ORIGIN}/health`);
   if (!response.ok) {

@@ -26,6 +26,7 @@ export function SelectContractorPanel({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [assignedProjectId, setAssignedProjectId] = useState<string | null>(null);
 
   const assignable = projects.records.filter((project) => project.contractorId !== contractor.id);
   // Only claim there is nothing to assign once the list has actually loaded.
@@ -46,6 +47,7 @@ export function SelectContractorPanel({
     setMessage(null);
     try {
       const updated = await assignProjectContractor(projectId, contractor.id);
+      setAssignedProjectId(updated.id);
       setMessage(`${updated.name} is now assigned to ${contractor.legalName}.`);
     } catch (cause) {
       setError(userFacingError(cause, "This contractor could not be assigned."));
@@ -53,6 +55,7 @@ export function SelectContractorPanel({
       setSubmitting(false);
     }
   }
+
 
   return (
     <section aria-labelledby="select-contractor-heading" className="space-y-4">
@@ -152,6 +155,11 @@ export function SelectContractorPanel({
         <p className="text-sm font-medium text-emerald-800" role="status">
           {message}
         </p>
+      ) : null}
+      {assignedProjectId ? (
+        <Link to={`/projects/${encodeURIComponent(assignedProjectId)}`} className="inline-flex text-sm font-semibold text-teal-900 underline underline-offset-2">
+          Continue to project and send invitation
+        </Link>
       ) : null}
     </section>
   );

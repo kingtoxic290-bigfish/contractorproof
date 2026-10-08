@@ -1,4 +1,4 @@
-import { apiRequest } from "../../../services/api/client";
+import { apiRequest, apiRequestBlob } from "../../../services/api/client";
 import { isPlainRecord } from "../../shared/query";
 import { isUuid } from "../validation";
 import { parsePublicEvidence, type PublicEvidence } from "../types";
@@ -74,3 +74,14 @@ export async function uploadEvidence(input: {
 }
 
 export const createEvidence = uploadEvidence;
+
+export async function getEvidenceFile(
+  evidenceId: string,
+  disposition: "inline" | "attachment",
+): Promise<Blob> {
+  if (!isUuid(evidenceId)) {
+    throw new Error("A valid evidence identifier is required to retrieve a file.");
+  }
+  const query = new URLSearchParams({ disposition });
+  return apiRequestBlob(`/evidence/${encodeURIComponent(evidenceId)}/file?${query.toString()}`);
+}

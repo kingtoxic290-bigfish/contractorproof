@@ -76,3 +76,42 @@ export async function listEvidence(
     next(error);
   }
 }
+
+export async function getEvidenceFile(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const actor = requireUser(req);
+    const evidenceId = requireUuid(req.params.evidenceId, "evidenceId");
+    const [record] = await evidenceService.listAccessible(
+      evidenceListWhere(actor, { evidenceId }),
+    );
+    if (!record) {
+      throw new ApiError(404, "EVIDENCE_NOT_FOUND", "evidence not found");
+    }
+
+    const file = await evidenceService.readCurrentBytes(record.id);
+    const filename = file.fileName.trim() || "evidence";
+    const fallbackFilename = filename.replace(/[^a-zA-Z0-9._-]/g, "_") || "evidence";
+    const encodedFilename = encodeURIComponent(filename).replace(/[!'()*]/g, (character) =>
+      `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+    );
+    const disposition = req.query.disposition === "inline" ? "inline" : "attachment";
+    const browserPreviewTypes = /^(image\/(png|jpeg|gif|webp)|application\/pdf|audio\/|video\/)/i;
+    const safeDisposition =
+      disposition === "inline" && browserPreviewTypes.test(file.mimeType) ? "inline" : "attachment";
+
+    res.set({
+      "Content-Type": file.mimeType || "application/octet-stream",
+      "Content-Length": String(file.sizeBytes),
+      "Content-Disposition": `${safeDisposition}; filename="${fallbackFilename}"; filename*=UTF-8''${encodedFilename}`,
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    });
+    res.status(200).send(file.buffer);
+  } catch (error) {
+    next(error);
+  }
+}

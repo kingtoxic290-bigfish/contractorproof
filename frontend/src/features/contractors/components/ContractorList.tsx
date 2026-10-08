@@ -19,7 +19,7 @@ export function ContractorList({ records }: { records: PublicContractor[] }) {
                 </Link>
                 <Link
                   to={`/contractors/${encodeURIComponent(record.id)}/passport`}
-                  className="text-sm font-semibold text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                  className="inline-flex min-h-11 items-center justify-center rounded-md bg-[#0f3d3a] px-4 py-2 text-base font-semibold text-white hover:bg-[#0d3331] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
                 >
                   Open Contractor Passport
                 </Link>

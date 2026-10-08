@@ -10,7 +10,7 @@ export function Sidebar() {
             <ShieldCheck className="h-5 w-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <p className="font-serif text-xl leading-none text-stone-900">ContractorProof</p>
+            <p className="font-serif text-2xl leading-none text-stone-900">ContractorProof</p>
             <p className="mt-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-stone-500">
               Verification workspace
             </p>

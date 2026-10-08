@@ -39,7 +39,7 @@ describe("logout", () => {
     expect(await screen.findByRole("heading", { name: "Operations Dashboard" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Log out" }));
 
-    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Verify Contractor Performance With Trusted Project History.", level: 1 })).toBeInTheDocument();
     expect(hasSessionToken()).toBe(false);
   });
 });

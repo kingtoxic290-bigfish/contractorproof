@@ -3,6 +3,7 @@ import { ApiError } from "../http/errors";
 import { prisma } from "../repositories/prisma";
 import type { PublicUser } from "../types";
 import { assertCanReadProject } from "./access.service";
+import { workflowNotificationService } from "./workflowNotification.service";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -153,10 +154,19 @@ export const projectLifecycleService = {
           reason,
         },
       });
+
+      if (newStatus === ProjectLifecycleStatus.COMPLETED) {
+        try {
+          await workflowNotificationService.projectCompleted({ projectId });
+        } catch (cause) {
+          console.error("workflow notification failed", cause);
+        }
+      }
+
       return {
         project: { id: updated.id, lifecycleStatus: updated.lifecycleStatus },
         historyEntry: lifecycleEntryView(history),
       };
-    });
+    }, { timeout: 300000 });
   },
 };

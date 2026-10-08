@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useId, useState } from "react";
 import { FileText, UploadCloud } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { ErrorState } from "../../../components/feedback/ErrorState";
@@ -292,18 +293,24 @@ export function EvidenceUpload({
         {error ? <ErrorState message={error} /> : null}
         {result ? (
           <div className="rounded-md border border-stone-200 bg-stone-50 px-3 py-3" role="status">
-            <p className="text-sm font-medium text-stone-900">The file was recorded as evidence.</p>
+            <p className="text-sm font-semibold text-stone-900">Evidence uploaded.</p>
             <p className="mt-1 text-sm text-stone-700">
-              Workflow status is {result.status}. Fingerprint comparison is {result.verificationStatus}.
-              This is not a blockchain confirmation and does not prove the construction claim.
+              Return to the milestone and submit it for verification. After submission, the client can review the evidence.
             </p>
-            <p className="mt-2 break-all font-mono text-xs text-stone-800">SHA-256 {result.sha256}</p>
-            {result.currentVersion ? (
-              <p className="mt-2 text-sm text-stone-700">
-                Current version {result.currentVersion.versionNumber} was created. Earlier versions are
-                not replaced in the record history.
-              </p>
-            ) : null}
+            <Link
+              to={`/milestones/${encodeURIComponent(result.milestoneId)}`}
+              className="mt-3 inline-flex min-h-10 items-center rounded-md bg-[#0f3d3a] px-3 py-2 text-sm font-semibold text-white"
+            >
+              Return to Milestone
+            </Link>
+            <details className="mt-3 border-t border-stone-200 pt-3 text-sm">
+              <summary className="cursor-pointer font-medium text-stone-700">Technical details</summary>
+              <div className="mt-3 space-y-2 text-stone-700">
+                <p>Workflow status: {result.status} · Fingerprint comparison: {result.verificationStatus}</p>
+                <p className="break-all font-mono text-xs">SHA-256: {result.sha256}</p>
+                {result.currentVersion ? <p>Version {result.currentVersion.versionNumber} recorded. Earlier versions remain in the record history.</p> : null}
+              </div>
+            </details>
           </div>
         ) : null}
       </div>

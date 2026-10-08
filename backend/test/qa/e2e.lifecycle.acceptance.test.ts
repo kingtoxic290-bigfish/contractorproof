@@ -284,7 +284,7 @@ describe.sequential("PHASE-2 acceptance: complete product lifecycle", () => {
     expect(HASH_A).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it("STEP 6 | technical verification is system-computed; the client cannot rewrite it", async () => {
+  it("STEP 6 | technical verification is system-computed and available during the owning client's review", async () => {
     const verified = await request(app)
       .post("/api/v1/verification")
       .set("Authorization", auth(CTX.attestor.token))
@@ -322,16 +322,18 @@ describe.sequential("PHASE-2 acceptance: complete product lifecycle", () => {
     expect(storedMismatch?.presentedSha256).toBe(HASH_B);
     expect(storedMismatch?.authoritativeSha256).toBe(HASH_A);
 
-    // STEP 6 guard: no client-writable field may change the technical state.
-    const attempt = await request(app)
+    // The owning client may trigger the existing stored-byte comparison from
+    // the review flow, but client-supplied state is ignored by the server.
+    const clientReviewVerification = await request(app)
       .post("/api/v1/verification")
       .set("Authorization", auth(CTX.client.token))
       .field("evidenceId", CTX.evidenceId)
-      .field("status", "MATCH");
-    expect([403, 400]).toContain(attempt.status);
+      .field("status", "MISMATCH");
+    expect(clientReviewVerification.status).toBe(200);
+    expect(clientReviewVerification.body.data.verification.status).toBe("MATCH");
 
-    // Neither the client nor the contractor may run internal verification at all.
-    for (const account of [CTX.client, CTX.contractorA, CTX.contractorB]) {
+    // Contractors can never initiate internal verification.
+    for (const account of [CTX.contractorA, CTX.contractorB]) {
       const denied = await request(app)
         .post("/api/v1/verification")
         .set("Authorization", auth(account.token))
@@ -381,8 +383,8 @@ describe.sequential("PHASE-2 acceptance: complete product lifecycle", () => {
       where: { evidenceVersion: { evidenceId: CTX.evidenceId } },
       orderBy: { createdAt: "asc" },
     });
-    expect(verificationRows).toHaveLength(2);
-    expect(verificationRows.map((row) => row.status)).toEqual(["MATCH", "MISMATCH"]);
+    expect(verificationRows).toHaveLength(3);
+    expect(verificationRows.map((row) => row.status)).toEqual(["MATCH", "MISMATCH", "MATCH"]);
     const original = verificationRows.find((row) => row.id === CTX.verificationId);
     expect(original?.status).toBe("MATCH");
     expect(original?.authoritativeSha256).toBe(HASH_A);
@@ -499,10 +501,12 @@ describe.sequential("PHASE-2 acceptance: complete product lifecycle", () => {
     expect(evidence).toBeDefined();
     expect(evidence.versions).toHaveLength(1);
     expect(evidence.versions[0].sha256).toBe(HASH_A);
-    // Both technical results remain visible as history.
+    // All technical results, including the owning client's stored-byte check,
+    // remain visible as append-only history.
     expect(evidence.versions[0].verifications.map((v: { status: string }) => v.status)).toEqual([
       "MATCH",
       "MISMATCH",
+      "MATCH",
     ]);
     expect(evidence.attestations.length).toBeGreaterThan(0);
     expect(evidence.versions[0].blockchainProof.txHash).toMatch(/^0x[0-9a-f]{64}$/i);

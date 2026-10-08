@@ -1,4 +1,4 @@
-import type { BlockchainEventType } from "@prisma/client";
+import { BlockchainEventType, type BlockchainEvent } from "@prisma/client";
 import { BlockchainService } from "../blockchain/BlockchainService";
 import { blockchainEventRepository } from "../repositories/blockchainEvent.repository";
 import type { PublicUser } from "../types";
@@ -7,7 +7,9 @@ import {
   blockchainEventListWhere,
 } from "./access.service";
 
-type ReceiptReader = Pick<BlockchainService, "getSuccessfulTransactionReceipt">;
+type ReceiptReader = Pick<BlockchainService, "getSuccessfulTransactionReceipt"> &
+  /** Optional so existing injected test readers stay valid. */
+  Partial<Pick<BlockchainService, "findRecordedVerification">>;
 
 let createReceiptReader: (() => ReceiptReader) | null = null;
 
@@ -48,6 +50,41 @@ function toView(event: {
   };
 }
 
+/**
+ * Recover a pending row that has no transaction hash at all. This is the state
+ * production actually produces when a transaction mined and the process died
+ * before confirm(): the chain holds the event, the database does not know its
+ * hash, so a receipt lookup is impossible.
+ *
+ * The stable row id is the on-chain eventId, so it is the only recovery key.
+ * milestoneId is not persisted on BlockchainEvent and is therefore not
+ * re-checked here; eventId, projectId, evidenceHash and actorId are. Fails
+ * closed by returning the row unchanged whenever any of those is absent or no
+ * confirmed matching event exists.
+ */
+async function recoverFromEventId(event: BlockchainEvent): Promise<BlockchainEvent> {
+  if (event.eventType !== BlockchainEventType.VERIFICATION) return event;
+  if (!event.evidenceHash || !event.actorId) return event;
+  // Call through the instance: the method needs the service's provider.
+  const chain = receiptReader();
+  if (!chain.findRecordedVerification) return event;
+
+  const recovered = await chain.findRecordedVerification({
+    eventId: event.id,
+    projectId: event.projectId,
+    evidenceHash: event.evidenceHash,
+    actorId: event.actorId,
+  });
+  if (!recovered) return event;
+  if (!recovered.txHash || recovered.blockNumber <= 0) return event;
+
+  return blockchainEventRepository.confirm(event.id, {
+    txHash: recovered.txHash,
+    blockNumber: recovered.blockNumber,
+    evidenceHash: event.evidenceHash,
+  });
+}
+
 export const blockchainHistoryService = {
   async list(actor: PublicUser, filters: { projectId?: string } = {}) {
     if (filters.projectId) {
@@ -65,8 +102,20 @@ export const blockchainHistoryService = {
     await assertCanReadProject(actor, event.projectId);
 
     // A confirmed row is authoritative already; never overwrite or resubmit it.
-    if (confirmed(event) || !event.txHash) {
+    if (confirmed(event)) {
       return toView(event);
+    }
+
+    // No hash means there is nothing to look up by receipt. This is the state a
+    // crash between mining and confirm() leaves behind, so recover it from the
+    // stable on-chain eventId rather than reporting it unrecoverable.
+    if (!event.txHash) {
+      try {
+        return toView(await recoverFromEventId(event));
+      } catch {
+        // A provider failure does not establish that the transaction failed.
+        return toView(event);
+      }
     }
 
     try {

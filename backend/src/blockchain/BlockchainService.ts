@@ -21,6 +21,28 @@ export type RecordProofInput = {
   actorId: string;
 };
 
+export type RecoverFindInput = {
+  /** Application UUID. Hashed to keccak256(utf8(id)) to match the indexed eventId topic. */
+  eventId: string;
+  projectId: string;
+  /** Omitted when the caller has no milestone reference to re-check. */
+  milestoneId?: string;
+  evidenceHash: string;
+  actorId: string;
+  fromBlock?: number;
+};
+
+/**
+ * A confirmation recovered from an already-mined event rather than a new write.
+ * Identical in shape to ConfirmedProof so it can be persisted through the same
+ * repository confirmation path.
+ */
+export type RecoveredProof = {
+  txHash: string;
+  blockNumber: number;
+  evidenceHash: string;
+};
+
 type BlockchainConfig = {
   rpcUrl: string;
   contractAddress: string;
@@ -147,6 +169,93 @@ export class BlockchainService {
         "blockchain provider is unavailable",
       );
     }
+  }
+
+  /**
+   * Read-only recovery for a pending event whose transaction mined before
+   * PostgreSQL was updated. That state has no transaction hash, so the indexed
+   * eventId topic is the only stable key; it is keccak256(utf8(eventId)) and is
+   * therefore bound to one application row.
+   *
+   * Returns a confirmation only when a VerificationRecorded log carries exactly
+   * the supplied identifiers AND its transaction is still a confirmed receipt at
+   * the log's block. This never submits a transaction and never infers
+   * confirmation from the mere existence of a transaction.
+   */
+  async findRecordedVerification(input: RecoverFindInput): Promise<RecoveredProof | null> {
+    this.assertConfigured();
+    const fragment = this.iface.getEvent("VerificationRecorded");
+    if (!fragment) {
+      return null;
+    }
+
+    const encodedEventId = this.encodeId(input.eventId, "eventId");
+    const expected: Record<string, string> = {
+      eventId: encodedEventId,
+      projectId: this.encodeId(input.projectId, "projectId"),
+      evidenceHash: this.encodeHash(input.evidenceHash).bytes32,
+      actorId: this.encodeId(input.actorId, "actorId"),
+    };
+    if (input.milestoneId !== undefined) {
+      expected.milestoneId = this.encodeId(input.milestoneId, "milestoneId");
+    }
+
+    let logs;
+    try {
+      // The upper bound must come from an uncached eth_blockNumber. ethers serves
+      // a polled/stale block number for "latest" and getBlockNumber(), which can
+      // silently produce a range that excludes the event being recovered.
+      const head = Number(BigInt(await this.provider.send("eth_blockNumber", [])));
+      if (!Number.isFinite(head) || head < 0) {
+        throw new BlockchainError(
+          BLOCKCHAIN_ERROR_CODES.PROVIDER_FAILURE,
+          "blockchain provider is unavailable",
+        );
+      }
+      logs = await this.provider.getLogs({
+        address: this.config.contractAddress,
+        fromBlock: Math.min(input.fromBlock ?? 0, head),
+        toBlock: head,
+        topics: [fragment.topicHash, encodedEventId],
+      });
+    } catch (error) {
+      if (error instanceof BlockchainError) {
+        throw error;
+      }
+      throw new BlockchainError(
+        BLOCKCHAIN_ERROR_CODES.PROVIDER_FAILURE,
+        "blockchain provider is unavailable",
+      );
+    }
+
+    for (const log of logs) {
+      let parsed;
+      try {
+        parsed = this.iface.parseLog({ topics: [...log.topics], data: log.data });
+      } catch {
+        continue;
+      }
+      if (parsed?.name !== "VerificationRecorded") {
+        continue;
+      }
+      // A log under this eventId whose payload differs is not our proof.
+      if (Object.entries(expected).some(([name, value]) => parsed.args[name] !== value)) {
+        continue;
+      }
+      // Inclusion alone is not enough: the receipt must still confirm success at
+      // the log's own block, so a reorged-out transaction cannot be recovered.
+      const receipt = await this.getSuccessfulTransactionReceipt(log.transactionHash);
+      if (!receipt || receipt.blockNumber !== Number(log.blockNumber)) {
+        continue;
+      }
+      return {
+        txHash: receipt.txHash,
+        blockNumber: receipt.blockNumber,
+        evidenceHash: expected.evidenceHash.slice(2),
+      };
+    }
+
+    return null;
   }
 
   async assertReadyForWrites(): Promise<void> {

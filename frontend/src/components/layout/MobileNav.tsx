@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { X } from "lucide-react";
 import { RoleAwareNav } from "../navigation/RoleAwareNav";
+import { LanguageSelector } from "../language/LanguageSelector";
 
 /**
  * Mobile navigation drawer. Mirrors the desktop sidebar and closes on Escape or
@@ -59,6 +60,9 @@ export function MobileNav({
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
+        </div>
+        <div className="mb-4">
+          <LanguageSelector />
         </div>
         <RoleAwareNav id="mobile-nav-links" onNavigate={onClose} />
       </div>

@@ -66,3 +66,34 @@ export function shortIdentifier(value: string | undefined, visible = 8): string 
   }
   return value.length <= visible + 6 ? value : `${value.slice(0, visible)}…`;
 }
+
+const RELATIVE_FORMATTER = new Intl.RelativeTimeFormat("en-GB", { numeric: "auto" });
+
+function relativeParts(value: string): { value: number; unit: Intl.RelativeTimeFormatUnit } {
+  const date = new Date(value);
+  const now = new Date();
+  const diffMs = date.getTime() - now.getTime();
+  const diffSeconds = Math.round(diffMs / 1000);
+  const diffMinutes = Math.round(diffSeconds / 60);
+  const diffHours = Math.round(diffMinutes / 60);
+  const diffDays = Math.round(diffHours / 24);
+
+  if (Math.abs(diffDays) >= 1) {
+    return { value: diffDays, unit: "day" };
+  }
+  if (Math.abs(diffHours) >= 1) {
+    return { value: diffHours, unit: "hour" };
+  }
+  if (Math.abs(diffMinutes) >= 1) {
+    return { value: diffMinutes, unit: "minute" };
+  }
+  return { value: diffSeconds, unit: "second" };
+}
+
+export function formatRelativeTime(value: string | null | undefined): string {
+  if (!value) {
+    return "";
+  }
+  const { value: v, unit } = relativeParts(value);
+  return RELATIVE_FORMATTER.format(v, unit);
+}

@@ -61,10 +61,10 @@ function signIn(role: "CLIENT" | "CONTRACTOR") {
   });
 }
 
-async function searchFor(user: ReturnType<typeof userEvent.setup>, registrationNumber: string) {
+async function searchFor(user: ReturnType<typeof userEvent.setup>, searchTerm: string) {
   await user.type(
-    await screen.findByRole("textbox", { name: "Search by CRB Registration Number" }),
-    registrationNumber,
+    await screen.findByRole("textbox", { name: "Search using the contractor's name or CRB Registration Number." }),
+    searchTerm,
   );
   await user.click(screen.getByRole("button", { name: "Search" }));
 }
@@ -81,13 +81,13 @@ describe("CRB contractor discovery", () => {
     renderApp("/contractors");
 
     expect(
-      await screen.findByRole("textbox", { name: "Search by CRB Registration Number" }),
+      await screen.findByRole("textbox", { name: "Search using the contractor's name or CRB Registration Number." }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
-    expect(
-      screen.getAllByText(/matches the number against its own contractor records/i).length,
-    ).toBeGreaterThan(0);
-    expect(screen.getByText(/Enter a CRB Registration Number to find a contractor/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/search ContractorProof's recorded contractor information/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/intended regulatory identifier for future integration/i)).toBeInTheDocument();
+    expect(screen.queryByText(/CRB Verified|verified by CRB|live CRB lookup|official CRB result/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Enter a contractor name or CRB Registration Number/i)).toBeInTheDocument();
   });
 
   it("shows a loading state while the search runs", async () => {
@@ -111,17 +111,14 @@ describe("CRB contractor discovery", () => {
     expect(screen.getByText("Works")).toBeInTheDocument();
     expect(screen.getByText("Building")).toBeInTheDocument();
     expect(screen.getByText("Class I")).toBeInTheDocument();
-    // Both drill-down targets are offered from the result.
-    expect(screen.getByRole("link", { name: "Open Contractor Passport" })).toHaveAttribute(
+    // The Passport is the one result drill-down.
+    expect(screen.getByRole("link", { name: "View Contractor Passport" })).toHaveAttribute(
       "href",
       "/contractors/c1/passport",
     );
-    expect(screen.getByRole("link", { name: "View contractor" })).toHaveAttribute(
-      "href",
-      "/contractors/c1",
-    );
+    expect(screen.getByText("ContractorProof record")).toBeInTheDocument();
     // The result states the next step instead of leaving the client at a dead end.
-    expect(screen.getByText(/open the Contractor Passport to review/i)).toBeInTheDocument();
+    expect(screen.getByText(/review the Contractor Passport, then invite the contractor/i)).toBeInTheDocument();
   });
 
   it("does not expose internal identifiers in the search result", async () => {
@@ -190,7 +187,7 @@ describe("Contractor Passport as the client decision record", () => {
     renderApp("/contractors/c1/passport");
 
     expect(await screen.findByRole("heading", { name: "Bridge deck" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open project Passport" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "View project" })).toHaveAttribute(
       "href",
       "/passports/project-1",
     );

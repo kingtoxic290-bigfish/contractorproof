@@ -85,8 +85,15 @@ describe("evidence", () => {
     renderApp("/evidence");
 
     expect(await screen.findByRole("heading", { name: "site.jpg" })).toBeInTheDocument();
+    expect(screen.getByText("Evidence submitted")).toBeInTheDocument();
+    expect(screen.getByText("Waiting for the owning client to review the submitted evidence.")).toBeInTheDocument();
+    expect(screen.getByText(pending.sha256).closest("details")).toHaveProperty("open", false);
+    expect(screen.getByText(pending.id).closest("details")).toHaveProperty("open", false);
+    expect(screen.queryByRole("link", { name: "Review Evidence" })).not.toBeInTheDocument();
     expect(screen.getAllByText("PENDING_VERIFICATION").length).toBeGreaterThan(0);
     expect(screen.getAllByText("PENDING").length).toBeGreaterThan(0);
+    const user = userEvent.setup();
+    await user.click(screen.getByText("Technical & Audit Details"));
     expect(screen.getByText(pending.sha256)).toBeInTheDocument();
     expect(screen.getAllByText("Version 1").length).toBeGreaterThan(0);
     expect(screen.getByText(pending.id)).toBeInTheDocument();
@@ -97,6 +104,20 @@ describe("evidence", () => {
     expect(screen.queryByText("Verified")).not.toBeInTheDocument();
     expect(screen.queryByText("Blockchain verified")).not.toBeInTheDocument();
     expect(screen.queryByText(/integrity score/i)).not.toBeInTheDocument();
+  });
+
+  it("offers evidence review to the client using the existing milestone review route", async () => {
+    vi.mocked(authApi.me).mockResolvedValue({
+      id: "client-1",
+      email: "client@example.com",
+      fullName: "Demo Client",
+      role: "CLIENT",
+    });
+    vi.mocked(listEvidence).mockResolvedValue([pending]);
+    renderApp("/evidence");
+
+    const reviewLink = await screen.findByRole("link", { name: "Review Evidence" });
+    expect(reviewLink).toHaveAttribute("href", `/milestones/${milestone.id}/review`);
   });
 
   it("preserves backend workflow and verification statuses exactly", async () => {
@@ -221,8 +242,12 @@ describe("evidence", () => {
     await user.click(submit);
 
     expect(uploadEvidence).toHaveBeenCalledWith({ milestoneId: milestone.id, file });
-    expect(await screen.findByText("The file was recorded as evidence.")).toBeInTheDocument();
-    expect(screen.getByText(/Fingerprint comparison is PENDING/)).toBeInTheDocument();
+    expect(await screen.findByText("Evidence uploaded.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Return to Milestone" })).toHaveAttribute(
+      "href",
+      `/milestones/${milestone.id}`,
+    );
+    expect(screen.getByText(/Fingerprint comparison: PENDING/)).toBeInTheDocument();
     expect(screen.queryByText(/VERIFIED|TRUSTED|SAFE|RELIABLE/)).not.toBeInTheDocument();
     expect(listEvidence).toHaveBeenCalledTimes(2);
   });

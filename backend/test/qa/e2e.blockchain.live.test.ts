@@ -1,6 +1,8 @@
 import { randomUUID } from "crypto";
-import { BlockchainEventType } from "@prisma/client";
+import { BlockchainEventType, Role } from "@prisma/client";
+import request from "supertest";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { app } from "../../src/app";
 import { BlockchainService } from "../../src/blockchain/BlockchainService";
 import { BLOCKCHAIN_ERROR_CODES } from "../../src/blockchain/errors";
 import {
@@ -8,10 +10,14 @@ import {
   buildLogicalKey,
 } from "../../src/repositories/blockchainEvent.repository";
 import { prisma } from "../../src/repositories/prisma";
+import { setBlockchainReceiptReaderFactory } from "../../src/services/blockchainHistory.service";
+import { setProofBlockchainWriterFactory } from "../../src/services/proof.service";
 import { sha256Buffer } from "../../src/utils/hash";
 import {
+  assertNoSecrets,
   cleanupQaUsers,
   independentSha256,
+  privileged,
   registerContractor,
   seedProjectWithPolicy,
   uploadEvidence,
@@ -239,6 +245,216 @@ describe.sequential("E2E-029 live Hardhat BlockchainService", () => {
         },
       }),
     ).toBe(1);
+  });
+
+  it("recovers a mined-but-unconfirmed proof by its stable eventId instead of failing forever", async () => {
+    if (!live) {
+      expect.fail(
+        "local Hardhat RPC was not available (ensureLocalHardhat failed to start or connect)",
+      );
+    }
+    const owner = await registerContractor("Crash Recovery Owner");
+    const auditor = await privileged(Role.AUDITOR, "Crash Recovery Auditor");
+    const { project, milestone } = await seedProjectWithPolicy(owner.contractorId);
+    const bytes = Buffer.from("crash-recovery-live-bytes");
+    const expectedHash = independentSha256(bytes);
+    const upload = await uploadEvidence(owner.token, milestone.id, bytes, "recovery.txt");
+    expect(upload.status).toBe(201);
+    const versionId = upload.body.data.evidence.currentVersionId as string;
+
+    const chain = service();
+    await chain.registerProject({ projectId: project.id, contractorId: owner.contractorId });
+
+    // Reproduce the production crash state: the pending row exists, the
+    // transaction mines, and confirm() never runs.
+    const { event: pending } = await blockchainEventRepository.createPending({
+      projectId: project.id,
+      eventType: BlockchainEventType.VERIFICATION,
+      referenceId: versionId,
+      evidenceHash: expectedHash,
+      actorId: auditor.userId,
+    });
+    expect(pending.txHash).toBeNull();
+
+    const mined = await chain.recordProof({
+      eventId: pending.id,
+      projectId: project.id,
+      milestoneId: milestone.id,
+      evidenceHash: expectedHash,
+      actorId: auditor.userId,
+    });
+    expect(mined.txHash).toMatch(/^0x[0-9a-f]{64}$/i);
+    expect(mined.blockNumber).toBeGreaterThan(0);
+
+    // Read-only recovery finds the mined event without submitting anything.
+    const recovered = await chain.findRecordedVerification({
+      eventId: pending.id,
+      projectId: project.id,
+      milestoneId: milestone.id,
+      evidenceHash: expectedHash,
+      actorId: auditor.userId,
+    });
+    expect(recovered).toEqual({
+      txHash: mined.txHash,
+      blockNumber: mined.blockNumber,
+      evidenceHash: expectedHash,
+    });
+
+    // The full application path now confirms the pending row instead of 502ing.
+    setProofBlockchainWriterFactory(() => chain);
+    try {
+      const response = await request(app)
+        .post("/api/v1/verification")
+        .set("Authorization", `Bearer ${auditor.token}`)
+        .field("evidenceVersionId", versionId)
+        .attach("file", bytes, "recovery.txt");
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.verification.status).toBe("MATCH");
+      expect(response.body.data.proof).toMatchObject({
+        id: pending.id,
+        eventType: "VERIFICATION",
+        txHash: mined.txHash,
+        blockNumber: mined.blockNumber,
+        evidenceHash: expectedHash,
+      });
+      assertNoSecrets(response.body);
+    } finally {
+      setProofBlockchainWriterFactory();
+    }
+
+    const stored = await prisma.blockchainEvent.findUnique({ where: { id: pending.id } });
+    expect(stored?.txHash).toBe(mined.txHash);
+    expect(stored?.blockNumber).toBe(mined.blockNumber);
+
+    // Reconciliation of the same row is now idempotent and stays CONFIRMED.
+    setBlockchainReceiptReaderFactory(() => chain);
+    try {
+      const first = await request(app)
+        .post(`/api/v1/blockchain/${pending.id}/reconcile`)
+        .set("Authorization", `Bearer ${owner.token}`);
+      expect(first.status).toBe(200);
+      expect(first.body.data.event).toMatchObject({
+        confirmationState: "CONFIRMED",
+        txHash: mined.txHash,
+        blockNumber: mined.blockNumber,
+      });
+    } finally {
+      setBlockchainReceiptReaderFactory();
+    }
+
+    expect(
+      await prisma.blockchainEvent.count({
+        where: {
+          projectId: project.id,
+          eventType: BlockchainEventType.VERIFICATION,
+          referenceId: versionId,
+        },
+      }),
+    ).toBe(1);
+  });
+
+  it("never confirms a pending row whose on-chain event is absent or does not match", async () => {
+    if (!live) {
+      expect.fail(
+        "local Hardhat RPC was not available (ensureLocalHardhat failed to start or connect)",
+      );
+    }
+    const owner = await registerContractor("No Recovery Owner");
+    const { project, milestone } = await seedProjectWithPolicy(owner.contractorId);
+    const bytes = Buffer.from("no-recovery-live-bytes");
+    const expectedHash = independentSha256(bytes);
+    const upload = await uploadEvidence(owner.token, milestone.id, bytes, "no-recovery.txt");
+    expect(upload.status).toBe(201);
+    const versionId = upload.body.data.evidence.currentVersionId as string;
+
+    const chain = service();
+    await chain.registerProject({ projectId: project.id, contractorId: owner.contractorId });
+
+    const { event: pending } = await blockchainEventRepository.createPending({
+      projectId: project.id,
+      eventType: BlockchainEventType.VERIFICATION,
+      referenceId: versionId,
+      evidenceHash: expectedHash,
+      actorId: owner.userId,
+    });
+
+    // Nothing was ever submitted for this eventId.
+    expect(
+      await chain.findRecordedVerification({
+        eventId: pending.id,
+        projectId: project.id,
+        milestoneId: milestone.id,
+        evidenceHash: expectedHash,
+        actorId: owner.userId,
+      }),
+    ).toBeNull();
+
+    // Reconciliation of an event that never reached the chain stays PENDING.
+    setBlockchainReceiptReaderFactory(() => chain);
+    try {
+      const response = await request(app)
+        .post(`/api/v1/blockchain/${pending.id}/reconcile`)
+        .set("Authorization", `Bearer ${owner.token}`);
+      expect(response.status).toBe(200);
+      expect(response.body.data.event).toMatchObject({
+        confirmationState: "PENDING",
+        txHash: null,
+        blockNumber: null,
+      });
+    } finally {
+      setBlockchainReceiptReaderFactory();
+    }
+
+    const stillPending = await prisma.blockchainEvent.findUnique({ where: { id: pending.id } });
+    expect(stillPending?.txHash).toBeNull();
+    expect(stillPending?.blockNumber).toBeNull();
+
+    // Now mine a real event and prove every mismatched argument fails closed.
+    const mined = await chain.recordProof({
+      eventId: pending.id,
+      projectId: project.id,
+      milestoneId: milestone.id,
+      evidenceHash: expectedHash,
+      actorId: owner.userId,
+    });
+    expect(mined.blockNumber).toBeGreaterThan(0);
+
+    const wrong = [
+      { label: "milestoneId", value: randomUUID() },
+      { label: "evidenceHash", value: "ab".repeat(32) },
+      { label: "actorId", value: randomUUID() },
+      { label: "projectId", value: randomUUID() },
+    ];
+    for (const mismatch of wrong) {
+      const result = await chain.findRecordedVerification({
+        eventId: pending.id,
+        projectId: project.id,
+        milestoneId: milestone.id,
+        evidenceHash: expectedHash,
+        actorId: owner.userId,
+        ...(mismatch.label === "milestoneId" ? { milestoneId: mismatch.value } : {}),
+        ...(mismatch.label === "projectId" ? { projectId: mismatch.value } : {}),
+        ...(mismatch.label === "evidenceHash" ? { evidenceHash: mismatch.value } : {}),
+        ...(mismatch.label === "actorId" ? { actorId: mismatch.value } : {}),
+      });
+      expect(result, `mismatched ${mismatch.label} must not recover`).toBeNull();
+    }
+
+    // The exact original arguments still recover.
+    expect(
+      await chain.findRecordedVerification({
+        eventId: pending.id,
+        projectId: project.id,
+        milestoneId: milestone.id,
+        evidenceHash: expectedHash,
+        actorId: owner.userId,
+      }),
+    ).toEqual({
+      txHash: mined.txHash,
+      blockNumber: mined.blockNumber,
+      evidenceHash: expectedHash,
+    });
   });
 
   it("rejects a wrong chain id, empty contract code, and an unauthorized signer", async () => {

@@ -63,12 +63,19 @@ describe("live Contractor Passport", () => {
   });
 
   it("presents project history, milestones and recorded outcomes", async () => {
+    const passport = contractorPassportFixture();
+    passport.projects[0].lifecycleStatus = "COMPLETED";
+    vi.mocked(getContractorPassport).mockResolvedValue(passport);
     renderApp("/contractors/c1/passport");
 
     expect(await screen.findByRole("heading", { name: "Bridge deck" })).toBeInTheDocument();
+    expect(screen.getByText("Completed")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Completed verified project history" })).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByText("Technical & Audit Details"));
     expect(screen.getByRole("heading", { name: "Milestones (1)" })).toBeInTheDocument();
     expect(screen.getByText(/Foundation/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open project Passport" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "View project" })).toHaveAttribute(
       "href",
       "/passports/project-1",
     );
@@ -171,7 +178,12 @@ describe("live Contractor Passport", () => {
       "New Build is now assigned to Harbor Works Ltd.",
     );
     expect(assignProjectContractor).toHaveBeenCalledWith("project-9", "c1");
+    expect(screen.getByRole("link", { name: "Continue to project and send invitation" })).toHaveAttribute(
+      "href",
+      "/projects/project-9",
+    );
   });
+
 
   it("does not offer the assignment action to a contractor", async () => {
     signIn("CONTRACTOR");

@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { useAsyncResource } from "../../shared/useAsyncResource";
-import { listMilestoneHistory, transitionMilestone } from "../api/milestonesApi";
-import type { MilestoneStatusHistoryEntry, PublicMilestone } from "../types";
+import { listMilestoneHistory, transitionMilestone, type MilestoneTransitionRecord } from "../api/milestonesApi";
+import type { MilestoneStatusHistoryEntry } from "../types";
 
 export function useMilestoneHistory(milestoneId: string | undefined) {
   const loader = useCallback(() => {
@@ -17,7 +17,7 @@ export function useMilestoneHistory(milestoneId: string | undefined) {
 export type MilestoneTransitionState = {
   submitting: boolean;
   error: string | null;
-  result: { milestone: PublicMilestone; historyEntry: MilestoneStatusHistoryEntry } | null;
+  result: { milestone: MilestoneTransitionRecord; historyEntry: MilestoneStatusHistoryEntry } | null;
 };
 
 /**
@@ -41,19 +41,21 @@ export function useMilestoneTransition(
   const submit = useCallback(
     async (input: { status: string; evidenceId?: string; reason?: string }) => {
       if (!milestoneId) {
-        return;
+        return null;
       }
       setState({ submitting: true, error: null, result: null });
       try {
         const result = await transitionMilestone(milestoneId, input);
         setState({ submitting: false, error: null, result });
         history?.retry();
+        return result;
       } catch (cause) {
         setState({
           submitting: false,
           error: cause instanceof Error ? cause.message : "The transition was rejected.",
           result: null,
         });
+        return null;
       }
     },
     [milestoneId, history],

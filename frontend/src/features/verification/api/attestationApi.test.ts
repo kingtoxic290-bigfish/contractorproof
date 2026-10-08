@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiRequest } from "../../../services/api/client";
 import { attestationRecord } from "../../../tests/fixtures";
-import { createAttestation } from "./attestationApi";
+import { createAttestation, listAttestations } from "./attestationApi";
 
 vi.mock("../../../services/api/client", () => ({
   apiRequest: vi.fn(),
@@ -51,6 +51,17 @@ describe("attestationApi envelopes", () => {
     });
     expect(result.decision).toBe("REJECTED");
     expect(result.decision).not.toBe("MISMATCH");
+  });
+
+  it("lists recorded attestations from the data.attestations envelope", async () => {
+    vi.mocked(apiRequest).mockResolvedValue({ data: { attestations: [approved] }, meta: {} });
+
+    await expect(
+      listAttestations({ milestoneId: approved.milestoneId, evidenceId: approved.evidenceId }),
+    ).resolves.toEqual([approved]);
+    expect(apiRequest).toHaveBeenCalledWith(
+      `/attestations?milestoneId=${approved.milestoneId}&evidenceId=${approved.evidenceId}`,
+    );
   });
 
   it("rejects a response without the data envelope", async () => {

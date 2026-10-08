@@ -53,9 +53,11 @@ function AttestationResult({ result }: { result: PublicAttestation }) {
 export function AttestationForm({
   evidenceId,
   milestoneId,
+  onRecorded,
 }: {
   evidenceId?: string;
   milestoneId?: string;
+  onRecorded?: () => void;
 }) {
   const { hasRole, user } = useAuth();
   const canAttest = hasRole(...ATTEST_ROLES);
@@ -79,12 +81,13 @@ export function AttestationForm({
       setPending(decision);
       return;
     }
-    await attest({
+    const recorded = await attest({
       evidenceId,
       milestoneId,
       decision,
       comment,
     });
+    if (recorded) onRecorded?.();
     setPending(null);
   }
 

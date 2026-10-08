@@ -104,7 +104,7 @@ describe("verification dashboard", () => {
 
     expect((await screen.findAllByText("Harbor access road")).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Harbor Works Ltd").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("ACTIVE").length).toBeGreaterThan(0);
+    expect(screen.getByText("Contract status: ACTIVE")).toBeInTheDocument();
     expect(screen.getByText("Groundworks")).toBeInTheDocument();
     expect(screen.getAllByText("MATCH").length).toBeGreaterThan(0);
     expect(screen.getAllByText("MISMATCH").length).toBeGreaterThan(0);
@@ -114,8 +114,8 @@ describe("verification dashboard", () => {
     expect(screen.getAllByText("Evidence evidence-1").length).toBeGreaterThan(0);
     expect(screen.getByText("4", { selector: "p" })).toBeInTheDocument();
     expect(screen.queryByText(/trust score|reputation|fraudulent|safe contractor/i)).not.toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Open project" })).toHaveLength(3);
-    for (const link of screen.getAllByRole("link", { name: "Open project" })) {
+    expect(screen.getAllByRole("link", { name: "Open Project" })).toHaveLength(1);
+    for (const link of screen.getAllByRole("link", { name: "Open Project" })) {
       expect(link).toHaveAttribute("href", "/projects/project-1");
     }
   });
@@ -145,7 +145,7 @@ describe("verification dashboard", () => {
     expect(screen.queryByRole("link", { name: /Create Project/i })).not.toBeInTheDocument();
   });
 
-  it("gives clients a project-creation action when they have no projects", async () => {
+  it("starts clients at contractor discovery while keeping project creation available", async () => {
     vi.mocked(authApi.me).mockResolvedValue({
       id: "client-user",
       email: "client@example.com",
@@ -157,7 +157,30 @@ describe("verification dashboard", () => {
 
     expect(await screen.findByRole("heading", { name: "Project Management Dashboard" })).toBeInTheDocument();
     expect(await screen.findByText("No projects yet.")).toBeInTheDocument();
+    expect(screen.getByText(/Search by contractor name or CRB Registration Number, review the Contractor Passport/)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Search using the contractor's name or CRB Registration Number." })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /Create Project/i }).some((link) => link.getAttribute("href") === "/projects/new")).toBe(true);
+  });
+
+  it("does not show stale pending evidence as a client task after a milestone is verified", async () => {
+    vi.mocked(authApi.me).mockResolvedValue({
+      id: "client-user",
+      email: "client@example.com",
+      fullName: "Demo Client",
+      role: "CLIENT",
+    });
+    const verifiedPassport = passport();
+    verifiedPassport.milestones[0].status = "VERIFIED";
+    vi.mocked(loadDashboard).mockResolvedValue([verifiedPassport]);
+
+    renderApp("/dashboard");
+
+    await screen.findByRole("heading", { name: "Project Management Dashboard" });
+    await screen.findByText("Harbor access road");
+    expect(screen.queryByRole("heading", { name: "Action required" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Review Evidence" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Project" })).toHaveAttribute("href", "/projects/project-1");
   });
 
   it("shows an error rather than zero metrics when the API fails", async () => {

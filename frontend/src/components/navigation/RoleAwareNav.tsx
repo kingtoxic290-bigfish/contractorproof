@@ -2,6 +2,7 @@ import { NavLink } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import { cn } from "../../utils/cn";
 import { visibleNavItems } from "./navConfig";
+import { useTranslatedNav } from "./useTranslatedNav";
 
 /**
  * Role-aware primary navigation.
@@ -19,10 +20,12 @@ export function RoleAwareNav({
   id?: string;
 }) {
   const { user } = useAuth();
-  const items = visibleNavItems(user?.role);
+  const { translateItems } = useTranslatedNav();
+  const rawItems = visibleNavItems(user?.role);
+  const items = translateItems(rawItems);
 
   return (
-    <nav id={id} aria-label="Application" className="flex flex-col gap-1">
+    <nav id={id} aria-label="Application" className="flex flex-col gap-1.5">
       {items.map((item) => (
         <NavLink
           key={item.to}
@@ -30,7 +33,7 @@ export function RoleAwareNav({
           onClick={onNavigate}
           className={({ isActive }) =>
             cn(
-              "group flex items-center gap-3 rounded-lg border px-3 py-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]",
+              "group flex items-center gap-3 rounded-lg border px-3 py-2.5 text-base transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]",
               isActive
                 ? "border-[#0f3d3a] bg-[#0f3d3a] text-white"
                 : "border-transparent text-stone-700 hover:border-stone-200 hover:bg-stone-100",
@@ -41,7 +44,7 @@ export function RoleAwareNav({
             <>
               <span
                 className={cn(
-                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-md border",
+                  "flex h-8 w-8 shrink-0 items-center justify-center rounded-md border",
                   isActive
                     ? "border-white/25 bg-white/10 text-white"
                     : "border-stone-200 bg-stone-100 text-stone-700 group-hover:border-stone-300 group-hover:bg-stone-200",
@@ -49,17 +52,7 @@ export function RoleAwareNav({
               >
                 <item.icon className="h-4 w-4" aria-hidden="true" />
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium">{item.label}</span>
-                <span
-                  className={cn(
-                    "block text-xs",
-                    isActive ? "text-stone-200" : "text-stone-500",
-                  )}
-                >
-                  {item.hint}
-                </span>
-              </span>
+              <span className="min-w-0 flex-1 font-medium">{item.label}</span>
             </>
           )}
         </NavLink>

@@ -54,6 +54,8 @@ export function DisputesPage() {
   const [searchParams] = useSearchParams();
   const projectId = optionalUuid(searchParams.get("projectId"));
   const milestoneId = optionalUuid(searchParams.get("milestoneId"));
+  const evidenceContextId = optionalUuid(searchParams.get("evidenceId"));
+  const eventContextId = optionalUuid(searchParams.get("originalEventId"));
   const { hasRole } = useAuth();
   const canCreate = hasRole(...CREATE_ROLES);
   const canResolve = hasRole(...RESOLVE_ROLES);
@@ -67,8 +69,9 @@ export function DisputesPage() {
   const status = query.status === "success" && records.length === 0 ? "empty" : query.status;
 
   const [milestoneInput, setMilestoneInput] = useState(milestoneId ?? "");
-  const [evidenceInput, setEvidenceInput] = useState("");
-  const [originalEventInput, setOriginalEventInput] = useState("");
+  const [evidenceInput, setEvidenceInput] = useState(evidenceContextId ?? "");
+  const [originalEventInput, setOriginalEventInput] = useState(eventContextId ?? "");
+  const hasReviewContext = Boolean(milestoneId && (evidenceContextId || eventContextId));
   const [reasonInput, setReasonInput] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -148,11 +151,9 @@ export function DisputesPage() {
 
       {projectId || milestoneId ? (
         <p className="text-sm text-stone-600">
-          Filtered to{" "}
-          {projectId ? <span className="font-mono">project {projectId}</span> : null}
-          {projectId && milestoneId ? " and " : null}
-          {milestoneId ? <span className="font-mono">milestone {milestoneId}</span> : null}
-          . Only records you are authorized to read are returned.
+          {milestoneId
+            ? "Showing dispute records for the selected milestone. Only records you are authorized to read are returned."
+            : "Showing dispute records for the selected project. Only records you are authorized to read are returned."}
         </p>
       ) : null}
 
@@ -162,37 +163,41 @@ export function DisputesPage() {
           description="Records a formal disagreement for resolution by authorized personnel."
         >
           <form className="grid gap-3 sm:grid-cols-2" onSubmit={submitDispute}>
-            <label className="block text-sm">
-              <span className="mb-1 block font-medium text-stone-800">Milestone identifier</span>
-              <input
-                className="w-full rounded-md border border-stone-300 px-3 py-2"
-                value={milestoneInput}
-                onChange={(event) => setMilestoneInput(event.target.value)}
-                autoComplete="off"
-              />
-            </label>
-            <label className="block text-sm">
-              <span className="mb-1 block font-medium text-stone-800">
-                Evidence identifier (optional)
-              </span>
-              <input
-                className="w-full rounded-md border border-stone-300 px-3 py-2"
-                value={evidenceInput}
-                onChange={(event) => setEvidenceInput(event.target.value)}
-                autoComplete="off"
-              />
-            </label>
-            <label className="block text-sm sm:col-span-2">
-              <span className="mb-1 block font-medium text-stone-800">
-                Blockchain event identifier (optional)
-              </span>
-              <input
-                className="w-full rounded-md border border-stone-300 px-3 py-2"
-                value={originalEventInput}
-                onChange={(event) => setOriginalEventInput(event.target.value)}
-                autoComplete="off"
-              />
-            </label>
+            {hasReviewContext ? (
+              <p className="text-sm text-stone-600 sm:col-span-2">
+                This dispute will be linked to the milestone and evidence from your review. Enter the reason for your dispute below.
+              </p>
+            ) : (
+              <>
+                <label className="block text-sm">
+                  <span className="mb-1 block font-medium text-stone-800">Milestone identifier</span>
+                  <input
+                    className="w-full rounded-md border border-stone-300 px-3 py-2"
+                    value={milestoneInput}
+                    onChange={(event) => setMilestoneInput(event.target.value)}
+                    autoComplete="off"
+                  />
+                </label>
+                <label className="block text-sm">
+                  <span className="mb-1 block font-medium text-stone-800">Evidence identifier (optional)</span>
+                  <input
+                    className="w-full rounded-md border border-stone-300 px-3 py-2"
+                    value={evidenceInput}
+                    onChange={(event) => setEvidenceInput(event.target.value)}
+                    autoComplete="off"
+                  />
+                </label>
+                <label className="block text-sm sm:col-span-2">
+                  <span className="mb-1 block font-medium text-stone-800">Blockchain event identifier (optional)</span>
+                  <input
+                    className="w-full rounded-md border border-stone-300 px-3 py-2"
+                    value={originalEventInput}
+                    onChange={(event) => setOriginalEventInput(event.target.value)}
+                    autoComplete="off"
+                  />
+                </label>
+              </>
+            )}
             <label className="block text-sm sm:col-span-2">
               <span className="mb-1 block font-medium text-stone-800">Reason</span>
               <textarea

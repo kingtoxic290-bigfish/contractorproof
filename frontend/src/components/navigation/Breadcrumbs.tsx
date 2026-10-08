@@ -20,9 +20,9 @@ const SECTION_LABELS: Record<string, string> = {
   contractors: "Contractors",
   projects: "Projects",
   milestones: "Milestones",
-  evidence: "Evidence",
-  verification: "Verification",
-  passports: "Project Passports",
+  evidence: "Evidence records",
+  verification: "Milestone verification",
+  passports: "Project History",
   disputes: "Disputes",
   corrections: "Corrections",
   variations: "Contract variations",
@@ -42,7 +42,7 @@ export function buildCrumbs(pathname: string): Crumb[] {
     return [];
   }
 
-  const [first, second, third] = segments;
+  const [first, second, third, fourth] = segments;
   const crumbs: Crumb[] = [
     {
       label: SECTION_LABELS[first] ?? recordLabel(first),
@@ -59,28 +59,33 @@ export function buildCrumbs(pathname: string): Crumb[] {
       return [...crumbs, { label: "Create project" }];
     }
     crumbs.push({
-      label: `Project ${shortIdentifier(second)}`,
-      fullLabel: second,
+      label: "Project",
       to: segments.length > 2 ? `/projects/${second}` : undefined,
     });
     if (segments.length > 2) {
-      crumbs.push({ label: third === "new" ? "Create milestone" : SECTION_LABELS[third] ?? recordLabel(third) });
+      crumbs.push({
+        label: third === "milestones"
+          ? fourth === "new" ? "Create milestone" : "Milestone"
+          : SECTION_LABELS[third] ?? recordLabel(third),
+      });
     }
     return crumbs;
   }
 
   if (first === "contractors") {
-    crumbs.push({ label: `Contractor ${shortIdentifier(second)}`, fullLabel: second });
+    if (second === "me") return [...crumbs, { label: "My Contractor Passport" }];
+    crumbs.push({ label: segments[2] === "passport" ? "Contractor Passport" : "Contractor" });
     return crumbs;
   }
 
   if (first === "milestones") {
-    crumbs.push({ label: `Milestone ${shortIdentifier(second)}`, fullLabel: second });
+    crumbs.push({ label: "Milestone", to: segments.length > 2 ? `/milestones/${second}` : undefined });
+    if (third === "review") crumbs.push({ label: "Review Evidence" });
     return crumbs;
   }
 
   if (first === "passports") {
-    crumbs.push({ label: `Passport ${shortIdentifier(second)}`, fullLabel: second });
+    crumbs.push({ label: "Project history" });
     return crumbs;
   }
 

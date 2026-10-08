@@ -1,9 +1,12 @@
 import { useLocation, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Menu, X } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { roleLabel } from "../../types/roles";
 import { pageTitle } from "../navigation/navConfig";
 import { Button } from "../ui/Button";
+import { NotificationBell } from "../../features/notifications";
+import { LanguageSelector } from "../language/LanguageSelector";
 
 /**
  * Global header. It identifies the current section and the signed-in account,
@@ -18,6 +21,7 @@ export function Header({
   onToggleMenu: () => void;
 }) {
   const { user, logout } = useAuth();
+  const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const title = pageTitle(location.pathname);
@@ -44,14 +48,16 @@ export function Header({
             <p className="text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-stone-500">
               ContractorProof
             </p>
-            <p className="truncate font-serif text-lg leading-tight text-stone-900">{title}</p>
+            <p className="truncate font-serif text-xl leading-tight text-stone-900">{title}</p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-3">
+          <NotificationBell />
+          <LanguageSelector />
           {user ? (
             <div className="hidden text-right sm:block">
               <p className="text-sm font-semibold text-stone-900">{user.fullName}</p>
-              <p className="text-xs text-stone-500">{roleLabel(user.role)}</p>
+              <p className="text-xs text-stone-500">{roleLabel(user.role, t)}</p>
             </div>
           ) : null}
           <Button
@@ -59,7 +65,7 @@ export function Header({
             variant="secondary"
             onClick={() => {
               logout();
-              navigate("/login");
+              navigate("/");
             }}
           >
             Log out

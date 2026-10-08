@@ -25,6 +25,12 @@ vi.mock("../features/projects/api/projectsApi", () => ({
   assignProjectContractor: vi.fn(),
 }));
 
+vi.mock("../features/invitations/api/invitationsApi", () => ({
+  createProjectInvitation: vi.fn(),
+  listProjectInvitations: vi.fn().mockResolvedValue([]),
+  resendProjectInvitation: vi.fn(),
+}));
+
 vi.mock("../features/milestones/api/milestonesApi", () => ({
   listProjectMilestones: vi.fn(),
 }));
@@ -156,13 +162,11 @@ describe("Phase 4.3 assignment and project ownership", () => {
 
     renderApp(`/projects/${PROJECT_ID}`);
 
-    expect(await screen.findByText("Assigned contractor")).toBeInTheDocument();
+    expect(await screen.findByText("Contractor")).toBeInTheDocument();
     expect(screen.getAllByText(new RegExp(assignedContractor.legalName)).length).toBeGreaterThan(0);
+    expect(screen.getByText(/✓ Assigned/)).toBeInTheDocument();
     expect(screen.getByText("CRB CRB-204")).toBeInTheDocument();
-    expect(
-      screen.getByText(/The client owns this project relationship\./),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "View assigned contractor Passport" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "View Contractor Passport" })).toHaveAttribute(
       "href",
       `/contractors/${assignedContractor.id}/passport`,
     );
@@ -181,7 +185,7 @@ describe("Phase 4.3 assignment and project ownership", () => {
     expect(screen.queryByText(/^CRB /)).not.toBeInTheDocument();
   });
 
-  it("lets the owning client reassign the contractor and shows the new assignment", async () => {
+  it("lets the owning client assign a contractor when the project is unassigned", async () => {
     const user = userEvent.setup();
     signIn("CLIENT", "client-1");
     const replacement = contractorRecord({
@@ -190,7 +194,7 @@ describe("Phase 4.3 assignment and project ownership", () => {
       crbRegistrationNumber: "CRB-900",
     });
     vi.mocked(listContractors).mockResolvedValue([assignedContractor, replacement]);
-    vi.mocked(getProject).mockResolvedValue(ownedProject);
+    vi.mocked(getProject).mockResolvedValue({ ...ownedProject, contractorId: "", contractorName: "" });
     vi.mocked(assignProjectContractor).mockResolvedValue({
       ...ownedProject,
       contractorId: replacement.id,
@@ -228,7 +232,7 @@ describe("Phase 4.3 assignment and project ownership", () => {
 
     renderApp(`/projects/${PROJECT_ID}`);
 
-    expect(await screen.findByText("Assigned contractor")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Project" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Contractor")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Create milestone" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "View assigned contractor Passport" })).not.toBeInTheDocument();

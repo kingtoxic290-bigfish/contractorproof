@@ -4,6 +4,7 @@ import {
   parseProjectLifecycleHistoryEntry,
   parsePublicProject,
   type ProjectLifecycleHistoryEntry,
+  type ProjectLifecycleStatus,
   type PublicProject,
 } from "../types";
 
@@ -108,4 +109,50 @@ export async function listProjectLifecycleHistory(
     throw new Error("The project lifecycle history response is not in a known format.");
   }
   return entries;
+}
+
+export type ProjectLifecycleTransitionInput = {
+  status: ProjectLifecycleStatus;
+  reason?: string;
+};
+
+export type ProjectLifecycleTransitionResult = {
+  project: { id: string; lifecycleStatus: ProjectLifecycleStatus };
+  historyEntry: ProjectLifecycleHistoryEntry;
+};
+
+export async function transitionProjectLifecycle(
+  projectId: string,
+  status: ProjectLifecycleStatus,
+  reason?: string,
+): Promise<ProjectLifecycleTransitionResult> {
+  const payload = await apiRequest<unknown>(
+    `/projects/${encodeURIComponent(projectId)}/lifecycle-transitions`,
+    {
+      method: "POST",
+      body: {
+        status,
+        ...(reason ? { reason } : {}),
+      },
+    },
+  );
+
+  const projectRecord = (isPlainRecord(payload) && isPlainRecord(payload.data)
+    ? (payload.data as { project: { id: string; lifecycleStatus: string } }).project
+    : undefined) as { id: string; lifecycleStatus: string } | undefined;
+  const historyRecord = (isPlainRecord(payload) && isPlainRecord(payload.data)
+    ? (payload.data as { historyEntry: unknown }).historyEntry
+    : undefined) as unknown;
+
+  if (!projectRecord || !historyRecord) {
+    throw new Error("The lifecycle transition response is not in a known format.");
+  }
+
+  return {
+    project: {
+      id: projectRecord.id,
+      lifecycleStatus: projectRecord.lifecycleStatus as ProjectLifecycleStatus,
+    },
+    historyEntry: parseProjectLifecycleHistoryEntry(historyRecord) ?? (historyRecord as ProjectLifecycleHistoryEntry),
+  };
 }

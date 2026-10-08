@@ -31,7 +31,7 @@ export function Card({
   const Heading = `h${headingLevel}` as "h2" | "h3" | "h4";
 
   return (
-    <section className={cn(CARD_SURFACE, "p-5", className)}>
+    <section className={cn(CARD_SURFACE, "p-6", className)}>
       {title || description || Icon || actions ? (
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-start gap-3">
@@ -41,9 +41,9 @@ export function Card({
               </div>
             ) : null}
             <div className="min-w-0 flex-1">
-              {title ? <Heading className="font-serif text-lg leading-snug text-stone-900">{title}</Heading> : null}
+              {title ? <Heading className="font-serif text-2xl leading-snug text-stone-900 sm:text-3xl">{title}</Heading> : null}
               {description ? (
-                <p className="mt-1 text-sm leading-6 text-stone-600">{description}</p>
+                <p className="mt-1 text-base leading-6 text-stone-600">{description}</p>
               ) : null}
             </div>
           </div>

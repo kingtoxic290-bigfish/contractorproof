@@ -128,6 +128,135 @@ describe("blockchain proof history and reconciliation", () => {
     expect(await prisma.blockchainEvent.count({ where: { projectId: event.projectId } })).toBe(2);
   });
 
+  it("recovers a production pending row with a null transaction hash from the stable eventId", async () => {
+    const owner = await registerContractor("Null Hash Recovery");
+    const { project, milestone } = await seedProjectWithPolicy(owner.contractorId);
+    const bytes = Buffer.from("null-hash-recovery-bytes");
+    const upload = await uploadEvidence(owner.token, milestone.id, bytes, "recovery.txt");
+    const version = upload.body.data.evidence.currentVersion;
+
+    // Exactly what createPending leaves behind when confirm() never ran.
+    const pending = await prisma.blockchainEvent.create({
+      data: {
+        projectId: project.id,
+        eventType: BlockchainEventType.VERIFICATION,
+        logicalKey: `${BlockchainEventType.VERIFICATION}:${project.id}:${version.id}`,
+        referenceId: version.id,
+        evidenceHash: version.sha256,
+        actorId: owner.userId,
+      },
+    });
+    expect(pending.txHash).toBeNull();
+    expect(pending.blockNumber).toBeNull();
+
+    const findRecordedVerification = vi
+      .fn()
+      .mockResolvedValue({ txHash: `0x${"ef".repeat(32)}`, blockNumber: 88, evidenceHash: version.sha256 });
+    const readReceipt = vi.fn();
+    setBlockchainReceiptReaderFactory(() => ({
+      getSuccessfulTransactionReceipt: readReceipt,
+      findRecordedVerification,
+    }));
+
+    const first = await request(app)
+      .post(`/api/v1/blockchain/${pending.id}/reconcile`)
+      .set("Authorization", `Bearer ${owner.token}`);
+    expect(first.status).toBe(200);
+    expect(first.body.data.event).toMatchObject({
+      id: pending.id,
+      confirmationState: "CONFIRMED",
+      txHash: `0x${"ef".repeat(32)}`,
+      blockNumber: 88,
+    });
+
+    // Recovery is keyed on the row's own stable id, never on a submitted tx.
+    expect(findRecordedVerification).toHaveBeenCalledWith({
+      eventId: pending.id,
+      projectId: project.id,
+      evidenceHash: version.sha256,
+      actorId: owner.userId,
+    });
+    expect(readReceipt).not.toHaveBeenCalled();
+
+    const second = await request(app)
+      .post(`/api/v1/blockchain/${pending.id}/reconcile`)
+      .set("Authorization", `Bearer ${owner.token}`);
+    expect(second.status).toBe(200);
+    expect(second.body.data.event).toMatchObject({
+      confirmationState: "CONFIRMED",
+      txHash: `0x${"ef".repeat(32)}`,
+      blockNumber: 88,
+    });
+    // Idempotent: an already-confirmed row is never looked up or rewritten again.
+    expect(findRecordedVerification).toHaveBeenCalledTimes(1);
+    expect(readReceipt).not.toHaveBeenCalled();
+    expect(await prisma.blockchainEvent.count({ where: { id: pending.id } })).toBe(1);
+  });
+
+  it("keeps a null-hash row pending when no matching chain event exists or is verifiable", async () => {
+    const owner = await registerContractor("Null Hash Fail Closed");
+    const { project, milestone } = await seedProjectWithPolicy(owner.contractorId);
+    const bytes = Buffer.from("null-hash-fail-closed-bytes");
+    const upload = await uploadEvidence(owner.token, milestone.id, bytes, "closed.txt");
+    const version = upload.body.data.evidence.currentVersion;
+
+    const pending = await prisma.blockchainEvent.create({
+      data: {
+        projectId: project.id,
+        eventType: BlockchainEventType.VERIFICATION,
+        logicalKey: `${BlockchainEventType.VERIFICATION}:${project.id}:${version.id}`,
+        referenceId: version.id,
+        evidenceHash: version.sha256,
+        actorId: owner.userId,
+      },
+    });
+
+    const findRecordedVerification = vi.fn().mockResolvedValue(null);
+    setBlockchainReceiptReaderFactory(() => ({
+      getSuccessfulTransactionReceipt: vi.fn(),
+      findRecordedVerification,
+    }));
+
+    const noEvent = await request(app)
+      .post(`/api/v1/blockchain/${pending.id}/reconcile`)
+      .set("Authorization", `Bearer ${owner.token}`);
+    expect(noEvent.status).toBe(200);
+    expect(noEvent.body.data.event).toMatchObject({
+      confirmationState: "PENDING",
+      txHash: null,
+      blockNumber: null,
+    });
+
+    // A provider failure while recovering is not evidence that the tx failed.
+    findRecordedVerification.mockRejectedValueOnce(new Error("provider unavailable"));
+    const providerFailure = await request(app)
+      .post(`/api/v1/blockchain/${pending.id}/reconcile`)
+      .set("Authorization", `Bearer ${owner.token}`);
+    expect(providerFailure.body.data.event.confirmationState).toBe("PENDING");
+
+    // A row without the actor needed to verify the event must stay pending.
+    const unverifiable = await prisma.blockchainEvent.create({
+      data: {
+        projectId: project.id,
+        eventType: BlockchainEventType.VERIFICATION,
+        logicalKey: `${BlockchainEventType.VERIFICATION}:${project.id}:unverifiable`,
+        referenceId: "33333333-3333-4333-8333-333333333333",
+        evidenceHash: version.sha256,
+      },
+    });
+    const notVerifiable = await request(app)
+      .post(`/api/v1/blockchain/${unverifiable.id}/reconcile`)
+      .set("Authorization", `Bearer ${owner.token}`);
+    expect(notVerifiable.body.data.event.confirmationState).toBe("PENDING");
+
+    const stillPending = await prisma.blockchainEvent.findUnique({ where: { id: pending.id } });
+    expect(stillPending?.txHash).toBeNull();
+    expect(stillPending?.blockNumber).toBeNull();
+    const unverifiableRow = await prisma.blockchainEvent.findUnique({ where: { id: unverifiable.id } });
+    expect(unverifiableRow?.txHash).toBeNull();
+    expect(unverifiableRow?.blockNumber).toBeNull();
+  });
+
   it("updates the existing Passport and public-verification projections after reconciliation", async () => {
     const owner = await registerContractor("Projection Owner");
     const { project, milestone } = await seedProjectWithPolicy(owner.contractorId);

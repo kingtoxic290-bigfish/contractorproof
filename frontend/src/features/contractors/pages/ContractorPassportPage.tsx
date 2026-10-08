@@ -3,11 +3,14 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { Card } from "../../../components/ui/Card";
 import { PageHeader } from "../../../components/ui/PageHeader";
 import { QueryPanel } from "../../shared/QueryPanel";
+import { StateLabel } from "../../shared/StateLabel";
 import { useAuth } from "../../../hooks/useAuth";
 import { formatDateTime } from "../../../utils/format";
 import { SelectContractorPanel } from "../components/SelectContractorPanel";
 import { useContractorPassport, useOwnContractorPassport } from "../hooks/useContractorPassport";
 import type { Counters, ContractorPassport, ContractorPassportProject } from "../types";
+import { projectLifecycleLabel } from "../../projects/types";
+import { milestoneStatusLabel } from "../../milestones/components/MilestoneExecutionSummary";
 
 const OWN_PASSPORT_PATH = "/contractors/me/passport";
 
@@ -15,13 +18,13 @@ function CountList({ title, counts }: { title: string; counts: Counters }) {
   const entries = Object.entries(counts);
   return (
     <div className="min-w-0">
-      <p className="text-xs uppercase tracking-wide text-stone-500">{title}</p>
+      <p className="text-sm font-semibold uppercase tracking-wide text-stone-600">{title}</p>
       {entries.length === 0 ? (
         <p className="mt-1 text-sm text-stone-600">Not provided</p>
       ) : (
         <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
           {entries.map(([label, value]) => (
-            <li key={label} className="text-sm text-stone-900">
+            <li key={label} className="text-base text-stone-900">
               <span className="font-semibold tabular-nums">{value}</span>{" "}
               <span className="text-stone-600">{label.replace(/_/g, " ").toLowerCase()}</span>
             </li>
@@ -35,51 +38,52 @@ function CountList({ title, counts }: { title: string; counts: Counters }) {
 function PassportIdentity({ passport }: { passport: ContractorPassport }) {
   const { contractor, crbRegistrations } = passport;
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 border-b border-stone-200 pb-6 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold uppercase tracking-wide text-stone-600">Contractor</p>
+          <h2 className="mt-2 break-words font-serif text-4xl font-semibold leading-tight text-stone-950 sm:text-5xl">
+            {contractor.legalName}
+          </h2>
+          <p className="mt-4 text-sm font-semibold text-stone-600">CRB Registration Number</p>
+          <p className="mt-1 break-all font-mono text-2xl font-semibold text-stone-900">
+            {contractor.crbRegistrationNumber ?? "Not provided"}
+          </p>
+        </div>
+        <div className="shrink-0">
+          <p className="mb-1.5 text-sm font-semibold text-stone-600">Recorded CRB status</p>
+          <StateLabel value={contractor.crbStatus ?? "Not checked"} />
+        </div>
+      </div>
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="min-w-0">
-          <dt className="text-xs uppercase tracking-wide text-stone-500">Contractor name</dt>
-          <dd className="mt-1 break-words text-sm font-semibold text-stone-900">{contractor.legalName}</dd>
+          <dt className="text-sm font-semibold text-stone-600">Contractor type</dt>
+          <dd className="mt-1 break-words text-base text-stone-900">{contractor.crbType ?? "Not provided"}</dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-xs uppercase tracking-wide text-stone-500">CRB Registration Number</dt>
-          <dd className="mt-1 break-words font-mono text-sm text-stone-900">
-            {contractor.crbRegistrationNumber ?? "Not provided"}
-          </dd>
+          <dt className="text-sm font-semibold text-stone-600">Class</dt>
+          <dd className="mt-1 break-words text-base text-stone-900">{contractor.crbClass ?? "Not provided"}</dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-xs uppercase tracking-wide text-stone-500">Contractor type</dt>
-          <dd className="mt-1 break-words text-sm text-stone-900">{contractor.crbType ?? "Not provided"}</dd>
+          <dt className="text-sm font-semibold text-stone-600">Category</dt>
+          <dd className="mt-1 break-words text-base text-stone-900">{contractor.crbCategory ?? "Not provided"}</dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-xs uppercase tracking-wide text-stone-500">Class</dt>
-          <dd className="mt-1 break-words text-sm text-stone-900">{contractor.crbClass ?? "Not provided"}</dd>
+          <dt className="text-sm font-semibold text-stone-600">CRB check source</dt>
+          <dd className="mt-1 break-words text-base text-stone-900">{contractor.crbSource ?? "Not checked"}</dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-xs uppercase tracking-wide text-stone-500">Category</dt>
-          <dd className="mt-1 break-words text-sm text-stone-900">{contractor.crbCategory ?? "Not provided"}</dd>
-        </div>
-        <div className="min-w-0">
-          <dt className="text-xs uppercase tracking-wide text-stone-500">Recorded CRB status</dt>
-          <dd className="mt-1 break-words text-sm text-stone-900">{contractor.crbStatus ?? "Not checked"}</dd>
-        </div>
-        <div className="min-w-0">
-          <dt className="text-xs uppercase tracking-wide text-stone-500">CRB check source</dt>
-          <dd className="mt-1 break-words text-sm text-stone-900">{contractor.crbSource ?? "Not checked"}</dd>
-        </div>
-        <div className="min-w-0">
-          <dt className="text-xs uppercase tracking-wide text-stone-500">CRB last verified</dt>
-          <dd className="mt-1 break-words text-sm text-stone-900">
+          <dt className="text-sm font-semibold text-stone-600">CRB last verified</dt>
+          <dd className="mt-1 break-words text-base text-stone-900">
             {formatDateTime(contractor.crbLastVerifiedAt) ?? "Not checked"}
           </dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-xs uppercase tracking-wide text-stone-500">ContractorProof account</dt>
-          <dd className="mt-1 break-words text-sm text-stone-900">
+          <dt className="text-sm font-semibold text-stone-600">ContractorProof account</dt>
+          <dd className="mt-1 break-words text-base text-stone-900">
             {contractor.account.role
               ? `${contractor.account.role} · registered ${
-                  formatDateTime(contractor.account.registeredAt) ??
-                  contractor.account.registeredAt
+                  formatDateTime(contractor.account.registeredAt) ?? contractor.account.registeredAt
                 }`
               : "Not disclosed"}
           </dd>
@@ -87,31 +91,26 @@ function PassportIdentity({ passport }: { passport: ContractorPassport }) {
       </dl>
 
       <div className="border-t border-stone-200 pt-4">
-        <h3 className="text-sm font-semibold text-stone-900">
+        <h3 className="text-lg font-semibold text-stone-900">
           CRB registration checks ({crbRegistrations.checkCount})
         </h3>
-        <p className="mt-1 text-sm text-stone-600">
+        <p className="mt-1 text-base text-stone-600">
           Recorded outcomes of checks run against a CRB source. These are states reported by the
           source, not judgements about the contractor.
         </p>
         {crbRegistrations.history.length === 0 ? (
-          <p className="mt-2 text-sm text-stone-600">No CRB check has been recorded.</p>
+          <p className="mt-2 text-base text-stone-600">No CRB check has been recorded.</p>
         ) : (
           <ol className="mt-3 grid gap-2">
             {crbRegistrations.history.map((check) => (
-              <li
-                key={check.id}
-                className="break-words border-b border-stone-100 pb-2 text-sm last:border-0"
-              >
-                <span className="font-mono text-xs text-stone-900">{check.registrationReference}</span>
+              <li key={check.id} className="break-words border-b border-stone-100 pb-2 text-base last:border-0">
+                <span className="font-mono text-sm text-stone-900">{check.registrationReference}</span>
                 {" · "}
-                <span className="font-medium text-stone-900">{check.status}</span>
+                <span className="font-semibold text-stone-900">{check.status}</span>
                 {" · "}
-<span className="text-stone-600">{check.source}</span>
-              {" · "}
-              <span className="text-stone-600">
-                {formatDateTime(check.checkedAt) ?? check.checkedAt}
-              </span>
+                <span className="text-stone-600">{check.source}</span>
+                {" · "}
+                <span className="text-stone-600">{formatDateTime(check.checkedAt) ?? check.checkedAt}</span>
               </li>
             ))}
           </ol>
@@ -124,83 +123,58 @@ function PassportIdentity({ passport }: { passport: ContractorPassport }) {
 function PassportTotals({ passport }: { passport: ContractorPassport }) {
   const { totals, scope } = passport;
   return (
-    <div className="space-y-4">
-      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div>
+    <div className="space-y-5">
+      <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="min-w-0">
           <dt className="text-xs uppercase tracking-wide text-stone-500">Projects recorded</dt>
-          <dd className="mt-1 text-sm font-semibold tabular-nums text-stone-900">{totals.projects}</dd>
+          <dd className="mt-1 text-3xl font-semibold tabular-nums text-stone-900">{totals.projects}</dd>
         </div>
-        <div>
+        <div className="min-w-0">
           <dt className="text-xs uppercase tracking-wide text-stone-500">All milestones verified</dt>
-          <dd className="mt-1 text-sm font-semibold tabular-nums text-stone-900">
+            <dd className="mt-1 text-3xl font-semibold tabular-nums text-stone-900">
             {totals.projectsWithAllMilestonesVerified}
           </dd>
         </div>
-        <div>
+        <div className="min-w-0">
           <dt className="text-xs uppercase tracking-wide text-stone-500">With unverified milestones</dt>
-          <dd className="mt-1 text-sm font-semibold tabular-nums text-stone-900">
+            <dd className="mt-1 text-3xl font-semibold tabular-nums text-stone-900">
             {totals.projectsWithUnverifiedMilestones}
           </dd>
         </div>
-        <div>
+        <div className="min-w-0">
           <dt className="text-xs uppercase tracking-wide text-stone-500">Without milestones</dt>
-          <dd className="mt-1 text-sm font-semibold tabular-nums text-stone-900">
+            <dd className="mt-1 text-3xl font-semibold tabular-nums text-stone-900">
             {totals.projectsWithoutMilestones}
           </dd>
         </div>
       </dl>
 
-      {totals.verifiedHistory !== undefined || totals.activeProjects !== undefined ? (
-        <dl className="grid gap-4 border-t border-stone-200 pt-4 sm:grid-cols-2">
-          <div>
-            <dt className="text-xs uppercase tracking-wide text-stone-500">Verified history</dt>
-            <dd className="mt-1 text-sm font-semibold tabular-nums text-stone-900">
-              {totals.verifiedHistory ?? 0}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs uppercase tracking-wide text-stone-500">Active projects</dt>
-            <dd className="mt-1 text-sm font-semibold tabular-nums text-stone-900">
-              {totals.activeProjects ?? 0}
-            </dd>
-          </div>
-        </dl>
-      ) : null}
-
-      <div className="grid gap-4 border-t border-stone-200 pt-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 border-t border-stone-200 pt-5 sm:grid-cols-3">
         <CountList title="Milestones" counts={totals.milestones} />
         <CountList title="Evidence records" counts={totals.evidence} />
-        <CountList title="Client evaluations" counts={totals.attestations} />
-        <CountList title="Verification outcomes" counts={totals.verification} />
-        <CountList title="Disputes" counts={totals.disputes} />
-        <CountList title="Corrections" counts={totals.corrections} />
+        <CountList title="Client decisions" counts={totals.attestations} />
       </div>
 
-      <div className="grid gap-4 border-t border-stone-200 pt-4 sm:grid-cols-3">
-        <div>
-          <p className="text-xs uppercase tracking-wide text-stone-500">Blockchain proof events</p>
-          <p className="mt-1 text-sm text-stone-900">
-            <span className="font-semibold tabular-nums">{totals.blockchainProofs.total}</span>{" "}
-            <span className="text-stone-600">
-              ({totals.blockchainProofs.confirmed} confirmed, {totals.blockchainProofs.pending} pending)
-            </span>
-          </p>
+      <details className="border-t border-stone-200 pt-4">
+        <summary className="cursor-pointer font-medium text-stone-700">Verification and audit totals</summary>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <CountList title="Verification outcomes" counts={totals.verification} />
+          <div>
+            <p className="text-xs uppercase tracking-wide text-stone-500">Blockchain proof events</p>
+            <p className="mt-1 text-base text-stone-900"><span className="font-semibold tabular-nums">{totals.blockchainProofs.total}</span> <span className="text-stone-600">({totals.blockchainProofs.confirmed} confirmed, {totals.blockchainProofs.pending} pending)</span></p>
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-wide text-stone-500">Projects with withheld detail</p>
+            <p className="mt-1 text-base tabular-nums text-stone-900">{scope.withheldProjectDetailCount}</p>
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-wide text-stone-500">Passport scope</p>
+            <p className="mt-1 text-base text-stone-900">{scope.isOwnPassport ? "Your own passport" : `Viewed as ${scope.viewerRole}`}</p>
+          </div>
         </div>
-        <div>
-          <p className="text-xs uppercase tracking-wide text-stone-500">Projects with withheld detail</p>
-          <p className="mt-1 text-sm tabular-nums text-stone-900">
-            {scope.withheldProjectDetailCount}
-          </p>
-        </div>
-        <div>
-          <p className="text-xs uppercase tracking-wide text-stone-500">Passport scope</p>
-          <p className="mt-1 text-sm text-stone-900">
-            {scope.isOwnPassport ? "Your own passport" : `Viewed as ${scope.viewerRole}`}
-          </p>
-        </div>
-      </div>
+      </details>
 
-      <p className="border-t border-stone-200 pt-4 text-sm text-stone-600">
+      <p className="border-t border-stone-200 pt-5 text-sm text-stone-600">
         {scope.milestoneCompletionBasis} {scope.verifiedHistoryBasis ?? ""} This passport presents
         recorded facts. It contains no rating, score, ranking or recommendation.
       </p>
@@ -209,90 +183,68 @@ function PassportTotals({ passport }: { passport: ContractorPassport }) {
 }
 
 function ProjectCard({ project }: { project: ContractorPassportProject }) {
+  const verifiedMilestones = project.milestoneStatus.byStatus.VERIFIED ?? 0;
   return (
     <Card>
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0">
-                <h3 className="break-words font-serif text-lg text-stone-900">{project.name}</h3>
-                {/* The project reference is the identifier a client recognises. The
-                    project id stays inside the drill-down link. */}
-                <p className="mt-1 text-xs text-stone-500">
-                  Project reference:{" "}
-                  <span className="font-mono">
-                    {project.nestContractReference ?? project.ocid ?? "Not provided"}
-                  </span>
-                </p>
-              </div>
-              <Link
-                to={`/passports/${encodeURIComponent(project.id)}`}
-                className="shrink-0 text-sm font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
-              >
-                Open project Passport
-              </Link>
-            </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h3 className="break-words font-serif text-xl font-semibold text-stone-900">{project.name}</h3>
+          <p className="mt-1 break-words text-sm text-stone-600">
+            Project reference: {project.nestContractReference ?? project.ocid ?? "Not provided"}
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <StateLabel value={project.lifecycleStatus ? projectLifecycleLabel(project.lifecycleStatus) : "Status unavailable"} />
+            <span className="text-sm text-stone-700">
+              {verifiedMilestones} of {project.milestoneStatus.total} milestones verified
+            </span>
+          </div>
+        </div>
+        <Link
+          to={`/passports/${encodeURIComponent(project.id)}`}
+          className="shrink-0 inline-flex items-center rounded-md bg-[#0f3d3a] px-4 py-2 text-base font-semibold text-white hover:bg-[#0d3331] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+        >
+          View project
+        </Link>
+      </div>
 
-            <dl className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="min-w-0">
-                <dt className="text-xs uppercase tracking-wide text-stone-500">Client</dt>
-                <dd className="mt-1 break-words text-sm text-stone-900">
-                  {project.clientVisible
-                    ? (project.clientName ?? "Not provided")
-                    : "Withheld — another client's project"}
-                </dd>
-              </div>
-              <div className="min-w-0">
-                <dt className="text-xs uppercase tracking-wide text-stone-500">Contract status</dt>
-                <dd className="mt-1 break-words text-sm text-stone-900">
-                  {project.contractStatus ?? "Not provided"}
-                </dd>
-              </div>
-              <div className="min-w-0">
-                <dt className="text-xs uppercase tracking-wide text-stone-500">Contract dates</dt>
-                <dd className="mt-1 break-words text-sm text-stone-900">
-                  {project.contractStartDate ?? "Not provided"}
-                  {project.contractEndDate ? ` – ${project.contractEndDate}` : ""}
-                </dd>
-              </div>
-            </dl>
+      <details className="mt-4 border-t border-stone-200 pt-3">
+        <summary className="cursor-pointer text-sm font-medium text-stone-700">Technical &amp; Audit Details</summary>
+        <div className="mt-4 space-y-4">
+          <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div><dt className="text-xs uppercase tracking-wide text-stone-500">Project reference</dt><dd className="mt-1 break-all font-mono text-xs text-stone-800">{project.nestContractReference ?? project.ocid ?? "Not provided"}</dd></div>
+            <div><dt className="text-xs uppercase tracking-wide text-stone-500">Client</dt><dd className="mt-1 break-words text-sm text-stone-900">{project.clientVisible ? (project.clientName ?? "Not provided") : "Withheld — another client's project"}</dd></div>
+            <div><dt className="text-xs uppercase tracking-wide text-stone-500">Contract status</dt><dd className="mt-1 break-words text-sm text-stone-900">{project.contractStatus ?? "Not provided"}</dd></div>
+            <div><dt className="text-xs uppercase tracking-wide text-stone-500">Contract dates</dt><dd className="mt-1 break-words text-sm text-stone-900">{project.contractStartDate ?? "Not provided"}{project.contractEndDate ? ` – ${project.contractEndDate}` : ""}</dd></div>
+          </dl>
 
-            <div className="mt-4 grid gap-3 border-t border-stone-200 pt-4 sm:grid-cols-2">
-              <CountList title="Milestone status" counts={project.milestoneStatus.byStatus} />
-              <CountList title="Evidence status" counts={project.evidence.byStatus} />
-              <CountList title="Client evaluations" counts={project.attestations} />
-              <CountList title="Verification outcomes" counts={project.verification} />
-              <CountList title="Disputes" counts={project.disputes.byStatus} />
-              <CountList title="Corrections" counts={project.corrections.byStatus} />
-            </div>
+          <div className="grid gap-3 border-t border-stone-200 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+            <CountList title="Milestone status" counts={project.milestoneStatus.byStatus} />
+            <CountList title="Evidence status" counts={project.evidence.byStatus} />
+            <CountList title="Client evaluations" counts={project.attestations} />
+            <CountList title="Verification outcomes" counts={project.verification} />
+          </div>
 
-            <div className="mt-4 border-t border-stone-200 pt-4">
-              <h4 className="text-sm font-semibold text-stone-900">
-                Milestones ({project.milestoneStatus.total})
-              </h4>
-              {project.milestoneStatus.total === 0 ? (
-                <p className="mt-1 text-sm text-stone-600">No milestones are recorded.</p>
-              ) : (
-                <ul className="mt-2 grid gap-2">
-                  {project.milestones.map((milestone) => (
-                    <li key={milestone.id} className="min-w-0 break-words text-sm">
-                      <span className="font-medium text-stone-900">{milestone.name}</span>
-                      {" · "}
-                      <span className="text-stone-700">{milestone.status}</span>
-                      {" · "}
-                      <span className="text-stone-600">
-                        {milestone.evidence.total} evidence records
-                      </span>
-                      {Object.values(milestone.evidence.attestations).some((count) => count > 0) ? (
-                        <span className="text-stone-600">
-                          {" · "}
-                          {milestone.evidence.attestations.APPROVED ?? 0} approved,{" "}
-                          {milestone.evidence.attestations.REJECTED ?? 0} rejected evaluations
-                        </span>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+          <div className="border-t border-stone-200 pt-4">
+            <h4 className="text-sm font-semibold text-stone-900">Milestones ({project.milestoneStatus.total})</h4>
+            {project.milestoneStatus.total === 0 ? (
+              <p className="mt-1 text-sm text-stone-600">No milestones are recorded.</p>
+            ) : (
+              <ul className="mt-2 grid gap-2">
+                {project.milestones.map((milestone) => (
+                  <li key={milestone.id} className="min-w-0 break-words text-sm">
+                    <span className="font-medium text-stone-900">{milestone.name}</span>
+                    {" · "}<span className="text-stone-700">{milestoneStatusLabel(milestone.status)}</span>
+                    {" · "}<span className="text-stone-600">{milestone.evidence.total} evidence records</span>
+                    {Object.values(milestone.evidence.attestations).some((count) => count > 0) ? (
+                      <span className="text-stone-600">{" · "}{milestone.evidence.attestations.APPROVED ?? 0} approved, {milestone.evidence.attestations.REJECTED ?? 0} rejected evaluations</span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </details>
     </Card>
   );
 }
@@ -313,7 +265,7 @@ function ProjectGroup({
   return (
     <section aria-label={heading} className="space-y-3">
       <div>
-        <h3 className="font-serif text-lg text-stone-900">{heading}</h3>
+        <h3 className="font-serif text-xl font-semibold text-stone-900">{heading}</h3>
         <p className="mt-1 text-sm text-stone-600">{description}</p>
         {basis ? <p className="mt-1 text-sm text-stone-500">{basis}</p> : null}
       </div>
@@ -341,38 +293,36 @@ function PassportProjects({ passport }: { passport: ContractorPassport }) {
     );
   }
 
-  const verifiedHistory = passport.verifiedHistory;
-  const activeProjects = passport.activeProjects;
-
-  // Without the split from the server there is nothing honest to say about
-  // which bucket a project belongs in, so show them together rather than
-  // guessing a placement from counts.
-  if (!verifiedHistory || !activeProjects) {
-    return (
-      <ul className="grid gap-4">
-        {passport.projects.map((project) => (
-          <li key={project.id}>
-            <ProjectCard project={project} />
-          </li>
-        ))}
-      </ul>
-    );
-  }
+  const completedHistory = passport.projects.filter((project) =>
+    project.lifecycleStatus === "COMPLETED" && project.milestoneStatus.allVerified,
+  );
+  const activeProjects = passport.projects.filter((project) =>
+    project.lifecycleStatus !== undefined && project.lifecycleStatus !== "COMPLETED",
+  );
+  const unclassifiedProjects = passport.projects.filter((project) =>
+    project.lifecycleStatus === undefined ||
+    (project.lifecycleStatus === "COMPLETED" && !project.milestoneStatus.allVerified),
+  );
 
   return (
     <div className="grid gap-8">
       <ProjectGroup
-        heading="Verified history"
-        description="Projects where every milestone has been verified against submitted evidence."
-        basis={passport.scope.verifiedHistoryBasis}
-        projects={verifiedHistory}
-        emptyMessage="No project has had all of its milestones verified yet."
+        heading="Completed verified project history"
+        description="Projects recorded as completed after all recorded milestones were verified."
+        projects={completedHistory}
+        emptyMessage="No completed project has been recorded in verified history yet."
       />
       <ProjectGroup
-        heading="Active projects"
-        description="Projects that are still in progress, awaiting review, or carrying unverified milestones."
+        heading="Current / active projects"
+        description="Projects whose recorded lifecycle is not yet completed."
         projects={activeProjects}
-        emptyMessage="No project is currently in progress."
+        emptyMessage="No project is currently active."
+      />
+      <ProjectGroup
+        heading="Project history with incomplete lifecycle data"
+        description="The Passport projection does not provide enough lifecycle information to classify these records as active or completed."
+        projects={unclassifiedProjects}
+        emptyMessage="All project records have a classifiable lifecycle state."
       />
     </div>
   );
@@ -427,7 +377,7 @@ export function ContractorPassportPage() {
               <div>
                 <h2 className="font-serif text-xl text-stone-900">Project history</h2>
                 <p className="mt-1 text-sm text-stone-600">
-                  Projects this contractor is recorded against, with milestone and proof outcomes.
+                  Completed verified work and current projects, separated by the project lifecycle record.
                 </p>
               </div>
               <PassportProjects passport={passport.data} />

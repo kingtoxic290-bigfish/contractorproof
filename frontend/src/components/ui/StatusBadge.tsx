@@ -16,13 +16,13 @@ export function StatusBadge({ status, className }: { status: EvidenceStatus; cla
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.06em]",
+        "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold uppercase tracking-[0.06em] sm:text-base",
         tone,
         className,
       )}
       aria-label={label}
     >
-      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+      <Icon className="h-4 w-4" aria-hidden="true" />
       <span>{label}</span>
     </span>
   );

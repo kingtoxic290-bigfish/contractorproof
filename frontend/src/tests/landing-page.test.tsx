@@ -48,7 +48,7 @@ describe("public landing page", () => {
     expect(
       screen.getByRole("heading", {
         level: 1,
-        name: /Know the Contractor\. Verify the Project\. Keep the Proof\./i,
+        name: /Verify Contractor Performance With Trusted Project History\./i,
       }),
     ).toBeInTheDocument();
 
@@ -173,7 +173,7 @@ describe("public landing page", () => {
     );
   });
 
-  // The landing page must hand the typed CRB number to the existing discovery
+  // The landing page must hand the typed search term to the existing discovery
   // screen rather than call an endpoint of its own, and must not present a
   // result it did not actually retrieve.
   it("carries the typed CRB number into the existing contractor discovery screen", async () => {
@@ -188,19 +188,19 @@ describe("public landing page", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     renderApp("/");
 
-    await user.type(screen.getByLabelText(/CRB Registration Number/i), "CRB/1234/2024");
+    await user.type(screen.getByLabelText(/Contractor name or CRB Registration Number/i), "CRB/1234/2024");
     await user.click(screen.getByRole("button", { name: /Search Contractor/i }));
 
     // The number survives the hand-off, so the client does not retype it. The
     // field arrives prefilled and nothing is searched until it is submitted.
     const discoveryField = await screen.findByRole("textbox", {
-      name: "Search by CRB Registration Number",
+      name: "Search using the contractor's name or CRB Registration Number.",
     });
     expect(discoveryField).toHaveValue("CRB/1234/2024");
 
     // The landing page has been left behind for the real discovery screen.
     expect(
-      screen.queryByRole("heading", { level: 1, name: /Know the Contractor/i }),
+      screen.queryByRole("heading", { level: 1, name: /Verify Contractor Performance/i }),
     ).not.toBeInTheDocument();
 
     // The landing page issued no request of its own, on any endpoint.
@@ -209,16 +209,35 @@ describe("public landing page", () => {
     fetchSpy.mockRestore();
   });
 
-  // The CRB field must not be a free-standing input that appears to accept an
+  it("carries a contractor name into the existing contractor discovery screen", async () => {
+    seedSession();
+    vi.mocked(authApi.me).mockResolvedValue({
+      id: "user-1",
+      email: "client@example.com",
+      fullName: "Demo Client",
+      role: "CLIENT",
+    });
+    const user = userEvent.setup();
+    renderApp("/");
+
+    await user.type(screen.getByLabelText(/Contractor name or CRB Registration Number/i), "Harbor Works");
+    await user.click(screen.getByRole("button", { name: /Search Contractor/i }));
+
+    expect(await screen.findByRole("textbox", {
+      name: "Search using the contractor's name or CRB Registration Number.",
+    })).toHaveValue("Harbor Works");
+  });
+
+  // The discovery field must not be a free-standing input that appears to accept an
   // empty search, and the discovery route keeps its existing sign-in gate.
   it("requires a number and sends a signed-out visitor to the existing sign-in gate", async () => {
     vi.mocked(authApi.me).mockResolvedValue(null);
     const user = userEvent.setup();
     renderApp("/");
 
-    expect(screen.getByLabelText(/CRB Registration Number/i)).toBeRequired();
+    expect(screen.getByLabelText(/Contractor name or CRB Registration Number/i)).toBeRequired();
 
-    await user.type(screen.getByLabelText(/CRB Registration Number/i), "CRB/1234/2024");
+    await user.type(screen.getByLabelText(/Contractor name or CRB Registration Number/i), "CRB/1234/2024");
     await user.click(screen.getByRole("button", { name: /Search Contractor/i }));
 
     // /contractors sits inside the existing ProtectedRoute. That gate is

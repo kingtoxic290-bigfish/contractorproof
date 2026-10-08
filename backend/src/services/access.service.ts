@@ -220,13 +220,16 @@ export async function assertCanWriteMilestone(
  */
 export function evidenceListWhere(
   actor: PublicUser,
-  filters: { milestoneId?: string; projectId?: string } = {},
+  filters: { evidenceId?: string; milestoneId?: string; projectId?: string } = {},
 ): Prisma.EvidenceWhereInput {
   const access: Prisma.EvidenceWhereInput = {
     milestone: { project: projectListWhere(actor) },
   };
 
   const extra: Prisma.EvidenceWhereInput[] = [];
+  if (filters.evidenceId) {
+    extra.push({ id: filters.evidenceId });
+  }
   if (filters.milestoneId) {
     extra.push({ milestoneId: filters.milestoneId });
   }
@@ -384,9 +387,8 @@ export async function assertCanAccessVerificationTarget(
 
 /**
  * Internal fingerprint compare is not attestation and is not public verify.
- * CONTRACTOR is never a verifier. Project access still applies.
- * CLIENT / CONSULTANT_ENGINEER have no membership model yet, so they fail
- * the existing project-access check rather than a new membership table.
+ * CONTRACTOR is never a verifier. Project access still applies, including
+ * client ownership, so client review can trigger the system-controlled check.
  */
 export const assertCanAccessProject = assertCanReadProject;
 export const assertCanAccessMilestone = assertCanReadMilestone;
@@ -401,7 +403,8 @@ export async function assertCanCreateVerification(
     actor.role !== Role.ADMIN &&
     actor.role !== Role.AUDITOR &&
     actor.role !== Role.PROCUREMENT_OFFICER &&
-    actor.role !== Role.CONSULTANT_ENGINEER
+    actor.role !== Role.CONSULTANT_ENGINEER &&
+    actor.role !== Role.CLIENT
   ) {
     deny();
   }

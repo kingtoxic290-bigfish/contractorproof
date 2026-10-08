@@ -1,5 +1,5 @@
 import { apiRequest } from "../../../services/api/client";
-import { isPlainRecord, unwrapNamedList, unwrapNamedRecord } from "../../shared/query";
+import { asRequiredString, isPlainRecord, unwrapNamedList, unwrapNamedRecord } from "../../shared/query";
 import { parsePublicMilestone, type PublicMilestone } from "../types";
 import {
   parseMilestoneStatusHistoryEntry,
@@ -72,6 +72,8 @@ export type MilestoneTransitionInput = {
   reason?: string;
 };
 
+export type MilestoneTransitionRecord = Pick<PublicMilestone, "id" | "projectId" | "status">;
+
 /**
  * Record one milestone status transition.
  *
@@ -83,7 +85,7 @@ export type MilestoneTransitionInput = {
 export async function transitionMilestone(
   milestoneId: string,
   input: MilestoneTransitionInput,
-): Promise<{ milestone: PublicMilestone; historyEntry: MilestoneStatusHistoryEntry }> {
+): Promise<{ milestone: MilestoneTransitionRecord; historyEntry: MilestoneStatusHistoryEntry }> {
   const payload = await apiRequest<unknown>(
     `/milestones/${encodeURIComponent(milestoneId)}/transitions`,
     {
@@ -97,12 +99,18 @@ export async function transitionMilestone(
   );
 
   const data = isPlainRecord(payload) && isPlainRecord(payload.data) ? payload.data : null;
-  const milestone = data ? parsePublicMilestone(data.milestone) : null;
+  const milestoneValue = data?.milestone;
+  const milestoneIdValue = isPlainRecord(milestoneValue) ? asRequiredString(milestoneValue.id) : null;
+  const projectIdValue = isPlainRecord(milestoneValue) ? asRequiredString(milestoneValue.projectId) : null;
+  const statusValue = isPlainRecord(milestoneValue) ? asRequiredString(milestoneValue.status) : null;
   const historyEntry = data ? parseMilestoneStatusHistoryEntry(data.historyEntry) : null;
-  if (!milestone || !historyEntry) {
+  if (!milestoneIdValue || !projectIdValue || !statusValue || !historyEntry) {
     throw new Error("The milestone transition response is not in a known format.");
   }
-  return { milestone, historyEntry };
+  return {
+    milestone: { id: milestoneIdValue, projectId: projectIdValue, status: statusValue },
+    historyEntry,
+  };
 }
 
 export async function createMilestone(

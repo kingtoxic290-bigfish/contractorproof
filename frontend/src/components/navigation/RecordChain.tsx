@@ -3,8 +3,8 @@ import { useLocation } from "react-router-dom";
 import { cn } from "../../utils/cn";
 
 /**
- * The canonical record chain the platform is built around:
- * Contractor -> Project -> Milestone -> Evidence -> Verification -> Passport.
+ * A business-oriented view of the record journey:
+ * Contractor -> Project -> Milestone -> Evidence -> Client review -> Passport.
  *
  * This is a navigation aid only. It shows where the current screen sits in the
  * record chain so users can orient themselves; it asserts nothing about the
@@ -15,11 +15,13 @@ const CHAIN = [
   { path: "/projects", label: "Project" },
   { path: "/milestones", label: "Milestone" },
   { path: "/evidence", label: "Evidence" },
-  { path: "/verification", label: "Verification" },
+  { path: "/review", label: "Client Review" },
   { path: "/passports", label: "Passport" },
 ] as const;
 
 export function currentIndex(pathname: string): number {
+  if (pathname.startsWith("/verification")) return -1;
+  if (/^\/milestones\/[^/]+\/review(?:\/|$)/.test(pathname)) return 4;
   const index = CHAIN.findIndex((step) => pathname === step.path || pathname.startsWith(`${step.path}/`));
   return index;
 }

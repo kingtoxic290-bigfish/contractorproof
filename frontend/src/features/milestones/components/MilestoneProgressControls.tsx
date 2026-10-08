@@ -20,7 +20,7 @@ import { MILESTONE_STATUSES, type PublicMilestone } from "../types";
  */
 const CONTRACTOR_NEXT_STATUS: Record<string, { status: string; label: string } | undefined> = {
   PENDING: { status: "IN_PROGRESS", label: "Start work" },
-  IN_PROGRESS: { status: "PENDING_VERIFICATION", label: "Submit for verification" },
+  IN_PROGRESS: { status: "PENDING_VERIFICATION", label: "Submit for client review" },
   REJECTED: { status: "IN_PROGRESS", label: "Resume work" },
 };
 
@@ -74,7 +74,7 @@ export function MilestoneProgressControls({
       </label>
       {blocked ? (
         <p className="text-sm text-stone-600">
-          Upload evidence for this milestone before submitting it for verification.
+          Upload evidence for this milestone before submitting it for client review.
         </p>
       ) : null}
       <Button
@@ -82,18 +82,17 @@ export function MilestoneProgressControls({
         variant="secondary"
         disabled={transition.submitting || blocked}
         onClick={() => {
-          void transition
-            .submit({
+          void (async () => {
+            const result = await transition.submit({
               status: next.status,
               ...(requiresEvidence && evidenceId ? { evidenceId } : {}),
               ...(reason.trim() ? { reason: reason.trim() } : {}),
-            })
-            .then(() => {
-              if (!transition.error) {
-                setReason("");
-                onRecorded(next.status);
-              }
             });
+            if (result) {
+              setReason("");
+              onRecorded(result.milestone.status);
+            }
+          })();
         }}
       >
         {transition.submitting ? "Recording..." : next.label}

@@ -20,13 +20,13 @@ export function Field({
 }) {
   return (
     <div className={cn("min-w-0", className)}>
-      <dt className="text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-stone-500">
+      <dt className="text-xs font-semibold uppercase tracking-[0.08em] text-stone-500">
         {label}
       </dt>
       <dd
         className={cn(
-          "mt-1 break-words text-sm text-stone-900",
-          mono && "font-mono text-xs leading-5",
+          "mt-1 break-words text-base leading-6 text-stone-900",
+          mono && "font-mono text-sm leading-6",
         )}
       >
         {children}

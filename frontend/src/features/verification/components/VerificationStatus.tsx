@@ -10,17 +10,21 @@ import { cn } from "../../../utils/cn";
  */
 export function VerificationStatus({ status }: { status: string }) {
   const { tone, icon: Icon, meaning } = verificationTone(status);
+  const friendlyLabel = status === "PENDING" || status === "UNAVAILABLE" ? "Pending or unavailable" : status;
 
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold",
+        "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-lg font-bold",
         tone,
       )}
       title={meaning}
     >
-      <Icon aria-hidden="true" className="h-3.5 w-3.5" />
+      <Icon aria-hidden="true" className="h-5 w-5" />
       <span>{status}</span>
+      {status === "PENDING" || status === "UNAVAILABLE" ? (
+        <span className="sr-only">{friendlyLabel}</span>
+      ) : null}
     </span>
   );
 }

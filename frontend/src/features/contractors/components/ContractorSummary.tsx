@@ -26,7 +26,8 @@ export function ContractorSummary({
 
   return (
     <Card>
-      <h3 className="break-words font-serif text-lg leading-snug text-stone-900">
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">ContractorProof record</p>
+      <h3 className="break-words font-serif text-3xl font-semibold leading-snug text-stone-900">
         {contractor.legalName}
       </h3>
       <FieldGrid className="mt-4 border-t border-stone-200 pt-4">

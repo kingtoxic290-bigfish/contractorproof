@@ -42,6 +42,21 @@ function crbRegistrationNumberFilter(req: Request): string | undefined {
   return trimmed;
 }
 
+function contractorSearchFilter(req: Request): string | undefined {
+  const raw = req.query.search;
+  if (raw === undefined) {
+    return undefined;
+  }
+  if (typeof raw !== "string") {
+    throw new ApiError(400, "VALIDATION_ERROR", "search must be a single value");
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    throw new ApiError(400, "VALIDATION_ERROR", "search must not be blank");
+  }
+  return trimmed;
+}
+
 export async function listContractors(
   req: Request,
   res: Response,
@@ -50,21 +65,23 @@ export async function listContractors(
   try {
     const actor = requireUser(req);
     const crbRegistrationNumber = crbRegistrationNumberFilter(req);
-    const where = contractorListWhere(actor);
+    const search = contractorSearchFilter(req);
+    const where = contractorListWhere(actor, { crbRegistrationNumber });
+    const filteredWhere = search
+      ? {
+          AND: [
+            where,
+            {
+              OR: [
+                { legalName: { contains: search, mode: "insensitive" as const } },
+                { crbRegistrationNumber: { contains: search, mode: "insensitive" as const } },
+              ],
+            },
+          ],
+        }
+      : where;
     const contractors = await contractorService.list(
-      crbRegistrationNumber
-        ? {
-            AND: [
-              where,
-              {
-                crbRegistrationNumber: {
-                  equals: crbRegistrationNumber.trim(),
-                  mode: "insensitive",
-                },
-              },
-            ],
-          }
-        : where,
+      filteredWhere,
     );
     res.json({ contractors });
   } catch (error) {

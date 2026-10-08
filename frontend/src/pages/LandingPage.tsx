@@ -365,20 +365,15 @@ export function LandingPage() {
               Contractor records and project verification
             </p>
             <h1 className="lp-hero-title">
-              Know the Contractor.
-              <br />
-              Verify the Project.
-              <br />
-              Keep the Proof.
+              Verify Contractor Performance With Trusted Project History.
             </h1>
             <p className="lp-hero-lede">
-              ContractorProof helps clients discover contractors using their CRB registration
-              number, review their Contractor Passport, assign projects, and preserve verifiable
-              project history.
+              Find a contractor by name or CRB Registration Number, review their Contractor Passport,
+              and follow their project history from milestone evidence to recorded proof.
             </p>
             <div className="lp-hero-actions">
               <a className="lp-btn lp-btn-primary" href="#find">
-                Find a Contractor
+                Search Contractor
               </a>
               <Link className="lp-btn lp-btn-ghost-light" to="/login">
                 Sign In
@@ -394,7 +389,7 @@ export function LandingPage() {
         <section className="lp-section" id="find">
           <div className="lp-shell">
             <SectionHeading eyebrow="Start here" title="Find a Contractor">
-              Start with the contractor&apos;s CRB Registration Number.
+              Search existing ContractorProof records by contractor name or CRB Registration Number.
             </SectionHeading>
 
             <div className="lp-find">
@@ -402,30 +397,26 @@ export function LandingPage() {
                 className="lp-find-form"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  // Hands off to the existing contractor discovery screen. This
-                  // page performs no search of its own and shows no result of
-                  // its own; it only routes to functionality that already
-                  // exists. The number travels as a query parameter because that
-                  // route sits behind the sign-in gate, and a visitor should not
-                  // have to type it twice.
-                  const entered = new FormData(event.currentTarget).get("crbRegistrationNumber");
-                  const crb = typeof entered === "string" ? entered.trim() : "";
-                  navigate(crb ? `/contractors?crb=${encodeURIComponent(crb)}` : "/contractors");
+                  // Hand off to the existing authenticated search page. No
+                  // contractor lookup or CRB verification is performed here.
+                  const entered = new FormData(event.currentTarget).get("contractorSearch");
+                  const search = typeof entered === "string" ? entered.trim() : "";
+                  navigate(search ? `/contractors?q=${encodeURIComponent(search)}` : "/contractors");
                 }}
               >
-                <label className="lp-field" htmlFor="crb-registration">
-                  <span>CRB Registration Number</span>
+                <label className="lp-field" htmlFor="contractor-search">
+                  <span>Contractor name or CRB Registration Number</span>
                   <span className="lp-input-row">
                     <span className="lp-input-prefix" aria-hidden="true">
                       <Hash />
                     </span>
                     <input
-                      id="crb-registration"
-                      name="crbRegistrationNumber"
+                      id="contractor-search"
+                      name="contractorSearch"
                       type="text"
                       inputMode="text"
                       autoComplete="off"
-                      placeholder="CRB/________________________"
+                      placeholder="Name or CRB Registration Number"
                       required
                     />
                     <button type="submit" className="lp-btn lp-btn-primary lp-btn-submit">
@@ -437,7 +428,7 @@ export function LandingPage() {
               </form>
 
               <ol className="lp-find-path">
-                {["CRB Number", "Contractor Passport", "Review", "Assign Project"].map(
+                {["Name or CRB Number", "Contractor Passport", "Invite Contractor", "Project Workflow"].map(
                   (stage, index) => (
                     <li key={stage}>
                       <span className="lp-find-index">{index + 1}</span>
@@ -709,11 +700,7 @@ export function LandingPage() {
           <div className="lp-shell lp-cta-inner">
             <Reveal>
               <h2 className="lp-cta-title">
-                Know the Contractor.
-                <br />
-                Verify the Project.
-                <br />
-                Keep the Proof.
+                Verify Contractor Performance With Trusted Project History.
               </h2>
               <p className="lp-cta-lede">
                 ContractorProof connects contractor discovery, project execution, evidence,
@@ -721,7 +708,7 @@ export function LandingPage() {
               </p>
               <div className="lp-hero-actions">
                 <a className="lp-btn lp-btn-primary" href="#find">
-                  Find a Contractor
+                  Search Contractor
                 </a>
                 <Link className="lp-btn lp-btn-ghost-light" to="/login">
                   Sign In

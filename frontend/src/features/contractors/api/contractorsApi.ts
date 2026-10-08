@@ -27,18 +27,21 @@ export async function listContractors(): Promise<PublicContractor[]> {
 }
 
 /**
- * Contractor discovery by CRB Registration Number.
+ * Contractor discovery by name or CRB Registration Number.
  *
- * The backend matches the number against ContractorProof contractor records.
- * This is not a call to CRB and produces no CRB-sourced verdict.
+ * The backend matches recorded ContractorProof fields. This is not a call to
+ * CRB and produces no CRB-sourced verdict.
  */
+export async function searchContractors(search: string): Promise<PublicContractor[]> {
+  const query = new URLSearchParams({ search: search.trim() });
+  return parseContractorList(await apiRequest<unknown>(`/contractors?${query.toString()}`));
+}
+
+/** Backwards-compatible wrapper for callers that search only a CRB number. */
 export async function searchContractorsByCrbRegistrationNumber(
   registrationNumber: string,
 ): Promise<PublicContractor[]> {
-  const query = new URLSearchParams({
-    crbRegistrationNumber: registrationNumber.trim(),
-  });
-  return parseContractorList(await apiRequest<unknown>(`/contractors?${query.toString()}`));
+  return searchContractors(registrationNumber);
 }
 
 export async function getContractor(contractorId: string): Promise<PublicContractor> {

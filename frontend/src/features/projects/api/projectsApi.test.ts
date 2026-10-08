@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiRequest } from "../../../services/api/client";
 import { projectRecord } from "../../../tests/fixtures";
-import { assignProjectContractor, createProject, getProject, listProjects } from "./projectsApi";
+import {
+  assignProjectContractor,
+  createProject,
+  getProject,
+  listProjects,
+  transitionProjectLifecycle,
+} from "./projectsApi";
 
 vi.mock("../../../services/api/client", () => ({
   apiRequest: vi.fn(),
@@ -107,6 +113,36 @@ describe("projectsApi envelopes", () => {
     expect(apiRequest).toHaveBeenCalledWith("/projects/p1/contractor", {
       method: "PATCH",
       body: { contractorId: "contractor-2" },
+    });
+  });
+
+  it("posts a lifecycle transition to the existing project endpoint", async () => {
+    const historyEntry = {
+      id: "history-1",
+      projectId: "p1",
+      sequence: 1,
+      previousStatus: "UNDER_FINAL_REVIEW",
+      newStatus: "COMPLETED",
+      actorName: "Demo Client",
+      actorRole: "CLIENT",
+      isBaseline: false,
+      reason: null,
+      createdAt: "2026-09-24T08:00:00.000Z",
+    };
+    vi.mocked(apiRequest).mockResolvedValue({
+      data: {
+        project: { id: "p1", lifecycleStatus: "COMPLETED" },
+        historyEntry,
+      },
+    });
+
+    await expect(transitionProjectLifecycle("p1", "COMPLETED")).resolves.toEqual({
+      project: { id: "p1", lifecycleStatus: "COMPLETED" },
+      historyEntry,
+    });
+    expect(apiRequest).toHaveBeenCalledWith("/projects/p1/lifecycle-transitions", {
+      method: "POST",
+      body: { status: "COMPLETED" },
     });
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { classifyError, queryErrorMessage, type QueryStatus } from "../../shared/query";
 import {
   listVerificationHistory,
@@ -49,5 +49,6 @@ export function useVerificationHistory(evidenceId?: string, evidenceVersionId?: 
     };
   }, [evidenceId, evidenceVersionId, reloadKey]);
 
-  return { status, records: data, error, retry: () => setReloadKey((key) => key + 1) };
+  const retry = useCallback(() => setReloadKey((key) => key + 1), []);
+  return { status, records: data, error, retry };
 }

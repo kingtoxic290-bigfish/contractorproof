@@ -1,6 +1,7 @@
 import { FormEvent, useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { ShieldCheck } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { useAuth } from "../hooks/useAuth";
@@ -19,6 +20,7 @@ const FIELD_CLASSES =
  * Errors are shown as a single alert associated with the form.
  */
 export function LoginPage() {
+  const { t } = useTranslation();
   const { login, register, status, message } = useAuth();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
@@ -37,17 +39,17 @@ export function LoginPage() {
   function validate(): boolean {
     const next: Record<string, string> = {};
     if (mode === "register" && !fullName.trim()) {
-      next.fullName = "Enter your full name.";
+      next.fullName = t("auth.validation.fullNameRequired");
     }
     if (!email.trim()) {
-      next.email = "Enter your email address.";
+      next.email = t("auth.validation.emailRequired");
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      next.email = "Enter a valid email address.";
+      next.email = t("auth.validation.emailInvalid");
     }
     if (!password) {
-      next.password = "Enter your password.";
+      next.password = t("auth.validation.passwordRequired");
     } else if (mode === "register" && password.length < 8) {
-      next.password = "Use a password of at least 8 characters.";
+      next.password = t("auth.validation.passwordMinLength");
     }
     setFieldErrors(next);
     return Object.keys(next).length === 0;
@@ -80,11 +82,10 @@ export function LoginPage() {
         </div>
         <div>
           <h1 className="font-serif text-2xl leading-tight text-stone-900">
-            {mode === "login" ? "Sign in" : "Create an account"}
+            {mode === "login" ? t("auth.signIn") : t("auth.createAccount")}
           </h1>
           <p className="mt-1 text-sm leading-6 text-stone-600">
-            Access is based on the professional role recorded for your account. Records are supplied
-            by the service.
+            {t("auth.accessBasedOnRole")}
           </p>
         </div>
       </div>
@@ -94,7 +95,7 @@ export function LoginPage() {
           {mode === "register" ? (
             <>
               <label className="block text-sm">
-                <span className="mb-1 block font-medium text-stone-800">Full name</span>
+                <span className="mb-1 block font-medium text-stone-800">{t("auth.fullName")}</span>
                 <input
                   className={FIELD_CLASSES}
                   value={fullName}
@@ -111,7 +112,7 @@ export function LoginPage() {
                 ) : null}
               </label>
               <label className="block text-sm">
-                <span className="mb-1 block font-medium text-stone-800">Role</span>
+                <span className="mb-1 block font-medium text-stone-800">{t("auth.role")}</span>
                 <select
                   className={FIELD_CLASSES}
                   value={role}
@@ -127,7 +128,7 @@ export function LoginPage() {
             </>
           ) : null}
           <label className="block text-sm">
-            <span className="mb-1 block font-medium text-stone-800">Email</span>
+            <span className="mb-1 block font-medium text-stone-800">{t("auth.email")}</span>
             <input
               className={FIELD_CLASSES}
               type="email"
@@ -145,7 +146,7 @@ export function LoginPage() {
             ) : null}
           </label>
           <label className="block text-sm">
-            <span className="mb-1 block font-medium text-stone-800">Password</span>
+            <span className="mb-1 block font-medium text-stone-800">{t("auth.password")}</span>
             <input
               className={FIELD_CLASSES}
               type="password"
@@ -175,11 +176,11 @@ export function LoginPage() {
           <Button type="submit" className="w-full" disabled={pending} aria-busy={pending}>
             {pending
               ? mode === "login"
-                ? "Signing in..."
-                : "Creating account..."
+                ? t("auth.signingIn")
+                : t("auth.creatingAccount")
               : mode === "login"
-                ? "Sign in"
-                : "Create account"}
+                ? t("auth.signIn")
+                : t("auth.createAccount")}
           </Button>
         </form>
         <button
@@ -191,17 +192,17 @@ export function LoginPage() {
             setFieldErrors({});
           }}
         >
-          {mode === "login" ? "Need an account?" : "Already have an account?"}
+          {mode === "login" ? t("common.needAccount") : t("common.alreadyHaveAccount")}
         </button>
       </Card>
 
       <p className="mt-5 text-sm text-stone-600">
-        Independent evidence check:{" "}
+        {t("auth.independentCheck")}{" "}
         <Link
           className="font-semibold text-[#0f3d3a] underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
           to="/verify"
         >
-          Public verification
+          {t("common.publicVerification")}
         </Link>
       </p>
     </div>
