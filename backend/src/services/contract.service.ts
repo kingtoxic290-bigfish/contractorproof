@@ -28,6 +28,9 @@ function toPublicContract(row: ContractWithRelations) {
     projectId: row.projectId,
     projectName: row.project.name,
     status: row.status,
+    executedVersionId: row.executedVersionId ?? null,
+    executedVersionHash: row.executedVersionHash ?? null,
+    executedAt: row.executedAt ? row.executedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -42,6 +45,30 @@ function toPublicContractVersion(row: ContractVersionWithRelations) {
     contentHash: row.contentHash,
     createdAt: row.createdAt.toISOString(),
     createdByName: row.createdBy?.fullName ?? null,
+  };
+}
+
+function toPublicContractDecision(row: {
+  id: string;
+  contractId: string;
+  contractVersionId: string;
+  actorId: string;
+  actorRole: Role;
+  decision: "APPROVED" | "REJECTED";
+  versionHash: string;
+  decidedAt: Date;
+  actor: { fullName: string } | null;
+}) {
+  return {
+    id: row.id,
+    contractId: row.contractId,
+    contractVersionId: row.contractVersionId,
+    actorId: row.actorId,
+    actorName: row.actor?.fullName ?? null,
+    actorRole: row.actorRole,
+    decision: row.decision,
+    versionHash: row.versionHash,
+    decidedAt: row.decidedAt.toISOString(),
   };
 }
 
@@ -177,7 +204,226 @@ export const contractService = {
     }
     return toPublicContractVersion(row);
   },
+
+  async listDecisions(actor: PublicUser, contractIdValue: unknown, versionValue: unknown) {
+    const contractId = requiredUuid(contractIdValue, "contractId");
+    const contractRow = await contractRepository.getById(contractId);
+    if (!contractRow || !matchesContractScope(actor, contractRow)) {
+      throw new ApiError(404, "CONTRACT_NOT_FOUND", "contract not found");
+    }
+
+    const versionNumber = Number(versionValue);
+    if (!Number.isInteger(versionNumber) || versionNumber < 1) {
+      throw new ApiError(400, "INVALID_VERSION", "versionNumber must be a positive integer");
+    }
+
+    const version = await contractVersionRepository.findByContractAndNumber(contractId, versionNumber);
+    if (!version) {
+      throw new ApiError(404, "CONTRACT_VERSION_NOT_FOUND", "contract version not found");
+    }
+
+    const rows = await prisma.contractDecision.findMany({
+      where: { contractId, contractVersionId: version.id },
+      include: { actor: { select: { id: true, fullName: true } } },
+      orderBy: [{ decidedAt: "asc" }, { id: "asc" }],
+    });
+
+    return rows.map((row) => toPublicContractDecision({
+      id: row.id,
+      contractId: row.contractId,
+      contractVersionId: row.contractVersionId,
+      actorId: row.actorId,
+      actorRole: row.actorRole,
+      decision: row.decision,
+      versionHash: row.versionHash,
+      decidedAt: row.decidedAt,
+      actor: row.actor,
+    }));
+  },
+
+  async decide(actor: PublicUser, contractIdValue: unknown, versionValue: unknown, input: Record<string, unknown> = {}) {
+    const contractId = requiredUuid(contractIdValue, "contractId");
+    const contractRow = await contractRepository.getById(contractId);
+    if (!contractRow || !matchesContractScope(actor, contractRow)) {
+      throw new ApiError(404, "CONTRACT_NOT_FOUND", "contract not found");
+    }
+
+    const versionNumber = Number(versionValue);
+    if (!Number.isInteger(versionNumber) || versionNumber < 1) {
+      throw new ApiError(400, "INVALID_VERSION", "versionNumber must be a positive integer");
+    }
+
+    const version = await contractVersionRepository.findByContractAndNumber(contractId, versionNumber);
+    if (!version) {
+      throw new ApiError(404, "CONTRACT_VERSION_NOT_FOUND", "contract version not found");
+    }
+
+    if (!isDecisionValue(input.decision)) {
+      throw new ApiError(400, "INVALID_DECISION", "decision must be APPROVED or REJECTED");
+    }
+
+    if (actor.role !== Role.CLIENT && actor.role !== Role.CONTRACTOR) {
+      throw new ApiError(403, "FORBIDDEN", "insufficient permission");
+    }
+
+    const actorRole = contractRow.clientId === actor.id ? Role.CLIENT : contractRow.contractor.userId === actor.id ? Role.CONTRACTOR : null;
+    if (!actorRole) {
+      throw new ApiError(403, "FORBIDDEN", "you are not a designated party on this contract");
+    }
+
+    const existing = await prisma.contractDecision.findUnique({
+      where: { contractId_contractVersionId_actorId: { contractId, contractVersionId: version.id, actorId: actor.id } },
+      include: { actor: { select: { id: true, fullName: true } } },
+    });
+    if (existing) {
+      if (existing.decision === input.decision) {
+        return toPublicContractDecision({
+          id: existing.id,
+          contractId: existing.contractId,
+          contractVersionId: existing.contractVersionId,
+          actorId: existing.actorId,
+          actorRole: existing.actorRole,
+          decision: existing.decision,
+          versionHash: existing.versionHash,
+          decidedAt: existing.decidedAt,
+          actor: existing.actor,
+        });
+      }
+      throw new ApiError(409, "DECISION_CONFLICT", "a different decision for this version is already recorded");
+    }
+
+    const decision = await prisma.$transaction(async (tx) => {
+      const result = await tx.contractDecision.create({
+        data: {
+          contractId,
+          contractVersionId: version.id,
+          actorId: actor.id,
+          actorRole,
+          decision: input.decision as "APPROVED" | "REJECTED",
+          versionHash: version.contentHash,
+        },
+        include: { actor: { select: { id: true, fullName: true } } },
+      });
+
+      return {
+        ...result,
+        actor: result.actor,
+      } as typeof result & {
+        actor: { id: string; fullName: string } | null;
+      };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+    return toPublicContractDecision({
+      id: decision.id,
+      contractId: decision.contractId,
+      contractVersionId: decision.contractVersionId,
+      actorId: decision.actorId,
+      actorRole: decision.actorRole,
+      decision: decision.decision,
+      versionHash: decision.versionHash,
+      decidedAt: decision.decidedAt,
+      actor: decision.actor,
+    });
+  },
+
+  async execute(actor: PublicUser, contractIdValue: unknown, input: Record<string, unknown> = {}) {
+    const contractId = requiredUuid(contractIdValue, "contractId");
+    const contractRow = await contractRepository.getById(contractId);
+    if (!contractRow || !matchesContractScope(actor, contractRow)) {
+      throw new ApiError(404, "CONTRACT_NOT_FOUND", "contract not found");
+    }
+
+    if (actor.role !== Role.CLIENT && actor.role !== Role.CONTRACTOR && actor.role !== Role.ADMIN) {
+      throw new ApiError(403, "FORBIDDEN", "insufficient permission");
+    }
+
+    const requestedVersionId = typeof input.versionId === "string" && input.versionId.trim() ? requiredUuid(input.versionId, "versionId") : null;
+    const requestedVersionNumber = typeof input.versionNumber === "number" && Number.isInteger(input.versionNumber)
+      ? input.versionNumber
+      : typeof input.versionNumber === "string" && input.versionNumber.trim()
+        ? Number(input.versionNumber)
+        : null;
+
+    let version: ContractVersionWithRelations | null = null;
+    if (requestedVersionId) {
+      version = await contractVersionRepository.getById(requestedVersionId);
+      if (!version || version.contractId !== contractId) {
+        throw new ApiError(404, "CONTRACT_VERSION_NOT_FOUND", "contract version not found");
+      }
+    } else if (requestedVersionNumber !== null && Number.isInteger(requestedVersionNumber) && requestedVersionNumber > 0) {
+      version = await contractVersionRepository.findByContractAndNumber(contractId, requestedVersionNumber);
+      if (!version) {
+        throw new ApiError(404, "CONTRACT_VERSION_NOT_FOUND", "contract version not found");
+      }
+    } else {
+      version = await contractVersionRepository.findLatestByContract(contractId);
+      if (!version) {
+        throw new ApiError(404, "CONTRACT_VERSION_NOT_FOUND", "contract has no versions");
+      }
+    }
+
+    const clientDecision = await prisma.contractDecision.findFirst({
+      where: { contractId, contractVersionId: version.id, actorId: contractRow.clientId },
+    });
+    const contractorDecision = await prisma.contractDecision.findFirst({
+      where: { contractId, contractVersionId: version.id, actorId: contractRow.contractor.userId },
+    });
+    if (!clientDecision || !contractorDecision) {
+      throw new ApiError(409, "EXECUTION_BLOCKED", "both parties must approve the same version before execution");
+    }
+    if (clientDecision.decision !== "APPROVED" || contractorDecision.decision !== "APPROVED") {
+      throw new ApiError(409, "EXECUTION_BLOCKED", "rejected or incomplete approvals prevent execution");
+    }
+    if (clientDecision.versionHash !== version.contentHash || contractorDecision.versionHash !== version.contentHash) {
+      throw new ApiError(409, "EXECUTION_BLOCKED", "both approvals must reference the exact stored version hash");
+    }
+
+    return prisma.$transaction(async (tx) => {
+      const row = await tx.contract.findUnique({ where: { id: contractId } });
+      if (!row) {
+        throw new ApiError(404, "CONTRACT_NOT_FOUND", "contract not found");
+      }
+      if (row.executedVersionId === version.id) {
+        return toPublicContract({
+          ...row,
+          client: contractRow.client,
+          contractor: contractRow.contractor,
+          project: contractRow.project,
+        });
+      }
+      if (row.status === "EXECUTED" && row.executedVersionId && row.executedVersionId !== version.id) {
+        throw new ApiError(409, "EXECUTION_CONFLICT", "contract has already been executed against a different version");
+      }
+      if (row.status === "EXECUTED" && row.executedVersionId === version.id) {
+        return toPublicContract({
+          ...row,
+          client: contractRow.client,
+          contractor: contractRow.contractor,
+          project: contractRow.project,
+        });
+      }
+      const updated = await tx.contract.update({
+        where: { id: contractId },
+        data: {
+          status: "EXECUTED",
+          executedVersionId: version.id,
+          executedVersionHash: version.contentHash,
+          executedAt: new Date(),
+        },
+      });
+      return toPublicContract({
+        ...updated,
+        client: contractRow.client,
+        contractor: contractRow.contractor,
+        project: contractRow.project,
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  },
 };
+
+function isDecisionValue(value: unknown): value is "APPROVED" | "REJECTED" {
+  return value === "APPROVED" || value === "REJECTED";
+}
 
 function matchesContractScope(actor: PublicUser, row: ContractWithRelations): boolean {
   if (actor.role === Role.ADMIN) return true;

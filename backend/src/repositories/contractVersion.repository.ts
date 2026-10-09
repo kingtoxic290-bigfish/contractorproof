@@ -36,9 +36,24 @@ export const contractVersionRepository = {
     });
   },
 
+  getById(id: string): Promise<ContractVersionWithRelations | null> {
+    return prisma.contractVersion.findUnique({
+      where: { id },
+      include: contractVersionInclude,
+    });
+  },
+
   findByContractAndNumber(contractId: string, versionNumber: number): Promise<ContractVersionWithRelations | null> {
     return prisma.contractVersion.findUnique({
       where: { contractId_versionNumber: { contractId, versionNumber } },
+      include: contractVersionInclude,
+    });
+  },
+
+  findLatestByContract(contractId: string): Promise<ContractVersionWithRelations | null> {
+    return prisma.contractVersion.findFirst({
+      where: { contractId },
+      orderBy: [{ versionNumber: "desc" }, { createdAt: "desc" }, { id: "asc" }],
       include: contractVersionInclude,
     });
   },

@@ -7,9 +7,24 @@ import {
   type PublicVerification,
 } from "../types";
 import { BlockchainProof } from "./BlockchainProof";
+import { ProofExplanationPanel } from "./ProofExplanationPanel";
 import { VerificationStatus } from "./VerificationStatus";
 
-export function VerificationResult({ result }: { result: PublicVerification }) {
+export function VerificationResult({
+  result,
+  projectName,
+  milestoneName,
+  evidenceName,
+  attestationSummary,
+  blockchainStatus,
+}: {
+  result: PublicVerification;
+  projectName?: string;
+  milestoneName?: string;
+  evidenceName?: string;
+  attestationSummary?: string;
+  blockchainStatus?: string;
+}) {
   const meaning = meaningForVerificationStatus(result.status);
   const [copyMessage, setCopyMessage] = useState("");
 
@@ -92,6 +107,15 @@ export function VerificationResult({ result }: { result: PublicVerification }) {
         </dl>
 
         <BlockchainProof proof={result.proof} />
+
+        <ProofExplanationPanel
+          result={result}
+          projectName={projectName}
+          milestoneName={milestoneName}
+          evidenceName={evidenceName}
+          attestationSummary={attestationSummary}
+          blockchainStatus={blockchainStatus}
+        />
       </div>
     </Card>
   );

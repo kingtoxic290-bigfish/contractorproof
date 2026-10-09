@@ -120,5 +120,33 @@
     "noRecentActivity": "No recent activity available.",
     "noRecentActivityDescription": "No timestamped project, milestone, evidence, verification, attestation or proof records were returned.",
     "projectLink": "Project"
+  },
+  "verification": {
+    "whyThisVerified": "Why is this verified?",
+    "showProofDetails": "Show proof details",
+    "hideProofDetails": "Hide proof details",
+    "stepProject": "Project and milestone",
+    "stepEvidence": "Evidence and SHA-256",
+    "stepReview": "Review or attestation",
+    "stepBlockchain": "Blockchain anchoring",
+    "stepResult": "Final result",
+    "note": "This proves the recorded evidence bytes match the stored fingerprint and, when anchored, that the hash was recorded in the project proof trail. It does not prove the underlying work is correct.",
+    "blockchainConfirmed": "Confirmed on the blockchain.",
+    "blockchainPending": "Blockchain proof is pending confirmation.",
+    "blockchainNotRecorded": "Not yet recorded on the blockchain.",
+    "transactionNotRecorded": "Transaction hash not recorded",
+    "recordNotAvailable": "Not available",
+    "noAttestationRecorded": "No attestation record has been recorded yet.",
+    "attestationApproved": "Approved by an authorized reviewer.",
+    "attestationRejected": "Rejected by an authorized reviewer.",
+    "attestationPending": "Awaiting the authorized reviewer decision.",
+    "unknownProject": "Unknown project",
+    "statusUnknown": "Status is not currently available.",
+    "status": {
+      "MATCH": "The file matches the recorded evidence fingerprint.",
+      "MISMATCH": "The file does not match the recorded evidence fingerprint.",
+      "PENDING": "The authoritative fingerprint is not ready for comparison.",
+      "UNAVAILABLE": "The authoritative record is not available for verification."
+    }
   }
 }

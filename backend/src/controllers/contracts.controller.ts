@@ -61,3 +61,30 @@ export async function getContractVersion(req: Request, res: Response, next: Next
     next(error);
   }
 }
+
+export async function listContractDecisions(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const decisions = await contractService.listDecisions(requireUser(req), req.params.contractId, req.params.versionNumber);
+    sendData(res, { decisions });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function createContractDecision(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const decision = await contractService.decide(requireUser(req), req.params.contractId, req.params.versionNumber, req.body ?? {});
+    sendData(res, { decision }, 201);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function executeContract(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const contract = await contractService.execute(requireUser(req), req.params.contractId, req.body ?? {});
+    sendData(res, { contract });
+  } catch (error) {
+    next(error);
+  }
+}

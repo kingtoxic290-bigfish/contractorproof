@@ -100,6 +100,12 @@ enum ContractStatus {
   ACTIVE
   COMPLETED
   CANCELLED
+  EXECUTED
+}
+
+enum ContractDecisionType {
+  APPROVED
+  REJECTED
 }
 
 /// Fingerprint compare result. Not a workflow status and not EvidenceStatus.
@@ -130,6 +136,7 @@ model User {
   contractVersions        ContractVersion[]      @relation("ContractVersionCreator")
   uploadedEvidence        Evidence[]             @relation("EvidenceUploader")
   createdEvidenceVersions EvidenceVersion[]      @relation("EvidenceVersionCreator")
+  contractDecisions       ContractDecision[]
   attestations            Attestation[]
   disputes                Dispute[]
   corrections             Correction[]
@@ -331,19 +338,24 @@ model Project {
 }
 
 model Contract {
-  id           String         @id @default(uuid())
-  reference    String         @unique
-  clientId     String
-  client       User           @relation("ContractClient", fields: [clientId], references: [id], onDelete: Restrict)
-  contractorId String
-  contractor   Contractor     @relation(fields: [contractorId], references: [id], onDelete: Restrict)
-  projectId    String
-  project      Project        @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  status       ContractStatus @default(DRAFT)
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
+  id                  String         @id @default(uuid())
+  reference           String         @unique
+  clientId            String
+  client              User           @relation("ContractClient", fields: [clientId], references: [id], onDelete: Restrict)
+  contractorId        String
+  contractor          Contractor     @relation(fields: [contractorId], references: [id], onDelete: Restrict)
+  projectId           String
+  project             Project        @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  status              ContractStatus @default(DRAFT)
+  executedVersionId   String?        @unique
+  executedVersion     ContractVersion? @relation("ContractExecutedVersion", fields: [executedVersionId], references: [id], onDelete: Restrict)
+  executedVersionHash String?
+  executedAt          DateTime?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
 
-  versions ContractVersion[]
+  versions   ContractVersion[]
+  decisions  ContractDecision[]
 
   @@index([clientId])
   @@index([contractorId])
@@ -362,10 +374,32 @@ model ContractVersion {
   createdBy    User?    @relation("ContractVersionCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt    DateTime @default(now())
 
+  decisions         ContractDecision[]
+  executedContracts Contract[]        @relation("ContractExecutedVersion")
+
+  @@unique([id, contractId])
   @@unique([contractId, versionNumber])
   @@index([contractId])
   @@index([contentHash])
   @@index([createdById])
+}
+
+model ContractDecision {
+  id                String               @id @default(uuid())
+  contractId        String
+  contract          Contract             @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  contractVersionId String
+  contractVersion   ContractVersion      @relation(fields: [contractId, contractVersionId], references: [contractId, id], onDelete: Restrict)
+  actorId           String
+  actor             User                 @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  actorRole         Role
+  decision          ContractDecisionType
+  versionHash       String
+  decidedAt         DateTime             @default(now())
+
+  @@unique([contractId, contractVersionId, actorId])
+  @@index([contractId, contractVersionId])
+  @@index([actorId])
 }
 
 model VerificationPolicy {

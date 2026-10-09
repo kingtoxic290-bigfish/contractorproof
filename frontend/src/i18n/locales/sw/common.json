@@ -120,5 +120,33 @@
     "noRecentActivity": "Hakuna shughuli za hivi karibuni.",
     "noRecentActivityDescription": "Hakuna rekodi zilizowekwa wakati za mradi, hatua ya mradi, ushahidi, uthibitisho, uthibitisho wa mamlaka, au uthibitisho wa blockchain zilizotolewa.",
     "projectLink": "Mradi"
+  },
+  "verification": {
+    "whyThisVerified": "Kwa nini hii imethibitishwa?",
+    "showProofDetails": "Onyesha maelezo ya uthibitisho",
+    "hideProofDetails": "Ficha maelezo ya uthibitisho",
+    "stepProject": "Mradi na hatua ya mradi",
+    "stepEvidence": "Ushahidi na SHA-256",
+    "stepReview": "Ukaguzi au uthibitisho wa mamlaka",
+    "stepBlockchain": "Kuwekwa kwenye blockchain",
+    "stepResult": "Matokeo ya mwisho",
+    "note": "Hii inathibitisha kwamba sehemu za ushahidi zilizo hifadhiwa zinafanana na alama ya kufuatilia iliyohifadhiwa, na inapowekwa kwenye blockchain, kwamba hash hiyo iliandikwa kwenye rekodi ya uthibitisho wa mradi. Hii haithibitishi kwamba kazi ya msingi ni sahihi.",
+    "blockchainConfirmed": "Imethibitishwa kwenye blockchain.",
+    "blockchainPending": "Uthibitisho wa blockchain unangoja kuthibitishwa.",
+    "blockchainNotRecorded": "Bado haijarekodiwa kwenye blockchain.",
+    "transactionNotRecorded": "Hash ya muamala haijarekodiwa",
+    "recordNotAvailable": "Haipatikani",
+    "noAttestationRecorded": "Hakuna rekodi ya uthibitisho iliyorekodiwa bado.",
+    "attestationApproved": "Imethibitishwa na mreviewer aliyeidhinishwa.",
+    "attestationRejected": "Imekataliwa na mreviewer aliyeidhinishwa.",
+    "attestationPending": "Inangoja uamuzi wa mreviewer aliyeidhinishwa.",
+    "unknownProject": "Mradi usiojulikana",
+    "statusUnknown": "Hali haiwezi kupatikana kwa sasa.",
+    "status": {
+      "MATCH": "Faili linafanana na alama ya ushahidi iliyorekodiwa.",
+      "MISMATCH": "Faili halifanani na alama ya ushahidi iliyorekodiwa.",
+      "PENDING": "Alama ya mamlaka haiko tayari kwa kulinganisha.",
+      "UNAVAILABLE": "Rekodi ya mamlaka haipatikani kwa kuthibitisha."
+    }
   }
 }

@@ -13,9 +13,19 @@ type PendingCompare = "stored" | "presented" | null;
 export function VerificationCompare({
   evidenceId,
   evidenceVersionId,
+  projectName,
+  milestoneName,
+  evidenceName,
+  attestationSummary,
+  blockchainStatus,
 }: {
   evidenceId?: string;
   evidenceVersionId?: string;
+  projectName?: string;
+  milestoneName?: string;
+  evidenceName?: string;
+  attestationSummary?: string;
+  blockchainStatus?: string;
 }) {
   const { hasRole } = useAuth();
   const canVerify = hasRole(...VERIFY_INTERNAL_ROLES);
@@ -135,7 +145,16 @@ export function VerificationCompare({
             reset();
           }}
         />
-        {result ? <VerificationResult result={result} /> : null}
+        {result ? (
+          <VerificationResult
+            result={result}
+            projectName={projectName}
+            milestoneName={milestoneName}
+            evidenceName={evidenceName}
+            attestationSummary={attestationSummary}
+            blockchainStatus={blockchainStatus}
+          />
+        ) : null}
       </div>
     </Card>
   );

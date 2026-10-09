@@ -177,6 +177,56 @@ describe("invitations API", () => {
       expect(response.status).toBe(409);
     });
 
+    it("allows inviting a different contractor while the project remains pending assignment", async () => {
+      const client = await createUser("CLIENT");
+      const currentContractorUser = await createUser("CONTRACTOR");
+      const currentContractor = await createContractor(currentContractorUser.id, "Current Contractor", "CRB-UNIQUE-004");
+      const invitedContractorUser = await createUser("CONTRACTOR");
+      const invitedContractor = await createContractor(invitedContractorUser.id, "Invited Contractor", "CRB-UNIQUE-004B");
+      const project = await createProject(client.id, currentContractor.id);
+
+      const response = await request(app)
+        .post(`/api/v1/invitations/projects/${project.id}/invitations`)
+        .set("Authorization", `Bearer ${client.token}`)
+        .send({ contractorId: invitedContractor.id, email: invitedContractorUser.email });
+
+      expect(response.status).toBe(201);
+      expect(response.body.data.invitation.projectId).toBe(project.id);
+      expect(response.body.data.invitation.contractorId).toBe(invitedContractor.id);
+      expect(response.body.data.invitation.status).toBe("PENDING");
+    });
+
+    it("marks stale pending invitations expired before creating a new invite", async () => {
+      const client = await createUser("CLIENT");
+      const contractorUser = await createUser("CONTRACTOR");
+      const contractor = await createContractor(contractorUser.id, "Stale Contractor", "CRB-UNIQUE-004C");
+      const project = await createProject(client.id, contractor.id);
+
+      await prisma.projectInvitation.create({
+        data: {
+          projectId: project.id,
+          contractorId: contractor.id,
+          invitedByUserId: client.id,
+          email: contractorUser.email,
+          tokenHash: hashInvitationToken("stale-token"),
+          status: "PENDING",
+          expiresAt: new Date(Date.now() - 60_000),
+        },
+      });
+
+      const response = await request(app)
+        .post(`/api/v1/invitations/projects/${project.id}/invitations`)
+        .set("Authorization", `******
+        .send({ contractorId: contractor.id, email: contractorUser.email });
+
+      expect(response.status).toBe(201);
+      const stale = await prisma.projectInvitation.findMany({
+        where: { projectId: project.id, contractorId: contractor.id },
+        orderBy: { createdAt: "asc" },
+      });
+      expect(stale.some((row) => row.status === "EXPIRED")).toBe(true);
+    });
+
     it("returns 401 for unauthenticated", async () => {
       const response = await request(app).post("/api/v1/invitations/projects/unknown/invitations");
       expect(response.status).toBe(401);
@@ -239,6 +289,46 @@ describe("invitations API", () => {
       expect(response.status).toBe(200);
       expect(response.body.data.invitation.status).toBe("PENDING");
       expect(response.body.data.needsAccount).toBe(true);
+    });
+
+    it("rejects acceptance when a different contractor is already assigned to the project", async () => {
+      const client = await createUser("CLIENT");
+      const assignedContractorUser = await createUser("CONTRACTOR");
+      const assignedContractor = await createContractor(assignedContractorUser.id, "Assigned Contractor", "CRB-UNIQUE-006A");
+      const invitedContractorUser = await createUser("CONTRACTOR");
+      const invitedContractor = await createContractor(invitedContractorUser.id, "Invited Contractor", "CRB-UNIQUE-006B");
+      const project = await createProject(client.id, assignedContractor.id);
+
+      const { rawToken } = await createInvitationWithToken(project.id, invitedContractor.id, invitedContractorUser.email, client.id);
+
+      const response = await request(app)
+        .post(`/api/v1/public/invitations/${encodeURIComponent(rawToken)}/accept`);
+
+      expect(response.status).toBe(409);
+      expect(response.body.error.code).toBe("PROJECT_ASSIGNMENT_CONFLICT");
+    });
+
+    it("does not allow a second contractor to accept after another contractor was assigned", async () => {
+      const client = await createUser("CLIENT");
+      const firstContractorUser = await createUser("CONTRACTOR");
+      const firstContractor = await createContractor(firstContractorUser.id, "First Contractor", "CRB-UNIQUE-006C");
+      const secondContractorUser = await createUser("CONTRACTOR");
+      const secondContractor = await createContractor(secondContractorUser.id, "Second Contractor", "CRB-UNIQUE-006D");
+      const project = await createProject(client.id, firstContractor.id);
+
+      const firstInvitation = await createInvitationWithToken(project.id, firstContractor.id, firstContractorUser.email, client.id);
+      const secondInvitation = await createInvitationWithToken(project.id, secondContractor.id, secondContractorUser.email, client.id);
+
+      const firstAcceptance = await request(app)
+        .post(`/api/v1/public/invitations/${encodeURIComponent(firstInvitation.rawToken)}/accept`);
+
+      expect(firstAcceptance.status).toBe(200);
+
+      const secondAcceptance = await request(app)
+        .post(`/api/v1/public/invitations/${encodeURIComponent(secondInvitation.rawToken)}/accept`);
+
+      expect(secondAcceptance.status).toBe(409);
+      expect(secondAcceptance.body.error.code).toBe("PROJECT_ASSIGNMENT_CONFLICT");
     });
 
     it("token cannot be reused after accept", async () => {

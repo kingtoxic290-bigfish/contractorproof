@@ -20,7 +20,7 @@ import { notificationService } from "./notification.service";
 import { sendNotificationEmail } from "./notifications/email.service";
 import { emailTemplates } from "./notifications/templates";
 import type { CreateInvitationInput, PublicProjectInvitation, InvitationResolution } from "../types/invitations";
-import type { Role } from "@prisma/client";
+import { Prisma, type Role } from "@prisma/client";
 
 function toPublicInvitation(invitation: Awaited<ReturnType<typeof createInvitation>>): PublicProjectInvitation {
   return {
@@ -63,37 +63,81 @@ export const invitationService = {
       throw new ApiError(404, "PROJECT_NOT_FOUND", "project not found");
     }
 
-    if (project.contractorId !== input.contractorId) {
-      throw new ApiError(400, "VALIDATION_ERROR", "contractor is not assigned to this project");
-    }
-
-    const existingPending = await findActivePendingByProjectAndContractor(input.projectId, input.contractorId);
-    if (existingPending) {
-      throw new ApiError(409, "INVITATION_EXISTS", "an active pending invitation already exists for this contractor on this project");
-    }
-
     const rawToken = generateInvitationToken();
     const tokenHash = hashInvitationToken(rawToken);
     const expiresAt = calculateInvitationExpiry();
 
-    const invitation = await createInvitation({
-      projectId: input.projectId,
-      contractorId: input.contractorId,
-      email: input.email,
-      invitedByUserId: input.invitedByUserId,
-      tokenHash,
-      expiresAt,
-    });
+    let invitation: Awaited<ReturnType<typeof createInvitation>>;
+    try {
+      invitation = await prisma.$transaction(async (tx) => {
+        await tx.projectInvitation.updateMany({
+          where: {
+            projectId: input.projectId,
+            contractorId: input.contractorId,
+            status: "PENDING",
+            expiresAt: { lte: new Date() },
+          },
+          data: { status: "EXPIRED" },
+        });
+
+        const existingPending = await tx.projectInvitation.findFirst({
+          where: {
+            projectId: input.projectId,
+            contractorId: input.contractorId,
+            status: "PENDING",
+            expiresAt: { gt: new Date() },
+          },
+          select: { id: true },
+        });
+
+        if (existingPending) {
+          throw new ApiError(409, "INVITATION_EXISTS", "an active pending invitation already exists for this contractor on this project");
+        }
+
+        const created = await tx.projectInvitation.create({
+          data: {
+            projectId: input.projectId,
+            contractorId: input.contractorId,
+            email: input.email.trim().toLowerCase(),
+            invitedByUserId: input.invitedByUserId,
+            tokenHash,
+            expiresAt,
+          },
+          include: {
+            project: { select: { id: true, name: true } },
+            contractor: {
+              select: {
+                id: true,
+                legalName: true,
+                crbRegistrationNumber: true,
+                user: { select: { id: true, email: true, fullName: true } },
+              },
+            },
+            invitedBy: { select: { id: true, fullName: true } },
+          },
+        });
+
+        return created as Awaited<ReturnType<typeof createInvitation>>;
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new ApiError(409, "INVITATION_EXISTS", "an active pending invitation already exists for this contractor on this project");
+      }
+      if (error instanceof ApiError && error.code === "INVITATION_EXISTS") {
+        throw error;
+      }
+      throw error;
+    }
 
     const projectWithClient = await prisma.project.findUnique({
       where: { id: invitation.projectId },
-      include: { 
+      include: {
         client: { select: { id: true, email: true, fullName: true } },
-        contractor: { 
-          include: { 
-            user: { select: { id: true, email: true, fullName: true } }
-          } 
-        } 
+        contractor: {
+          include: {
+            user: { select: { id: true, email: true, fullName: true } },
+          },
+        },
       },
     });
 
@@ -101,7 +145,7 @@ export const invitationService = {
       const frontendUrl = process.env.FRONTEND_URL ?? "http://localhost:5173";
       const invitationUrl = `${frontendUrl}/invitations/${encodeURIComponent(rawToken)}/accept`;
       const expiresAtFormatted = invitation.expiresAt.toLocaleString();
-      
+
       const recipientName = projectWithClient.contractor?.user?.fullName ?? input.email;
       const recipientEmail = projectWithClient.contractor?.user?.email ?? input.email;
 
@@ -180,8 +224,16 @@ export const invitationService = {
 
   async accept(rawToken: string, actingUserId?: string): Promise<{ invitation: PublicProjectInvitation; needsAccount: boolean }> {
     const tokenHash = hashInvitationToken(rawToken);
+
     const invitation = await findByTokenHash(tokenHash);
     assertInvitationFound(invitation);
+
+    if (actingUserId) {
+      const user = await userRepository.findById(actingUserId);
+      if (!user || user.email.toLowerCase() !== invitation.email.toLowerCase()) {
+        throw new HttpError(403, "you are not authorized to accept this invitation");
+      }
+    }
 
     if (invitation.status !== "PENDING") {
       throw new HttpError(400, "invitation is no longer pending");
@@ -192,31 +244,104 @@ export const invitationService = {
       throw new HttpError(400, "invitation has expired");
     }
 
-    if (actingUserId) {
-      const user = await userRepository.findById(actingUserId);
-      if (!user || user.email.toLowerCase() !== invitation.email.toLowerCase()) {
-        throw new HttpError(403, "you are not authorized to accept this invitation");
-      }
-    }
-
     const linkedUser = await userRepository.findByEmail(invitation.email);
     const needsAccount = !linkedUser;
 
     if (!needsAccount) {
-      const updated = await markInvitationAsAccepted(invitation.id);
-      if (!updated) {
-        throw new HttpError(500, "failed to accept invitation");
-      }
+      const accepted = await prisma.$transaction(async (tx) => {
+        const current = await tx.projectInvitation.findUnique({
+          where: { id: invitation.id },
+          include: {
+            project: { select: { id: true, name: true } },
+            contractor: {
+              select: {
+                id: true,
+                legalName: true,
+                crbRegistrationNumber: true,
+                user: { select: { id: true, email: true, fullName: true } },
+              },
+            },
+            invitedBy: { select: { id: true, fullName: true } },
+          },
+        });
 
-      await prisma.project.update({
-        where: { id: invitation.projectId },
-        data: { contractorId: invitation.contractorId },
-      });
+        if (!current || current.status !== "PENDING") {
+          throw new HttpError(400, "invitation is no longer pending");
+        }
+
+        if (isInvitationExpired(current.expiresAt)) {
+          await tx.projectInvitation.updateMany({
+            where: { id: current.id, status: "PENDING" },
+            data: { status: "EXPIRED" },
+          });
+          throw new HttpError(400, "invitation has expired");
+        }
+
+        const updateResult = await tx.projectInvitation.updateMany({
+          where: {
+            id: current.id,
+            status: "PENDING",
+            expiresAt: { gt: new Date() },
+          },
+          data: { status: "ACCEPTED", acceptedAt: new Date() },
+        });
+
+        if (updateResult.count !== 1) {
+          throw new HttpError(400, "invitation is no longer pending");
+        }
+
+        const projectForAssignment = await tx.project.findUnique({
+          where: { id: current.projectId },
+          select: { id: true, contractorId: true },
+        });
+
+        if (!projectForAssignment) {
+          throw new HttpError(404, "project not found");
+        }
+
+        if (projectForAssignment.contractorId !== current.contractorId) {
+          throw new ApiError(409, "PROJECT_ASSIGNMENT_CONFLICT", "project already assigned to a different contractor");
+        }
+
+        const projectAssignmentUpdate = await tx.project.updateMany({
+          where: {
+            id: current.projectId,
+            contractorId: projectForAssignment.contractorId,
+          },
+          data: { contractorId: current.contractorId },
+        });
+
+        if (projectAssignmentUpdate.count !== 1) {
+          throw new ApiError(409, "PROJECT_ASSIGNMENT_CONFLICT", "project already assigned to a different contractor");
+        }
+
+        const updated = await tx.projectInvitation.findUnique({
+          where: { id: current.id },
+          include: {
+            project: { select: { id: true, name: true } },
+            contractor: {
+              select: {
+                id: true,
+                legalName: true,
+                crbRegistrationNumber: true,
+                user: { select: { id: true, email: true, fullName: true } },
+              },
+            },
+            invitedBy: { select: { id: true, fullName: true } },
+          },
+        });
+
+        if (!updated) {
+          throw new HttpError(400, "invitation is no longer pending");
+        }
+
+        return updated;
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
       await this._sendAcceptanceNotifications(invitation, linkedUser);
 
       return {
-        invitation: toPublicInvitation(updated),
+        invitation: toPublicInvitation(accepted),
         needsAccount,
       };
     }
@@ -232,18 +357,70 @@ export const invitationService = {
     const invitation = await findByTokenHash(tokenHash);
     assertInvitationFound(invitation);
 
-    if (invitation.status !== "PENDING") {
-      throw new HttpError(400, "invitation is no longer pending");
-    }
+    const updated = await prisma.$transaction(async (tx) => {
+      const current = await tx.projectInvitation.findUnique({
+        where: { id: invitation.id },
+        include: {
+          project: { select: { id: true, name: true } },
+          contractor: {
+            select: {
+              id: true,
+              legalName: true,
+              crbRegistrationNumber: true,
+              user: { select: { id: true, email: true, fullName: true } },
+            },
+          },
+          invitedBy: { select: { id: true, fullName: true } },
+        },
+      });
 
-    if (isInvitationExpired(invitation.expiresAt)) {
-      throw new HttpError(400, "invitation has expired");
-    }
+      if (!current || current.status !== "PENDING") {
+        throw new HttpError(400, "invitation is no longer pending");
+      }
 
-    const updated = await markInvitationAsRejected(invitation.id);
-    if (!updated) {
-      throw new HttpError(500, "failed to reject invitation");
-    }
+      if (isInvitationExpired(current.expiresAt)) {
+        await tx.projectInvitation.updateMany({
+          where: { id: current.id, status: "PENDING" },
+          data: { status: "EXPIRED" },
+        });
+        throw new HttpError(400, "invitation has expired");
+      }
+
+      const updateResult = await tx.projectInvitation.updateMany({
+        where: {
+          id: current.id,
+          status: "PENDING",
+          expiresAt: { gt: new Date() },
+        },
+        data: { status: "REJECTED", rejectedAt: new Date() },
+      });
+
+      if (updateResult.count !== 1) {
+        throw new HttpError(400, "invitation is no longer pending");
+      }
+
+      const updatedInvitation = await tx.projectInvitation.findUnique({
+        where: { id: current.id },
+        include: {
+          project: { select: { id: true, name: true } },
+          contractor: {
+            select: {
+              id: true,
+              legalName: true,
+              crbRegistrationNumber: true,
+              user: { select: { id: true, email: true, fullName: true } },
+            },
+          },
+          invitedBy: { select: { id: true, fullName: true } },
+        },
+      });
+
+      if (!updatedInvitation) {
+        throw new HttpError(400, "invitation is no longer pending");
+      }
+
+      return updatedInvitation;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     await this._sendRejectionNotifications(invitation);
 
@@ -264,40 +441,87 @@ export const invitationService = {
       throw new HttpError(400, "invitation has expired");
     }
 
-    const existingUser = await userRepository.findByEmail(invitation.email);
-    if (existingUser) {
-      throw new ApiError(409, "CONFLICT", "an account with this email already exists");
-    }
-
     const passwordHash = await import("../utils/password").then((m) => m.hashPassword(password));
 
     const result = await prisma.$transaction(async (tx) => {
+      const current = await tx.projectInvitation.findUnique({
+        where: { id: invitation.id },
+        include: { contractor: { select: { id: true, legalName: true } } },
+      });
+
+      if (!current || current.status !== "PENDING") {
+        throw new HttpError(400, "invitation is no longer pending");
+      }
+
+      if (isInvitationExpired(current.expiresAt)) {
+        await tx.projectInvitation.updateMany({
+          where: { id: current.id, status: "PENDING" },
+          data: { status: "EXPIRED" },
+        });
+        throw new HttpError(400, "invitation has expired");
+      }
+
+      const existingUser = await tx.user.findUnique({
+        where: { email: invitation.email.toLowerCase() },
+      });
+      if (existingUser) {
+        throw new ApiError(409, "CONFLICT", "an account with this email already exists");
+      }
+
+      const acceptedUpdate = await tx.projectInvitation.updateMany({
+        where: {
+          id: current.id,
+          status: "PENDING",
+          expiresAt: { gt: new Date() },
+        },
+        data: { status: "ACCEPTED", acceptedAt: new Date() },
+      });
+
+      if (acceptedUpdate.count !== 1) {
+        throw new HttpError(400, "invitation is no longer pending");
+      }
+
+      const projectForAssignment = await tx.project.findUnique({
+        where: { id: current.projectId },
+        select: { id: true, contractorId: true },
+      });
+
+      if (!projectForAssignment) {
+        throw new HttpError(404, "project not found");
+      }
+
+      if (projectForAssignment.contractorId !== current.contractorId) {
+        throw new ApiError(409, "PROJECT_ASSIGNMENT_CONFLICT", "project already assigned to a different contractor");
+      }
+
+      const projectAssignmentUpdate = await tx.project.updateMany({
+        where: {
+          id: current.projectId,
+          contractorId: projectForAssignment.contractorId,
+        },
+        data: { contractorId: current.contractorId },
+      });
+
+      if (projectAssignmentUpdate.count !== 1) {
+        throw new ApiError(409, "PROJECT_ASSIGNMENT_CONFLICT", "project already assigned to a different contractor");
+      }
+
       const user = await tx.user.create({
         data: {
           email: invitation.email.toLowerCase(),
           passwordHash,
-          fullName: invitation.contractor.legalName,
+          fullName: current.contractor.legalName,
           role: "CONTRACTOR",
         },
       });
 
       await tx.contractor.update({
-        where: { id: invitation.contractorId },
+        where: { id: current.contractorId },
         data: { userId: user.id },
       });
 
-      await tx.projectInvitation.update({
-        where: { id: invitation.id },
-        data: { status: "ACCEPTED", acceptedAt: new Date() },
-      });
-
-      await tx.project.update({
-        where: { id: invitation.projectId },
-        data: { contractorId: invitation.contractorId },
-      });
-
       return { user };
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     const { signAccessToken } = await import("../utils/jwt");
     const token = signAccessToken({

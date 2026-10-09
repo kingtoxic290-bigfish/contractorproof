@@ -277,7 +277,23 @@ export function VerificationPage() {
               Results are system-controlled and immutable to users. Only authorized internal reviewers can request a new technical comparison.
             </p>
             <VerificationHistory evidenceId={evidenceId} evidenceVersionId={selectedVersionId} />
-            <VerificationCompare evidenceId={evidenceId} evidenceVersionId={selectedVersionId} />
+            <VerificationCompare
+              evidenceId={evidenceId}
+              evidenceVersionId={selectedVersionId}
+              projectName={projectPassport.data?.project.name}
+              milestoneName={milestone.data?.name}
+              evidenceName={selected?.fileName}
+              attestationSummary={
+                attestations.status === "success"
+                  ? approvalsSatisfied
+                    ? "Approved by an authorized reviewer."
+                    : attestations.data?.some((entry) => entry.decision === "REJECTED")
+                      ? "Rejected by an authorized reviewer."
+                      : "Awaiting authorized approval."
+                  : "No attestation record yet."
+              }
+              blockchainStatus={blockchainProofStatus}
+            />
           </section>
 
           <section aria-label="Human review" className="space-y-6">

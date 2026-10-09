@@ -229,4 +229,106 @@ describe("digital contracts", () => {
       .set("Authorization", `Bearer ${otherContractor.token}`);
     expect(otherView.status).toBe(404);
   });
+
+  it("requires both parties to approve the exact same version before execution", async () => {
+    const client = await registerClient("Dual Approval Client");
+    const contractor = await registerContractor("Dual Approval Contractor");
+    const projectResponse = await createProject(client, contractor.contractorId);
+    const projectId = projectResponse.body.data.project.id as string;
+    const contractResponse = await createContract(client.token, projectId, contractor.contractorId);
+    const contractId = contractResponse.body.data.contract.id as string;
+
+    const v1 = await request(app)
+      .post(`/api/v1/contracts/${contractId}/versions`)
+      .set("Authorization", `Bearer ${client.token}`)
+      .send({ content: "Version One" });
+    const v2 = await request(app)
+      .post(`/api/v1/contracts/${contractId}/versions`)
+      .set("Authorization", `Bearer ${client.token}`)
+      .send({ content: "Version Two" });
+
+    const clientApprove = await request(app)
+      .post(`/api/v1/contracts/${contractId}/versions/${v1.body.data.version.versionNumber}/decisions`)
+      .set("Authorization", `Bearer ${client.token}`)
+      .send({ decision: "APPROVED" });
+    expect(clientApprove.status).toBe(201);
+
+    const contractorApprove = await request(app)
+      .post(`/api/v1/contracts/${contractId}/versions/${v2.body.data.version.versionNumber}/decisions`)
+      .set("Authorization", `Bearer ${contractor.token}`)
+      .send({ decision: "APPROVED" });
+    expect(contractorApprove.status).toBe(201);
+
+    const execution = await request(app)
+      .post(`/api/v1/contracts/${contractId}/execute`)
+      .set("Authorization", `Bearer ${client.token}`)
+      .send({ versionId: v1.body.data.version.id });
+    expect(execution.status).toBe(409);
+    expect(execution.body.error.code).toBe("EXECUTION_BLOCKED");
+  });
+
+  it("rejects a contractor impersonation attempt and preserves rejection history", async () => {
+    const client = await registerClient("Rejection Client");
+    const contractor = await registerContractor("Rejection Contractor");
+    const projectResponse = await createProject(client, contractor.contractorId);
+    const projectId = projectResponse.body.data.project.id as string;
+    const contractResponse = await createContract(client.token, projectId, contractor.contractorId);
+    const contractId = contractResponse.body.data.contract.id as string;
+
+    const version = await request(app)
+      .post(`/api/v1/contracts/${contractId}/versions`)
+      .set("Authorization", `Bearer ${client.token}`)
+      .send({ content: "Contract version for rejection" });
+    const versionNumber = version.body.data.version.versionNumber;
+
+    const clientDecision = await request(app)
+      .post(`/api/v1/contracts/${contractId}/versions/${versionNumber}/decisions`)
+      .set("Authorization", `Bearer ${client.token}`)
+      .send({ decision: "APPROVED" });
+    expect(clientDecision.status).toBe(201);
+
+    const contractorDecision = await request(app)
+      .post(`/api/v1/contracts/${contractId}/versions/${versionNumber}/decisions`)
+      .set("Authorization", `Bearer ${contractor.token}`)
+      .send({ decision: "REJECTED" });
+    expect(contractorDecision.status).toBe(201);
+
+    const execute = await request(app)
+      .post(`/api/v1/contracts/${contractId}/execute`)
+      .set("Authorization", `Bearer ${client.token}`)
+      .send({ versionId: version.body.data.version.id });
+    expect(execute.status).toBe(409);
+
+    const history = await request(app)
+      .get(`/api/v1/contracts/${contractId}/versions/${versionNumber}/decisions`)
+      .set("Authorization", `Bearer ${client.token}`);
+    expect(history.status).toBe(200);
+    expect(history.body.data.decisions.some((item: { decision: string }) => item.decision === "REJECTED")).toBe(true);
+  });
+
+  it("ignores spoofed actor IDs and rejected duplicates when deciding a version", async () => {
+    const client = await registerClient("Spoof Client");
+    const contractor = await registerContractor("Spoof Contractor");
+    const projectResponse = await createProject(client, contractor.contractorId);
+    const projectId = projectResponse.body.data.project.id as string;
+    const contractResponse = await createContract(client.token, projectId, contractor.contractorId);
+    const contractId = contractResponse.body.data.contract.id as string;
+
+    const version = await request(app)
+      .post(`/api/v1/contracts/${contractId}/versions`)
+      .set("Authorization", `Bearer ${client.token}`)
+      .send({ content: "Spoof proof version" });
+
+    const first = await request(app)
+      .post(`/api/v1/contracts/${contractId}/versions/${version.body.data.version.versionNumber}/decisions`)
+      .set("Authorization", `Bearer ${client.token}`)
+      .send({ decision: "APPROVED", actorId: contractor.userId });
+    expect(first.status).toBe(201);
+
+    const second = await request(app)
+      .post(`/api/v1/contracts/${contractId}/versions/${version.body.data.version.versionNumber}/decisions`)
+      .set("Authorization", `Bearer ${client.token}`)
+      .send({ decision: "REJECTED" });
+    expect(second.status).toBe(409);
+  });
 });
