@@ -216,7 +216,7 @@ describe("invitations API", () => {
 
       const response = await request(app)
         .post(`/api/v1/invitations/projects/${project.id}/invitations`)
-        .set("Authorization", `******
+        .set("Authorization", `Bearer ${client.token}`)
         .send({ contractorId: contractor.id, email: contractorUser.email });
 
       expect(response.status).toBe(201);
@@ -329,6 +329,88 @@ describe("invitations API", () => {
 
       expect(secondAcceptance.status).toBe(409);
       expect(secondAcceptance.body.error.code).toBe("PROJECT_ASSIGNMENT_CONFLICT");
+    });
+
+    it("accept succeeds when the project is already assigned to the invited contractor", async () => {
+      // NOTE: the Project schema has a NOT NULL contractorId (every project is
+      // created with a contractor), so there is no literal "unassigned" database
+      // state. The equivalent happy path is: the project is bound to the same
+      // contractor the invitation targets, so the atomic assignment predicate
+      // matches and the acceptance binds them.
+      const client = await createUser("CLIENT");
+      const contractorUser = await createUser("CONTRACTOR");
+      const contractor = await createContractor(contractorUser.id, "Assigned Contractor", "CRB-UNIQUE-006E");
+      const project = await createProject(client.id, contractor.id);
+
+      const { rawToken } = await createInvitationWithToken(project.id, contractor.id, contractorUser.email, client.id);
+
+      const response = await request(app)
+        .post(`/api/v1/public/invitations/${encodeURIComponent(rawToken)}/accept`);
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.invitation.status).toBe("ACCEPTED");
+
+      const updated = await prisma.project.findUnique({ where: { id: project.id } });
+      expect(updated?.contractorId).toBe(contractor.id);
+    });
+
+    it("rejects acceptance when the project is assigned to a different contractor", async () => {
+      const client = await createUser("CLIENT");
+      const assignedContractorUser = await createUser("CONTRACTOR");
+      const assignedContractor = await createContractor(assignedContractorUser.id, "Assigned Contractor", "CRB-UNIQUE-006F");
+      const invitedContractorUser = await createUser("CONTRACTOR");
+      const invitedContractor = await createContractor(invitedContractorUser.id, "Invited Contractor", "CRB-UNIQUE-006G");
+      const project = await createProject(client.id, assignedContractor.id);
+
+      const { rawToken } = await createInvitationWithToken(project.id, invitedContractor.id, invitedContractorUser.email, client.id);
+
+      const response = await request(app)
+        .post(`/api/v1/public/invitations/${encodeURIComponent(rawToken)}/accept`);
+
+      expect(response.status).toBe(409);
+      expect(response.body.error.code).toBe("PROJECT_ASSIGNMENT_CONFLICT");
+
+      // The assignment must be untouched: the invited contractor never took over.
+      const updated = await prisma.project.findUnique({ where: { id: project.id } });
+      expect(updated?.contractorId).toBe(assignedContractor.id);
+    });
+
+    it("serializes two simultaneous acceptances for different contractors on one project", async () => {
+      // Genuine concurrency test. The project starts assigned to contractor A, who
+      // is also invited. Contractor B is invited to the same project. Both
+      // acceptances are fired at the same time; only one can win the atomic
+      // conditional update. The loser must receive PROJECT_ASSIGNMENT_CONFLICT
+      // and the project must end up assigned to exactly one contractor.
+      const client = await createUser("CLIENT");
+      const firstContractorUser = await createUser("CONTRACTOR");
+      const firstContractor = await createContractor(firstContractorUser.id, "First Contractor", "CRB-UNIQUE-006H");
+      const secondContractorUser = await createUser("CONTRACTOR");
+      const secondContractor = await createContractor(secondContractorUser.id, "Second Contractor", "CRB-UNIQUE-006I");
+      const project = await createProject(client.id, firstContractor.id);
+
+      const firstInvitation = await createInvitationWithToken(project.id, firstContractor.id, firstContractorUser.email, client.id);
+      const secondInvitation = await createInvitationWithToken(project.id, secondContractor.id, secondContractorUser.email, client.id);
+
+      const [firstAcceptance, secondAcceptance] = await Promise.all([
+        request(app).post(`/api/v1/public/invitations/${encodeURIComponent(firstInvitation.rawToken)}/accept`),
+        request(app).post(`/api/v1/public/invitations/${encodeURIComponent(secondInvitation.rawToken)}/accept`),
+      ]);
+
+      const statuses = [firstAcceptance.status, secondAcceptance.status].sort((a, b) => a - b);
+      expect(statuses).toEqual([200, 409]);
+      expect(
+        [firstAcceptance, secondAcceptance].find((r) => r.status === 409)!.body.error.code,
+      ).toBe("PROJECT_ASSIGNMENT_CONFLICT");
+
+      // Exactly one contractor is assigned to the project after the race.
+      const updated = await prisma.project.findUnique({ where: { id: project.id } });
+      expect(updated?.contractorId).toBe(firstContractor.id);
+
+      // Only the winning invitation is ACCEPTED; the losing one is still PENDING.
+      const firstAfter = await prisma.projectInvitation.findUnique({ where: { id: firstInvitation.invitation.id } });
+      const secondAfter = await prisma.projectInvitation.findUnique({ where: { id: secondInvitation.invitation.id } });
+      expect(firstAfter?.status).toBe("ACCEPTED");
+      expect(secondAfter?.status).toBe("PENDING");
     });
 
     it("token cannot be reused after accept", async () => {
