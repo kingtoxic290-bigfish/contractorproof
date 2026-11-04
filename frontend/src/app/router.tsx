@@ -11,6 +11,7 @@ import { DISPUTE_PAGE_ROLES } from "../features/disputes/types";
 import { ContractorDetailPage } from "../features/contractors/pages/ContractorDetailPage";
 import { ContractorPassportPage } from "../features/contractors/pages/ContractorPassportPage";
 import { ContractorsPage } from "../features/contractors/pages/ContractorsPage";
+import { ContractorWorkspacePage } from "../features/contractor-workspace/pages/ContractorWorkspacePage";
 import { EvidencePage } from "../features/evidence/pages/EvidencePage";
 import { MilestoneCreatePage } from "../features/milestones/pages/MilestoneCreatePage";
 import { MilestoneDetailPage } from "../features/milestones/pages/MilestoneDetailPage";
@@ -64,6 +65,14 @@ export function AppRouter() {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/contractors" element={<ContractorsPage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
+        <Route
+          path="/contractor/workspace"
+          element={
+            <RoleGate allow={["CONTRACTOR", "ADMIN"]}>
+              <ContractorWorkspacePage />
+            </RoleGate>
+          }
+        />
         <Route
           path="/contractors/me/passport"
           element={

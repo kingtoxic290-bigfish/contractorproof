@@ -3,7 +3,7 @@ import { prisma } from "./prisma";
 
 const contractorWithPublicUser = {
   include: {
-    user: {
+    User: {
       select: {
         id: true,
         email: true,
@@ -29,7 +29,16 @@ export const contractorRepository = {
   getContractorById(id: string): Promise<ContractorWithPublicUser | null> {
     return prisma.contractor.findUnique({
       where: { id },
-      ...contractorWithPublicUser,
+      include: {
+        User: {
+          select: {
+            id: true,
+            email: true,
+            fullName: true,
+            role: true,
+          },
+        },
+      },
     });
   },
 

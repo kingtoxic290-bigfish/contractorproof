@@ -47,10 +47,10 @@ function toPublicProject(row: ProjectWithRelations): PublicProject {
   return {
     id: row.id,
     lifecycleStatus: row.lifecycleStatus,
-    clientName: row.client?.fullName ?? null,
+    clientName: row.User?.fullName ?? null,
     contractorId: row.contractorId,
-    contractorName: row.contractor.legalName,
-    contractorCrbRegistrationNumber: row.contractor.crbRegistrationNumber,
+    contractorName: row.Contractor.legalName,
+    contractorCrbRegistrationNumber: row.Contractor.crbRegistrationNumber,
     name: row.name,
     description: row.description,
     nestTenderReference: row.nestTenderReference,
@@ -146,7 +146,7 @@ export const projectService = {
       throw new ApiError(400, "VALIDATION_ERROR", "contractorId must be a valid UUID");
     }
     const contractor = await contractorRepository.getContractorById(suppliedContractorId);
-    if (!contractor || contractor.user.role !== Role.CONTRACTOR) {
+    if (!contractor || contractor.User.role !== Role.CONTRACTOR) {
       throw new ApiError(404, "CONTRACTOR_NOT_FOUND", "contractor not found");
     }
 
@@ -235,7 +235,7 @@ export const projectService = {
       throw new ApiError(400, "VALIDATION_ERROR", "contractorId must be a valid UUID");
     }
     const contractor = await contractorRepository.getContractorById(contractorId);
-    if (!contractor || contractor.user.role !== Role.CONTRACTOR) {
+    if (!contractor || contractor.User.role !== Role.CONTRACTOR) {
       throw new ApiError(404, "CONTRACTOR_NOT_FOUND", "contractor not found");
     }
     const updated = await projectRepository.updateProjectContractor(id, contractor.id);

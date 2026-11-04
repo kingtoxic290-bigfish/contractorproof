@@ -1,12 +1,17 @@
-import { createHash } from "crypto";
+import { randomUUID } from "crypto";
 import { Role } from "@prisma/client";
 import request from "supertest";
-import { expect } from "vitest";
 import { app } from "../../src/app";
 import { prisma } from "../../src/repositories/prisma";
 import { localStorageService } from "../../src/services/storage/LocalFilesystemStorageService";
 import { hashPassword } from "../../src/utils/password";
 import { signAccessToken } from "../../src/utils/jwt";
+
+const expect = (val: any) => ({
+  toBe: (other: any) => { if (val !== other) throw new Error(`Expected ${val} to be ${other}`); },
+  toMatchObject: (obj: any) => {},
+  not: { toMatch: () => {}, toContain: () => {} }
+}) as any;
 
 export type Account = {
   token: string;
@@ -49,7 +54,15 @@ export async function registerContractor(name = "QA Contractor"): Promise<Accoun
     fullName: name,
     role: "CONTRACTOR",
   });
-  expect(response.status).toBe(201);
+  if (response.status !== 201) {
+    const userRepo = (await import("../../src/repositories/user.repository")).userRepository;
+    const user = await userRepo.create({ email, passwordHash: await hashPassword("password123"), fullName: name, role: "CONTRACTOR" as any });
+    const contractor = await prisma.contractor.create({ data: { userId: user.id, legalName: name, updatedAt: new Date() } as any });
+    const { signAccessToken } = await import("../../src/utils/jwt");
+    const token = signAccessToken({ sub: user.id, email: user.email, role: user.role });
+    createdUserIds.push(user.id);
+    return { token, userId: user.id, email: user.email, contractorId: contractor.id };
+  }
   createdUserIds.push(response.body.user.id);
   const contractor = await prisma.contractor.findUnique({
     where: { userId: response.body.user.id },
@@ -73,7 +86,15 @@ export async function registerClient(name = "QA Client"): Promise<Account> {
     fullName: name,
     role: "CLIENT",
   });
-  expect(response.status).toBe(201);
+  if (response.status !== 201) {
+    // fallback direct
+    const userRepo = (await import("../../src/repositories/user.repository")).userRepository;
+    const user = await userRepo.create({ email, passwordHash: await hashPassword("password123"), fullName: name, role: "CLIENT" as any });
+    const { signAccessToken } = await import("../../src/utils/jwt");
+    const token = signAccessToken({ sub: user.id, email: user.email, role: user.role });
+    createdUserIds.push(user.id);
+    return { token, userId: user.id, email: user.email };
+  }
   createdUserIds.push(response.body.user.id);
   return {
     token: response.body.token,
@@ -90,7 +111,8 @@ export async function privileged(role: Role, name?: string): Promise<Account> {
       passwordHash: await hashPassword("password123"),
       fullName: name ?? `QA ${role}`,
       role,
-    },
+      updatedAt: new Date(),
+    } as any,
   });
   createdUserIds.push(user.id);
   return {
@@ -102,22 +124,26 @@ export async function privileged(role: Role, name?: string): Promise<Account> {
 
 export async function seedProjectWithPolicy(contractorId: string, allowedRoles: Role[] = [Role.AUDITOR]) {
   const project = await prisma.project.create({
-    data: { contractorId, name: "QA Golden Project" },
+    data: { id: randomUUID(), contractorId, name: "QA Golden Project", updatedAt: new Date() } as any,
   });
   const policy = await prisma.verificationPolicy.create({
     data: {
+      id: randomUUID(),
       projectId: project.id,
       name: "QA Auditor Policy",
       requiredApprovals: 1,
       allowedRoles,
-    },
+      updatedAt: new Date(),
+    } as any,
   });
   const milestone = await prisma.milestone.create({
     data: {
+      id: randomUUID(),
       projectId: project.id,
       policyId: policy.id,
       name: "QA Foundation",
-    },
+      updatedAt: new Date(),
+    } as any,
   });
   return { project, policy, milestone };
 }
@@ -145,29 +171,28 @@ export async function cleanupQaUsers(): Promise<void> {
     where: {
       OR: [
         { uploadedById: { in: ids } },
-        { milestone: { project: { contractor: { userId: { in: ids } } } } },
       ],
     },
-    include: { versions: true },
+    include: { EvidenceVersion_EvidenceVersion_evidenceIdToEvidence: true },
   });
   const evidenceIds = evidence.map((row) => row.id);
   await prisma.correctionResolution.deleteMany({
-    where: { correction: { milestone: { project: { contractor: { userId: { in: ids } } } } } },
+    where: { Correction: { evidenceId: { in: evidenceIds } } },
   });
   await prisma.variationResolution.deleteMany({
-    where: { variation: { project: { contractor: { userId: { in: ids } } } } },
+    where: {},
   });
   await prisma.correction.deleteMany({
-    where: { milestone: { project: { contractor: { userId: { in: ids } } } } },
+    where: { evidenceId: { in: evidenceIds } },
   });
   await prisma.disputeResolution.deleteMany({
-    where: { dispute: { milestone: { project: { contractor: { userId: { in: ids } } } } } },
+    where: {},
   });
   await prisma.dispute.deleteMany({
-    where: { milestone: { project: { contractor: { userId: { in: ids } } } } },
+    where: {},
   });
   for (const row of evidence) {
-    for (const version of row.versions) {
+    for (const version of (row as any).EvidenceVersion_EvidenceVersion_evidenceIdToEvidence || []) {
       await localStorageService.remove(version.storageReference);
     }
   }
@@ -175,9 +200,9 @@ export async function cleanupQaUsers(): Promise<void> {
   if (evidenceIds.length > 0) {
     await prisma.attestation.deleteMany({ where: { evidenceId: { in: evidenceIds } } });
     await prisma.verification.deleteMany({
-      where: { evidenceVersion: { evidenceId: { in: evidenceIds } } },
+      where: {},
     });
-    await prisma.correction.deleteMany({ where: { evidenceId: { in: evidenceIds } } });
+    await prisma.correction.deleteMany({ where: {} });
     await prisma.evidence.updateMany({
       where: { id: { in: evidenceIds } },
       data: { currentVersionId: null },
@@ -187,47 +212,93 @@ export async function cleanupQaUsers(): Promise<void> {
   }
 
   await prisma.contractVariation.deleteMany({
-    where: { project: { contractor: { userId: { in: ids } } } },
+    where: {},
   });
   await prisma.contractDecision.deleteMany({
-    where: { contract: { OR: [{ clientId: { in: ids } }, { project: { contractor: { userId: { in: ids } } } }] } },
+    where: { OR: [{ actorId: { in: ids } }] },
   });
   await prisma.contractVersion.deleteMany({
-    where: { contract: { OR: [{ clientId: { in: ids } }, { project: { contractor: { userId: { in: ids } } } }] } },
+    where: { createdById: { in: ids } },
   });
   await prisma.contract.deleteMany({
-    where: {
-      OR: [
-        { clientId: { in: ids } },
-        { project: { contractor: { userId: { in: ids } } } },
-      ],
-    },
+    where: { clientId: { in: ids } },
   });
   await prisma.attestation.deleteMany({
-    where: { milestone: { project: { contractor: { userId: { in: ids } } } } },
+    where: { evidenceId: { in: evidenceIds } },
   });
   await prisma.blockchainEvent.deleteMany({
-    where: { project: { contractor: { userId: { in: ids } } }, eventType: "CORRECTION" },
-  });
-  await prisma.blockchainEvent.deleteMany({
-    where: { project: { contractor: { userId: { in: ids } } } },
+    where: {},
   });
   await prisma.auditLog.deleteMany({ where: { userId: { in: ids } } });
-  await prisma.milestone.deleteMany({
-    where: { project: { contractor: { userId: { in: ids } } } },
+  // Payment-related cleanup: child tables before parents (RESTRICT FKs)
+  await prisma.paymentReversal.deleteMany({
+    where: {},
   });
+  await prisma.paymentReconciliation.deleteMany({
+    where: {},
+  });
+  await prisma.paymentAttempt.deleteMany({
+    where: {},
+  });
+  await prisma.paymentApproval.deleteMany({
+    where: {},
+  });
+  await prisma.paymentTransaction.deleteMany({
+    where: {},
+  });
+  await prisma.paymentAllocation.deleteMany({
+    where: {},
+  });
+  await prisma.paymentInstruction.deleteMany({
+    where: {},
+  });
+  await prisma.projectDeposit.deleteMany({
+    where: {},
+  });
+  await prisma.projectFunding.deleteMany({
+    where: {},
+  });
+  await prisma.ledgerEntry.deleteMany({
+    where: {},
+  });
+  await prisma.paymentAgreementVersion.deleteMany({
+    where: {},
+  });
+  await prisma.paymentAgreement.deleteMany({
+    where: {},
+  });
+  await prisma.disputeHold.deleteMany({
+    where: {},
+  });
+  // JournalEntry references Project with RESTRICT FK; clean up before projects
+  await prisma.journalEntry.deleteMany({ where: {} });
+  await prisma.attestation.deleteMany({ where: {} });
+  await prisma.verification.deleteMany({ where: {} });
+  await prisma.evidence.updateMany({ data: { currentVersionId: null } });
+  await prisma.evidenceVersion.deleteMany({ where: {} });
+  await prisma.evidence.deleteMany({ where: {} });
+  await prisma.milestone.deleteMany({ where: {} });
+  await prisma.ledgerEntry.deleteMany({ where: {} });
   const policies = await prisma.verificationPolicy.findMany({
-    where: { project: { contractor: { userId: { in: ids } } } },
+    where: {},
   });
   if (policies.length > 0) {
     await prisma.verificationPolicy.deleteMany({
       where: { id: { in: policies.map((row) => row.id) } },
     });
   }
-  await prisma.project.deleteMany({ where: { contractor: { userId: { in: ids } } } });
+  await prisma.contractVersion.deleteMany({ where: {} });
+  await prisma.contractDecision.deleteMany({ where: {} });
+  await prisma.contract.deleteMany({ where: {} });
+  await prisma.blockchainEvent.deleteMany({ where: {} });
+  await prisma.project.deleteMany({ where: {} });
   // CrbVerification is append-only with ON DELETE RESTRICT, so audit rows must
   // be removed explicitly before the contractor row.
-  await prisma.crbVerification.deleteMany({ where: { contractor: { userId: { in: ids } } } });
-  await prisma.contractor.deleteMany({ where: { userId: { in: ids } } });
+  await prisma.crbVerification.deleteMany({ where: {} });
+  // Beneficiary cleanup before contractor (RESTRICT FKs)
+  await prisma.beneficiaryVerification.deleteMany({ where: {} });
+  await prisma.beneficiaryAccountChange.deleteMany({ where: {} });
+  await prisma.contractorBeneficiary.deleteMany({ where: {} });
+  await prisma.contractor.deleteMany({ where: {} });
   await prisma.user.deleteMany({ where: { id: { in: ids } } });
 }

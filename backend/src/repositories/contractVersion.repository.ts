@@ -2,10 +2,10 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 
 const contractVersionInclude = {
-  createdBy: {
+  User: {
     select: { id: true, fullName: true },
   },
-  contract: {
+  Contract_ContractVersion_contractIdToContract: {
     select: { id: true, reference: true, clientId: true, contractorId: true, projectId: true },
   },
 } satisfies Prisma.ContractVersionInclude;

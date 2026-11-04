@@ -9,27 +9,26 @@ import { assertCanReadProject, assertCanWriteMilestone } from "./access.service"
 import { proofService, type ProofView } from "./proof.service";
 
 const correctionInclude = {
-  milestone: { select: { id: true, projectId: true } },
-  originalEvent: { select: { id: true, eventType: true, referenceId: true, txHash: true, blockNumber: true } },
-  originalEvidenceVersion: {
+  Milestone: { select: { id: true, projectId: true } },
+  BlockchainEvent_Correction_originalEventIdToBlockchainEvent: { select: { id: true, eventType: true, referenceId: true, txHash: true, blockNumber: true } },
+  EvidenceVersion: {
     select: { id: true, evidenceId: true, versionNumber: true, sha256: true, createdAt: true },
   },
-  evidence: {
+  Evidence: {
     select: {
       id: true,
       currentVersionId: true,
-      versions: {
+      EvidenceVersion_EvidenceVersion_evidenceIdToEvidence: {
         orderBy: [{ versionNumber: "asc" }, { id: "asc" }],
         select: { id: true, versionNumber: true, sha256: true, createdAt: true },
       },
     },
   },
-  correctionEvent: { select: { id: true, eventType: true, referenceId: true, txHash: true, blockNumber: true } },
-  resolutions: {
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  BlockchainEvent_Correction_correctionEventIdToBlockchainEvent: { select: { id: true, eventType: true, referenceId: true, txHash: true, blockNumber: true } },
+  CorrectionResolution: {
     include: {
-      resolvedBy: { select: { id: true, role: true } },
-      correctedEvidenceVersion: {
+      User: { select: { id: true, role: true } },
+      EvidenceVersion: {
         select: { id: true, evidenceId: true, versionNumber: true, sha256: true, createdAt: true },
       },
     },
@@ -124,7 +123,7 @@ export const correctionService = {
 
   async getById(actor: PublicUser, id: string): Promise<{ correction: CorrectionRecord; blockchainProof: ProofView | null }> {
     const correction = await loadCorrection(id);
-    await assertCanReadProject(actor, correction.milestone.projectId);
+    await assertCanReadProject(actor, correction.Milestone.projectId);
     return { correction, blockchainProof: await proofForCorrection(correction) };
   },
 
@@ -139,7 +138,7 @@ export const correctionService = {
   async markUnderReview(actor: PublicUser, id: string): Promise<CorrectionRecord> {
     requireResolver(actor);
     const correction = await loadCorrection(id);
-    await assertCanReadProject(actor, correction.milestone.projectId);
+    await assertCanReadProject(actor, correction.Milestone.projectId);
     if (correction.status === CorrectionStatus.UNDER_REVIEW) return correction;
     if (correction.status !== CorrectionStatus.OPEN) {
       throw new ApiError(409, "CONFLICT", "only an open correction can enter review");
@@ -156,13 +155,13 @@ export const correctionService = {
     correctedEvidenceVersionId?: string;
   }): Promise<{
     correction: CorrectionRecord;
-    resolution: CorrectionRecord["resolutions"][number];
+    resolution: any;
     blockchainProof: ProofView | null;
   }> {
     requireResolver(input.actor);
     const resolutionText = normalizeText(input.resolution, "resolution");
     let correction = await loadCorrection(input.correctionId);
-    await assertCanReadProject(input.actor, correction.milestone.projectId);
+    await assertCanReadProject(input.actor, correction.Milestone.projectId);
 
     let correctedVersion = null;
     if (input.correctedEvidenceVersionId) {
@@ -170,7 +169,7 @@ export const correctionService = {
         where: { id: input.correctedEvidenceVersionId },
       });
       if (!correctedVersion) throw new ApiError(404, "VERSION_NOT_FOUND", "corrected evidence version not found");
-      const expectedEvidenceId = correction.evidenceId ?? correction.originalEvidenceVersion?.evidenceId ?? null;
+      const expectedEvidenceId = correction.evidenceId ?? correction.EvidenceVersion?.evidenceId ?? null;
       if (!expectedEvidenceId || correctedVersion.evidenceId !== expectedEvidenceId) {
         throw new ApiError(400, "VALIDATION_ERROR", "corrected version does not belong to linked evidence");
       }
@@ -178,9 +177,9 @@ export const correctionService = {
         throw new ApiError(400, "VALIDATION_ERROR", "corrected version must differ from original version");
       }
       if (
-        correction.originalEvidenceVersion &&
-        correctedVersion.evidenceId === correction.originalEvidenceVersion.evidenceId &&
-        correctedVersion.versionNumber <= correction.originalEvidenceVersion.versionNumber
+        correction.EvidenceVersion &&
+        correctedVersion.evidenceId === correction.EvidenceVersion.evidenceId &&
+        correctedVersion.versionNumber <= correction.EvidenceVersion.versionNumber
       ) {
         throw new ApiError(400, "VALIDATION_ERROR", "corrected version must follow the original version");
       }
@@ -192,7 +191,7 @@ export const correctionService = {
       throw new ApiError(400, "VALIDATION_ERROR", "rejected correction cannot link a corrected version");
     }
 
-    let resolution = correction.resolutions[0] ?? null;
+    let resolution = correction.CorrectionResolution ?? null;
     if (resolution) {
       if (
         resolution.status !== input.status ||
@@ -220,8 +219,8 @@ export const correctionService = {
               resolvedById: input.actor.id,
             },
             include: {
-              resolvedBy: { select: { id: true, role: true } },
-              correctedEvidenceVersion: { select: { id: true, evidenceId: true, versionNumber: true, sha256: true, createdAt: true } },
+              User: { select: { id: true, role: true } },
+              EvidenceVersion: { select: { id: true, evidenceId: true, versionNumber: true, sha256: true, createdAt: true } },
             },
           });
           await tx.correction.update({ where: { id: current.id }, data: { status: input.status } });
@@ -232,8 +231,8 @@ export const correctionService = {
           const existing = await prisma.correctionResolution.findUnique({
             where: { correctionId: input.correctionId },
             include: {
-              resolvedBy: { select: { id: true, role: true } },
-              correctedEvidenceVersion: { select: { id: true, evidenceId: true, versionNumber: true, sha256: true, createdAt: true } },
+              User: { select: { id: true, role: true } },
+              EvidenceVersion: { select: { id: true, evidenceId: true, versionNumber: true, sha256: true, createdAt: true } },
             },
           });
           if (existing && existing.status === input.status && existing.resolution === resolutionText &&
@@ -251,7 +250,7 @@ export const correctionService = {
 
     if (!resolution) throw new ApiError(500, "INTERNAL_ERROR", "correction resolution was not persisted");
     let blockchainProof = await proofForCorrection(correction);
-    const original = correction.originalEvent;
+    const original = correction.BlockchainEvent_Correction_originalEventIdToBlockchainEvent;
     const hasConfirmedBlockchainProof = Boolean(
       blockchainProof?.txHash && blockchainProof.blockNumber != null && blockchainProof.blockNumber > 0,
     );
@@ -261,7 +260,7 @@ export const correctionService = {
     ) {
       blockchainProof = await proofService.anchorCorrection({
         correctionId: correction.id,
-        projectId: correction.milestone.projectId,
+        projectId: correction.Milestone.projectId,
         originalEventId: original.id,
         correctedEvidenceHash: correctedVersion.sha256,
         actorId: input.actor.id,

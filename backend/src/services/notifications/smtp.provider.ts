@@ -13,8 +13,7 @@ export async function sendSmtpEmail(input: NotificationEmailInput & { to: string
   try {
     // nodemailer is an optional dependency for SMTP delivery.
     // It is not installed in the base project; import it dynamically when configured.
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const nodemailer = require("nodemailer");
+    const nodemailer = (await import("nodemailer")).default;
     const transporter = nodemailer.createTransport({
       host,
       port,

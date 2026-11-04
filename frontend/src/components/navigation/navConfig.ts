@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Building2,
+  Briefcase,
   ContactRound,
   FolderKanban,
   Home,
@@ -23,6 +24,7 @@ export const APP_NAV: NavItem[] = [
   { to: "/projects", label: "Projects", hint: "Project records", roles: ["CONTRACTOR", "CLIENT", "ADMIN", "AUDITOR", "PROCUREMENT_OFFICER"], icon: Building2 },
   { to: "/contractors", label: "Find a Contractor", hint: "Search by contractor name or CRB Registration Number", roles: ["CLIENT", "ADMIN", "AUDITOR", "PROCUREMENT_OFFICER"], icon: Users },
   { to: "/contractors/me/passport", label: "Contractor Passport", hint: "Your recorded identity and history", roles: ["CONTRACTOR"], icon: ContactRound },
+  { to: "/contractor/workspace", label: "Contractor Workspace", hint: "Private contractor area", roles: ["CONTRACTOR", "ADMIN"], icon: Briefcase },
   { to: "/passports", label: "Project History", hint: "Project evidence history", roles: ["CONTRACTOR", "CLIENT", "ADMIN", "AUDITOR", "PROCUREMENT_OFFICER"], icon: FolderKanban },
 ];
 

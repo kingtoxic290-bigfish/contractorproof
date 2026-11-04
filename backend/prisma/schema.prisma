@@ -7,260 +7,784 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum Role {
-  CONTRACTOR
-  CLIENT
-  CONSULTANT_ENGINEER
-  PROCUREMENT_OFFICER
-  AUDITOR
-  ADMIN
+model Account {
+  id           String        @id @default(uuid())
+  code         String        @unique
+  name         String
+  type         AccountType
+  currency     String
+  balanceMinor Int           @default(0)
+  isActive     Boolean       @default(true)
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime @updatedAt
+  LedgerEntry  LedgerEntry[]
+
+  @@index([code])
+  @@index([currency])
+  @@index([type])
 }
 
-enum EvidenceStatus {
-  PENDING_VERIFICATION
-  VERIFIED
-  REJECTED
+model Attestation {
+  id           String              @id @default(uuid())
+  milestoneId  String
+  evidenceId   String
+  verifierId   String
+  verifierRole Role
+  decision     AttestationDecision
+  comment      String?
+  createdAt    DateTime            @default(now())
+  Evidence     Evidence            @relation(fields: [evidenceId], references: [id])
+  Milestone    Milestone           @relation(fields: [milestoneId], references: [id])
+  User         User                @relation(fields: [verifierId], references: [id])
+
+  @@unique([evidenceId, verifierId])
+  @@index([milestoneId])
+  @@index([verifierId])
 }
 
-enum MilestoneStatus {
-  PENDING
-  IN_PROGRESS
-  PENDING_VERIFICATION
-  VERIFIED
-  REJECTED
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  User       User?    @relation(fields: [userId], references: [id])
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([userId])
 }
 
-enum ProjectLifecycleStatus {
-  CREATED
-  IN_PROGRESS
-  EXECUTION_COMPLETE
-  UNDER_FINAL_REVIEW
-  COMPLETED
+model BeneficiaryAccountChange {
+  id                    String                @id @default(uuid())
+  beneficiaryId         String
+  bankName              String
+  accountNumber         String
+  accountHolder         String
+  reason                String
+  changedById           String
+  previousVersionId     String?
+  changedAt             DateTime              @default(now())
+  ContractorBeneficiary ContractorBeneficiary @relation(fields: [beneficiaryId], references: [id])
+  User                  User                  @relation(fields: [changedById], references: [id])
+
+  @@index([beneficiaryId, changedAt])
+  @@index([beneficiaryId])
 }
 
-enum AttestationDecision {
-  APPROVED
-  REJECTED
+model BeneficiaryVerification {
+  id                    String                        @id @default(uuid())
+  beneficiaryId         String
+  method                BeneficiaryVerificationMethod
+  status                BeneficiaryStatus
+  verifiedAt            DateTime                      @default(now())
+  verifiedById          String?
+  reference             String?
+  notes                 String?
+  createdAt             DateTime                      @default(now())
+  ContractorBeneficiary ContractorBeneficiary         @relation(fields: [beneficiaryId], references: [id])
+  User                  User?                         @relation(fields: [verifiedById], references: [id], onUpdate: NoAction)
+
+  @@index([beneficiaryId, createdAt])
+  @@index([beneficiaryId])
 }
 
-enum DisputeStatus {
-  OPEN
-  UNDER_REVIEW
-  RESOLVED
-  REJECTED
+model BlockchainEvent {
+  id                                                                    String              @id @default(uuid())
+  projectId                                                             String
+  eventType                                                             BlockchainEventType
+  referenceId                                                           String?
+  previousEventId                                                       String?
+  txHash                                                                String?
+  blockNumber                                                           Int?
+  evidenceHash                                                          String?
+  actorId                                                               String?
+  recordedAt                                                            DateTime            @default(now())
+  createdAt                                                             DateTime            @default(now())
+  logicalKey                                                            String              @unique
+  User                                                                  User?               @relation(fields: [actorId], references: [id])
+  BlockchainEvent                                                       BlockchainEvent?    @relation("BlockchainEventToBlockchainEvent", fields: [previousEventId], references: [id], onDelete: Restrict)
+  other_BlockchainEvent                                                 BlockchainEvent[]   @relation("BlockchainEventToBlockchainEvent")
+  Project                                                               Project             @relation(fields: [projectId], references: [id])
+  ContractVariation_ContractVariation_previousEventIdToBlockchainEvent  ContractVariation[] @relation("ContractVariation_previousEventIdToBlockchainEvent")
+  ContractVariation_ContractVariation_variationEventIdToBlockchainEvent ContractVariation?  @relation("ContractVariation_variationEventIdToBlockchainEvent")
+  Correction_Correction_correctionEventIdToBlockchainEvent              Correction?         @relation("Correction_correctionEventIdToBlockchainEvent")
+  Correction_Correction_originalEventIdToBlockchainEvent                Correction[]        @relation("Correction_originalEventIdToBlockchainEvent")
+  Dispute_Dispute_disputeEventIdToBlockchainEvent                       Dispute?            @relation("Dispute_disputeEventIdToBlockchainEvent")
+  Dispute_Dispute_originalEventIdToBlockchainEvent                      Dispute[]           @relation("Dispute_originalEventIdToBlockchainEvent")
+  Dispute_Dispute_resolutionEventIdToBlockchainEvent                    Dispute[]           @relation("Dispute_resolutionEventIdToBlockchainEvent")
+
+  @@index([eventType])
+  @@index([previousEventId])
+  @@index([projectId])
+  @@index([txHash])
 }
 
-enum CorrectionStatus {
-  OPEN
-  UNDER_REVIEW
-  APPROVED
-  REJECTED
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model Contract {
+  id                                                          String             @id @default(uuid())
+  reference                                                   String             @unique
+  clientId                                                    String
+  contractorId                                                String
+  projectId                                                   String
+  status                                                      ContractStatus     @default(DRAFT)
+  createdAt                                                   DateTime           @default(now())
+  updatedAt                                                   DateTime @updatedAt
+  executedVersionId                                           String?            @unique
+  executedVersionHash                                         String?
+  executedAt                                                  DateTime?
+  User                                                        User               @relation(fields: [clientId], references: [id])
+  Contractor                                                  Contractor         @relation(fields: [contractorId], references: [id])
+  ContractVersion_Contract_executedVersionIdToContractVersion ContractVersion?   @relation("Contract_executedVersionIdToContractVersion", fields: [executedVersionId], references: [id], onDelete: Restrict)
+  Project                                                     Project            @relation(fields: [projectId], references: [id])
+  ContractDecision                                            ContractDecision[]
+  ContractVersion_ContractVersion_contractIdToContract        ContractVersion[]  @relation("ContractVersion_contractIdToContract")
+
+  @@index([clientId])
+  @@index([contractorId])
+  @@index([projectId])
+  @@index([status])
 }
 
-enum VariationStatus {
-  OPEN
-  UNDER_REVIEW
-  APPROVED
-  REJECTED
+model ContractDecision {
+  id                String               @id @default(uuid())
+  contractId        String
+  contractVersionId String
+  actorId           String
+  actorRole         Role
+  decision          ContractDecisionType
+  versionHash       String
+  decidedAt         DateTime             @default(now())
+  User              User                 @relation(fields: [actorId], references: [id])
+  Contract          Contract             @relation(fields: [contractId], references: [id])
+  ContractVersion   ContractVersion      @relation(fields: [contractId, contractVersionId], references: [contractId, id], map: "ContractDecision_contractVersion_fkey")
+
+  @@unique([contractId, contractVersionId, actorId])
+  @@index([actorId])
+  @@index([contractId, contractVersionId])
 }
 
-enum BlockchainEventType {
-  PROJECT_REGISTERED
-  VERIFICATION
-  ATTESTATION
-  CORRECTION
-  DISPUTE
-  RESOLUTION
-  VARIATION
+model ContractVariation {
+  id                                                                  String               @id @default(uuid())
+  projectId                                                           String
+  previousEventId                                                     String
+  variationReference                                                  String
+  reason                                                              String
+  evidenceId                                                          String?
+  actorId                                                             String
+  createdAt                                                           DateTime             @default(now())
+  milestoneId                                                         String?
+  originalState                                                       Json
+  proposedState                                                       Json
+  status                                                              VariationStatus      @default(OPEN)
+  updatedAt                                                           DateTime @updatedAt
+  variationEventId                                                    String?              @unique
+  reviewedById                                                        String?
+  reviewedAt                                                          DateTime?
+  User_ContractVariation_actorIdToUser                                User                 @relation("ContractVariation_actorIdToUser", fields: [actorId], references: [id])
+  Evidence                                                            Evidence?            @relation(fields: [evidenceId], references: [id])
+  Milestone                                                           Milestone?           @relation(fields: [milestoneId], references: [id], onDelete: Restrict)
+  BlockchainEvent_ContractVariation_previousEventIdToBlockchainEvent  BlockchainEvent      @relation("ContractVariation_previousEventIdToBlockchainEvent", fields: [previousEventId], references: [id])
+  Project                                                             Project              @relation(fields: [projectId], references: [id])
+  User_ContractVariation_reviewedByIdToUser                           User?                @relation("ContractVariation_reviewedByIdToUser", fields: [reviewedById], references: [id])
+  BlockchainEvent_ContractVariation_variationEventIdToBlockchainEvent BlockchainEvent?     @relation("ContractVariation_variationEventIdToBlockchainEvent", fields: [variationEventId], references: [id], onDelete: Restrict)
+  VariationResolution                                                 VariationResolution?
+
+  @@unique([projectId, variationReference])
+  @@index([actorId])
+  @@index([milestoneId])
+  @@index([previousEventId])
+  @@index([projectId])
+  @@index([reviewedById])
+  @@index([status])
 }
 
-enum NotificationType {
-  PROJECT_INVITATION
-  INVITATION_ACCEPTED
-  INVITATION_REJECTED
-  EVIDENCE_SUBMITTED
-  EVIDENCE_REVIEWED
-  EVIDENCE_CORRECTION_REQUIRED
-  MILESTONE_VERIFIED
-  MILESTONE_REJECTED
-  ATTESTATION_COMPLETED
-  PROJECT_COMPLETED
-}
+model ContractVersion {
+  id                                                   String             @id @default(uuid())
+  contractId                                           String
+  versionNumber                                        Int
+  content                                              String
+  contentHash                                          String
+  createdById                                          String?
+  createdAt                                            DateTime           @default(now())
+  Contract_Contract_executedVersionIdToContractVersion Contract?          @relation("Contract_executedVersionIdToContractVersion")
+  ContractDecision                                     ContractDecision[]
+  Contract_ContractVersion_contractIdToContract        Contract           @relation("ContractVersion_contractIdToContract", fields: [contractId], references: [id])
+  User                                                 User?              @relation(fields: [createdById], references: [id])
 
-enum ProjectInvitationStatus {
-  PENDING
-  ACCEPTED
-  REJECTED
-  EXPIRED
-  CANCELLED
-}
-
-enum ContractStatus {
-  DRAFT
-  ACTIVE
-  COMPLETED
-  CANCELLED
-  EXECUTED
-}
-
-enum ContractDecisionType {
-  APPROVED
-  REJECTED
-}
-
-/// Fingerprint compare result. Not a workflow status and not EvidenceStatus.
-enum VerificationStatus {
-  MATCH
-  MISMATCH
-  PENDING
-  UNAVAILABLE
-}
-
-enum VerificationSource {
-  INTERNAL
-  PUBLIC
-}
-
-model User {
-  id           String   @id @default(uuid())
-  email        String   @unique
-  passwordHash String
-  fullName     String
-  role         Role
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-
-  contractor              Contractor?
-  ownedProjects           Project[]              @relation("ProjectClient")
-  contracts               Contract[]             @relation("ContractClient")
-  contractVersions        ContractVersion[]      @relation("ContractVersionCreator")
-  uploadedEvidence        Evidence[]             @relation("EvidenceUploader")
-  createdEvidenceVersions EvidenceVersion[]      @relation("EvidenceVersionCreator")
-  contractDecisions       ContractDecision[]
-  attestations            Attestation[]
-  disputes                Dispute[]
-  corrections             Correction[]
-  variations              ContractVariation[]
-  auditLogs               AuditLog[]
-  blockchainEvents        BlockchainEvent[]      @relation("BlockchainEventActor")
-  verifications           Verification[]
-  disputeResolutions      DisputeResolution[]    @relation("DisputeResolutionActor")
-  correctionResolutions   CorrectionResolution[] @relation("CorrectionResolutionActor")
-  variationResolutions    VariationResolution[]  @relation("VariationResolutionActor")
-  variationReviews        ContractVariation[]    @relation("VariationReviewer")
-  crbVerificationRequests CrbVerification[]      @relation("CrbVerificationRequester")
-  procurementLinksCreated ProcurementLink[] @relation("ProcurementLinkActor")
-  milestoneStatusHistory MilestoneStatusHistory[]
-  projectStatusHistory ProjectStatusHistory[] @relation("ProjectStatusHistoryActor")
-  notifications     Notification[]      @relation("NotificationRecipient")
-  sentInvitations   ProjectInvitation[] @relation("ProjectInvitationInviter")
+  @@unique([contractId, id])
+  @@unique([contractId, versionNumber])
+  @@index([contentHash])
+  @@index([contractId])
+  @@index([createdById])
 }
 
 model Contractor {
-  id                    String    @id @default(uuid())
-  userId                String    @unique
-  user                  User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  id                    String                 @id @default(uuid())
+  userId                String                 @unique
   legalName             String
-  crbRegistrationNumber String?   @unique
+  crbRegistrationNumber String?                @unique
   crbCategory           String?
   crbType               String?
   crbClass              String?
   crbStatus             String?
   crbLastVerifiedAt     DateTime?
-  /// Source of the latest CRB check. Null until a check has actually been
-  /// performed; a source is never asserted speculatively.
   crbSource             String?
-  createdAt             DateTime  @default(now())
-  updatedAt             DateTime  @updatedAt
-
-  projects Project[]
-  contracts Contract[]
-  invitations ProjectInvitation[]
-
-  /// Append-only regulatory checks. History is never overwritten.
-  crbVerifications CrbVerification[]
-  procurementLinks ProcurementLink[]
-
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime @updatedAt
+  Contract              Contract[]
+  User                  User                   @relation(fields: [userId], references: [id])
+  ContractorBeneficiary ContractorBeneficiary?
+  CrbVerification       CrbVerification[]
+  PaymentInstruction    PaymentInstruction[]
+  ProcurementLink       ProcurementLink[]
+  Project               Project[]
+  ProjectInvitation     ProjectInvitation[]
+  Worker                Worker[]
+  Document              Document[]
 }
 
-/// Factual outcome of one CRB registration check. These are states of the
-/// external source, not judgements about the contractor.
-enum CrbVerificationStatus {
-  REGISTERED
-  NOT_REGISTERED
-  EXPIRED
-  SUSPENDED
-  PENDING
-  UNAVAILABLE
-  INVALID_REFERENCE
+model ContractorBeneficiary {
+  id                       String                         @id @default(uuid())
+  contractorId             String                         @unique
+  bankName                 String
+  accountNumber            String
+  accountHolder            String
+  status                   BeneficiaryStatus              @default(PENDING)
+  verificationMethod       BeneficiaryVerificationMethod?
+  verifiedAt               DateTime?
+  verifiedById             String?
+  createdAt                DateTime                       @default(now())
+  updatedAt                DateTime @updatedAt
+  BeneficiaryAccountChange BeneficiaryAccountChange[]
+  BeneficiaryVerification  BeneficiaryVerification[]
+  Contractor               Contractor                     @relation(fields: [contractorId], references: [id])
+  User                     User?                          @relation(fields: [verifiedById], references: [id], onUpdate: NoAction)
+  PaymentApproval          PaymentApproval[]
+  PaymentInstruction       PaymentInstruction[]
+
+  @@index([status])
 }
 
-/// Which CRB adapter produced a check.
-enum CrbVerificationSource {
-  /// Deterministic local adapter for development and demonstration.
-  SANDBOX
-  /// Official CRB connector. Requires authorized CRB integration access.
-  CRB_OFFICIAL
+model Correction {
+  id                                                            String                @id @default(uuid())
+  milestoneId                                                   String
+  originalEventId                                               String
+  reason                                                        String
+  evidenceId                                                    String?
+  actorId                                                       String
+  createdAt                                                     DateTime              @default(now())
+  originalEvidenceVersionId                                     String?
+  status                                                        CorrectionStatus      @default(OPEN)
+  correctionEventId                                             String?               @unique
+  User                                                          User                  @relation(fields: [actorId], references: [id])
+  BlockchainEvent_Correction_correctionEventIdToBlockchainEvent BlockchainEvent?      @relation("Correction_correctionEventIdToBlockchainEvent", fields: [correctionEventId], references: [id], onDelete: Restrict)
+  Evidence                                                      Evidence?             @relation(fields: [evidenceId], references: [id])
+  Milestone                                                     Milestone             @relation(fields: [milestoneId], references: [id])
+  BlockchainEvent_Correction_originalEventIdToBlockchainEvent   BlockchainEvent       @relation("Correction_originalEventIdToBlockchainEvent", fields: [originalEventId], references: [id])
+  EvidenceVersion                                               EvidenceVersion?      @relation(fields: [originalEvidenceVersionId], references: [id], onDelete: Restrict)
+  CorrectionResolution                                          CorrectionResolution?
+
+  @@index([actorId])
+  @@index([milestoneId])
+  @@index([originalEventId])
+  @@index([originalEvidenceVersionId])
+  @@index([status])
+}
+
+model CorrectionResolution {
+  id                         String           @id @default(uuid())
+  correctionId               String           @unique
+  status                     CorrectionStatus
+  resolution                 String
+  correctedEvidenceVersionId String?
+  resolvedById               String
+  createdAt                  DateTime         @default(now())
+  EvidenceVersion            EvidenceVersion? @relation(fields: [correctedEvidenceVersionId], references: [id], onDelete: Restrict)
+  Correction                 Correction       @relation(fields: [correctionId], references: [id])
+  User                       User             @relation(fields: [resolvedById], references: [id])
+
+  @@index([correctedEvidenceVersionId])
+  @@index([createdAt])
+  @@index([resolvedById])
 }
 
 model CrbVerification {
   id                    String                @id @default(uuid())
   contractorId          String
-  contractor            Contractor            @relation(fields: [contractorId], references: [id], onDelete: Restrict)
-  /// Reference sent to CRB for this check, as supplied by the ContractorProof record.
   registrationReference String
   status                CrbVerificationStatus
   source                CrbVerificationSource
-  /// Registration number exactly as CRB returned it, when returned.
   registrationNumber    String?
   registeredName        String?
   category              String?
   registrationClass     String?
   registrationDate      DateTime?
   expiryDate            DateTime?
-  /// Opaque reference issued by CRB for this response, when supplied.
   externalReference     String?
-  /// When the check was performed against the external source.
   checkedAt             DateTime              @default(now())
-  /// SHA-256 over the canonical normalized record. Proves record integrity and
-  /// makes any later alteration detectable. The raw external response is never
-  /// stored, and never written to the blockchain.
   canonicalDigest       String
-  /// Stable machine-readable failure code when status is UNAVAILABLE.
   failureCode           String?
   requestedById         String?
-  requestedBy           User?                 @relation("CrbVerificationRequester", fields: [requestedById], references: [id], onDelete: SetNull)
   createdAt             DateTime              @default(now())
+  Contractor            Contractor            @relation(fields: [contractorId], references: [id])
+  User                  User?                 @relation(fields: [requestedById], references: [id])
 
   @@index([contractorId, checkedAt])
   @@index([contractorId, status])
   @@index([requestedById])
 }
 
-enum ProcurementSourceSystem {
-  SANDBOX_DEMO
-  NEST_OCDS_PUBLIC
+model Dispute {
+  id                                                         String             @id @default(uuid())
+  milestoneId                                                String
+  raisedById                                                 String
+  status                                                     DisputeStatus      @default(OPEN)
+  reason                                                     String
+  originalEventId                                            String?
+  resolutionEventId                                          String?
+  createdAt                                                  DateTime           @default(now())
+  updatedAt                                                  DateTime @updatedAt
+  evidenceId                                                 String?
+  disputeEventId                                             String?            @unique
+  BlockchainEvent_Dispute_disputeEventIdToBlockchainEvent    BlockchainEvent?   @relation("Dispute_disputeEventIdToBlockchainEvent", fields: [disputeEventId], references: [id], onDelete: Restrict)
+  Evidence                                                   Evidence?          @relation(fields: [evidenceId], references: [id], onDelete: Restrict)
+  Milestone                                                  Milestone          @relation(fields: [milestoneId], references: [id])
+  BlockchainEvent_Dispute_originalEventIdToBlockchainEvent   BlockchainEvent?   @relation("Dispute_originalEventIdToBlockchainEvent", fields: [originalEventId], references: [id], onDelete: Restrict)
+  User                                                       User               @relation(fields: [raisedById], references: [id])
+  BlockchainEvent_Dispute_resolutionEventIdToBlockchainEvent BlockchainEvent?   @relation("Dispute_resolutionEventIdToBlockchainEvent", fields: [resolutionEventId], references: [id], onDelete: Restrict)
+  DisputeHold                                               DisputeHold[]
+  DisputeResolution                                          DisputeResolution?
+
+  @@index([evidenceId])
+  @@index([milestoneId])
+  @@index([raisedById])
+  @@index([status])
 }
 
-model ProcurementRecord {
-  id                String                 @id @default(uuid())
-  sourceSystem      ProcurementSourceSystem
-  externalReference String
-  sourceRecordId    String?
-  sourceUrl         String
-  createdAt         DateTime               @default(now())
+model DisputeHold {
+  id          String     @id @default(uuid())
+  disputeId   String?    @unique
+  projectId   String
+  milestoneId String?
+  reason      String
+  active      Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  resolvedAt  DateTime?
+  Dispute     Dispute?    @relation(fields: [disputeId], references: [id])
+  Milestone   Milestone? @relation(fields: [milestoneId], references: [id], onDelete: Restrict)
+  Project     Project    @relation(fields: [projectId], references: [id])
 
-  observations ProcurementObservation[]
-  links        ProcurementLink[]
+  @@index([active])
+  @@index([disputeId])
+  @@index([milestoneId])
+  @@index([projectId])
+}
 
-  @@unique([sourceSystem, externalReference])
-  @@index([sourceRecordId])
+model DisputeResolution {
+  id           String        @id @default(uuid())
+  disputeId    String        @unique
+  status       DisputeStatus
+  resolution   String
+  resolvedById String
+  createdAt    DateTime      @default(now())
+  Dispute      Dispute       @relation(fields: [disputeId], references: [id])
+  User         User          @relation(fields: [resolvedById], references: [id])
+
+  @@index([createdAt])
+  @@index([resolvedById])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model Evidence {
+  id                                                            String              @id @default(uuid())
+  milestoneId                                                   String
+  uploadedById                                                  String
+  fileName                                                      String
+  storageKey                                                    String
+  mimeType                                                      String
+  sizeBytes                                                     Int
+  sha256                                                        String
+  status                                                        EvidenceStatus      @default(PENDING_VERIFICATION)
+  createdAt                                                     DateTime            @default(now())
+  updatedAt                                                     DateTime @updatedAt
+  currentVersionId                                              String?             @unique
+  Attestation                                                   Attestation[]
+  ContractVariation                                             ContractVariation[]
+  Correction                                                    Correction[]
+  Dispute                                                       Dispute[]
+  EvidenceVersion_Evidence_currentVersionId_idToEvidenceVersion EvidenceVersion?    @relation("Evidence_currentVersionId_idToEvidenceVersion", fields: [currentVersionId, id], references: [id, evidenceId])
+  Milestone                                                     Milestone           @relation(fields: [milestoneId], references: [id])
+  User                                                          User                @relation(fields: [uploadedById], references: [id])
+  EvidenceVersion_EvidenceVersion_evidenceIdToEvidence          EvidenceVersion[]   @relation("EvidenceVersion_evidenceIdToEvidence")
+  Notification                                                  Notification[]
+
+  @@unique([currentVersionId, id])
+  @@unique([milestoneId, sha256])
+  @@index([sha256])
+  @@index([uploadedById])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model EvidenceVersion {
+  id                                                     String                 @id @default(uuid())
+  evidenceId                                             String
+  versionNumber                                          Int
+  storageReference                                       String
+  fileName                                               String
+  mimeType                                               String
+  sizeBytes                                              Int
+  sha256                                                 String
+  createdById                                            String?
+  createdAt                                              DateTime               @default(now())
+  Correction                                             Correction[]
+  CorrectionResolution                                   CorrectionResolution[]
+  Evidence_Evidence_currentVersionId_idToEvidenceVersion Evidence?              @relation("Evidence_currentVersionId_idToEvidenceVersion")
+  User                                                   User?                  @relation(fields: [createdById], references: [id])
+  Evidence_EvidenceVersion_evidenceIdToEvidence          Evidence               @relation("EvidenceVersion_evidenceIdToEvidence", fields: [evidenceId], references: [id])
+  Verification                                           Verification[]
+
+  @@unique([evidenceId, sha256])
+  @@unique([evidenceId, versionNumber])
+  @@unique([id, evidenceId])
+  @@index([createdById])
+  @@index([evidenceId])
+  @@index([sha256])
+}
+
+model JournalEntry {
+  id               String        @id @default(uuid())
+  projectId        String
+  reference        String
+  description      String?
+  idempotencyKey   String?       @unique
+  totalDebitMinor  Int           @default(0)
+  totalCreditMinor Int           @default(0)
+  posted           Boolean       @default(false)
+  postedAt         DateTime?
+  createdById      String?
+  createdAt        DateTime      @default(now())
+  User             User?         @relation(fields: [createdById], references: [id])
+  Project          Project       @relation(fields: [projectId], references: [id])
+  LedgerEntry      LedgerEntry[]
+
+  @@index([createdAt])
+  @@index([posted])
+  @@index([projectId])
+}
+
+model LedgerEntry {
+  id                                  String          @id @default(uuid())
+  projectId                           String
+  type                                LedgerEntryType
+  amountMinor                         Int
+  currency                            String
+  balanceAfterMinor                   Int
+  reference                           String?
+  referenceType                       String?
+  createdById                         String?
+  createdAt                           DateTime        @default(now())
+  journalId                           String?
+  accountId                           String?
+  direction                           EntryDirection  @default(DEBIT)
+  debitMinor                          Int             @default(0)
+  creditMinor                         Int             @default(0)
+  postingStatus                       PostingStatus   @default(PENDING)
+  postedAt                            DateTime?
+  reversedById                        String?
+  reversedAt                          DateTime?
+  correctionReference                 String?
+  Account                             Account?        @relation(fields: [accountId], references: [id])
+  User_LedgerEntry_createdByIdToUser  User?           @relation("LedgerEntry_createdByIdToUser", fields: [createdById], references: [id], onUpdate: NoAction)
+  JournalEntry                        JournalEntry?   @relation(fields: [journalId], references: [id])
+  Project                             Project         @relation(fields: [projectId], references: [id])
+  User_LedgerEntry_reversedByIdToUser User?           @relation("LedgerEntry_reversedByIdToUser", fields: [reversedById], references: [id])
+
+  @@index([accountId])
+  @@index([journalId])
+  @@index([postingStatus])
+  @@index([projectId, createdAt])
+  @@index([projectId])
+  @@index([type])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model Milestone {
+  id                  String               @id @default(uuid())
+  projectId           String
+  policyId            String?
+  name                String
+  description         String?
+  status              MilestoneStatus      @default(PENDING)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime @updatedAt
+  approvedAmountMinor Int?
+  paymentCurrency     String?
+  Attestation         Attestation[]
+  ContractVariation   ContractVariation[]
+  Correction          Correction[]
+  Dispute             Dispute[]
+  DisputeHold         DisputeHold[]
+  Evidence            Evidence[]
+  VerificationPolicy  VerificationPolicy?  @relation(fields: [policyId], references: [id])
+  Project             Project              @relation(fields: [projectId], references: [id])
+  Notification        Notification[]
+  PaymentAllocation   PaymentAllocation[]
+  PaymentInstruction  PaymentInstruction[]
+  WorkTask            WorkTask[]
+
+  @@index([policyId])
+  @@index([projectId])
+}
+
+model MilestoneStatusHistory {
+  id             String           @id @default(uuid())
+  milestoneId    String
+  previousStatus MilestoneStatus?
+  newStatus      MilestoneStatus
+  actorName      String?
+  actorRole      Role?
+  evidenceId     String?
+  isBaseline     Boolean          @default(false)
+  reason         String?
+  createdAt      DateTime         @default(now())
+  actorId        String?
+  sequence       Int
+  User           User?            @relation(fields: [actorId], references: [id])
+
+  @@unique([milestoneId, sequence])
+  @@index([actorId])
+  @@index([evidenceId])
+  @@index([milestoneId, createdAt])
+}
+
+model Notification {
+  id              String           @id @default(uuid())
+  recipientUserId String
+  type            NotificationType
+  title           String
+  message         String
+  readAt          DateTime?
+  createdAt       DateTime         @default(now())
+  projectId       String?
+  milestoneId     String?
+  evidenceId      String?
+  Evidence        Evidence?        @relation(fields: [evidenceId], references: [id])
+  Milestone       Milestone?       @relation(fields: [milestoneId], references: [id])
+  Project         Project?         @relation(fields: [projectId], references: [id])
+  User            User             @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([recipientUserId])
+  @@index([recipientUserId, readAt])
+}
+
+model PaymentAgreement {
+  id                      String                    @id @default(uuid())
+  projectId               String                    @unique
+  contractValueMinor      Int
+  currency                String
+  retentionPercent        Int                       @default(0)
+  advancePaymentMinor     Int                       @default(0)
+  clientApprovalAuthority String?
+  disputeRules            String?
+  cancellationRules       String?
+  version                 Int                       @default(1)
+  isActive                Boolean                   @default(true)
+  createdAt               DateTime                  @default(now())
+  updatedAt               DateTime @updatedAt
+  Project                 Project                   @relation(fields: [projectId], references: [id])
+  PaymentAgreementVersion PaymentAgreementVersion[]
+
+  @@index([isActive])
+}
+
+model PaymentAgreementVersion {
+  id                 String               @id @default(uuid())
+  agreementId        String
+  versionNumber      Int
+  content            String
+  contentHash        String
+  createdById        String?
+  createdAt          DateTime             @default(now())
+  PaymentAgreement   PaymentAgreement     @relation(fields: [agreementId], references: [id])
+  User               User?                @relation(fields: [createdById], references: [id], onUpdate: NoAction)
+  PaymentApproval    PaymentApproval[]
+  PaymentInstruction PaymentInstruction[]
+  PaymentTransaction PaymentTransaction[]
+
+  @@unique([agreementId, versionNumber])
+  @@index([agreementId])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PaymentAllocation {
+  id                 String             @id @default(uuid())
+  instructionId      String
+  milestoneId        String
+  amountMinor        Int
+  createdAt          DateTime           @default(now())
+  status             String             @default("RESERVED")
+  updatedAt          DateTime           @default(now())
+  PaymentInstruction PaymentInstruction @relation(fields: [instructionId], references: [id])
+  Milestone          Milestone          @relation(fields: [milestoneId], references: [id])
+
+  @@index([instructionId])
+  @@index([milestoneId])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PaymentApproval {
+  id                      String                   @id @default(uuid())
+  instructionId           String                   @unique
+  approverId              String
+  amountMinor             Int
+  approvalHash            String
+  createdAt               DateTime                 @default(now())
+  beneficiarySnapshot     Json?                    @db.Json
+  agreementVersionId      String?
+  currency                String                   @default("TZS")
+  beneficiaryId           String?
+  approvedAt              DateTime                 @default(now())
+  PaymentAgreementVersion PaymentAgreementVersion? @relation(fields: [agreementVersionId], references: [id], onUpdate: NoAction)
+  User                    User                     @relation(fields: [approverId], references: [id])
+  ContractorBeneficiary   ContractorBeneficiary?   @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  PaymentInstruction      PaymentInstruction       @relation(fields: [instructionId], references: [id])
+
+  @@index([approverId])
+  @@index([beneficiaryId])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PaymentAttempt {
+  id                 String             @id @default(uuid())
+  instructionId      String
+  attemptNo          Int
+  providerRef        String?
+  status             String
+  startedAt          DateTime           @default(now())
+  finishedAt         DateTime?
+  error              String?
+  PaymentInstruction PaymentInstruction @relation(fields: [instructionId], references: [id])
+
+  @@unique([instructionId, attemptNo])
+  @@index([instructionId])
+  @@index([providerRef])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PaymentInstruction {
+  id                      String                   @id @default(uuid())
+  projectId               String
+  milestoneId             String
+  contractorId            String
+  clientId                String
+  amountMinor             Int
+  currency                String
+  idempotencyKey          String                   @unique
+  requestFingerprint      String
+  status                  String                   @default("DRAFT")
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime @updatedAt
+  beneficiaryId           String?
+  agreementVersionId      String?
+  PaymentAllocation       PaymentAllocation[]
+  PaymentApproval         PaymentApproval?
+  PaymentAttempt          PaymentAttempt[]
+  PaymentAgreementVersion PaymentAgreementVersion? @relation(fields: [agreementVersionId], references: [id], onUpdate: NoAction)
+  ContractorBeneficiary   ContractorBeneficiary?   @relation(fields: [beneficiaryId], references: [id], onUpdate: NoAction)
+  User                    User                     @relation(fields: [clientId], references: [id])
+  Contractor              Contractor               @relation(fields: [contractorId], references: [id])
+  Milestone               Milestone                @relation(fields: [milestoneId], references: [id])
+  Project                 Project                  @relation(fields: [projectId], references: [id])
+  PaymentReconciliation   PaymentReconciliation[]
+  PaymentReversal         PaymentReversal[]
+  PaymentTransaction      PaymentTransaction?
+
+  @@index([clientId])
+  @@index([contractorId])
+  @@index([milestoneId])
+  @@index([projectId])
+  @@index([status])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PaymentReconciliation {
+  id                 String             @id @default(uuid())
+  provider           String
+  providerRef        String?
+  instructionId      String
+  providerEventId    String
+  amountMinor        Int
+  status             String
+  processingAttempts Int                @default(0)
+  leaseExpiresAt     DateTime?
+  nextRetryAt        DateTime?
+  processedAt        DateTime?
+  lastError          String?
+  claimToken         String?
+  claimExpiresAt     DateTime?
+  resolvedAt         DateTime?
+  createdAt          DateTime           @default(now())
+  PaymentInstruction PaymentInstruction @relation(fields: [instructionId], references: [id])
+
+  @@unique([provider, providerEventId])
+  @@index([instructionId])
+  @@index([status, nextRetryAt])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PaymentReversal {
+  id                 String             @id @default(uuid())
+  instructionId      String
+  providerRef        String?
+  amountMinor        Int
+  reason             String
+  status             String
+  createdAt          DateTime           @default(now())
+  PaymentInstruction PaymentInstruction @relation(fields: [instructionId], references: [id])
+
+  @@index([instructionId])
+  @@index([providerRef])
+}
+
+model PaymentTransaction {
+  id                      String                   @id @default(uuid())
+  instructionId           String                   @unique
+  state                   PaymentTransactionState  @default(INITIATED)
+  bankReference           String?
+  idempotencyKey          String                   @unique
+  amountMinor             Int
+  currency                String
+  beneficiarySnapshot     Json?                    @db.Json
+  agreementVersionId      String?
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime @updatedAt
+  PaymentAgreementVersion PaymentAgreementVersion? @relation(fields: [agreementVersionId], references: [id], onUpdate: NoAction)
+  PaymentInstruction      PaymentInstruction       @relation(fields: [instructionId], references: [id])
+
+  @@index([state])
+}
+
+model ProcurementLink {
+  id                  String            @id @default(uuid())
+  contractorId        String
+  procurementRecordId String
+  linkedById          String
+  linkedAt            DateTime          @default(now())
+  Contractor          Contractor        @relation(fields: [contractorId], references: [id])
+  User                User              @relation(fields: [linkedById], references: [id])
+  ProcurementRecord   ProcurementRecord @relation(fields: [procurementRecordId], references: [id])
+
+  @@unique([contractorId, procurementRecordId])
+  @@index([procurementRecordId])
 }
 
 model ProcurementObservation {
-  id                   String           @id @default(uuid())
+  id                   String            @id @default(uuid())
   procurementRecordId  String
-  procurementRecord    ProcurementRecord @relation(fields: [procurementRecordId], references: [id], onDelete: Restrict)
   ocid                 String
   releaseId            String
   releaseDate          DateTime?
@@ -277,38 +801,36 @@ model ProcurementObservation {
   contractStatus       String?
   contractorName       String?
   contractorIdentifier String?
-  contractValue        Decimal?         @db.Decimal(20, 4)
+  contractValue        Decimal?          @db.Decimal(20, 4)
   contractCurrency     String?
   contractStartDate    DateTime?
   contractEndDate      DateTime?
   normalizedData       Json
   sourceDigest         String
-  retrievedAt          DateTime         @default(now())
+  retrievedAt          DateTime          @default(now())
+  ProcurementRecord    ProcurementRecord @relation(fields: [procurementRecordId], references: [id])
 
-  @@index([procurementRecordId, retrievedAt])
   @@index([ocid, releaseId])
+  @@index([procurementRecordId, retrievedAt])
 }
 
-model ProcurementLink {
-  id                 String           @id @default(uuid())
-  contractorId       String
-  contractor         Contractor       @relation(fields: [contractorId], references: [id], onDelete: Restrict)
-  procurementRecordId String
-  procurementRecord  ProcurementRecord @relation(fields: [procurementRecordId], references: [id], onDelete: Restrict)
-  linkedById         String
-  linkedBy           User             @relation("ProcurementLinkActor", fields: [linkedById], references: [id], onDelete: Restrict)
-  linkedAt           DateTime         @default(now())
+model ProcurementRecord {
+  id                     String                   @id @default(uuid())
+  sourceSystem           ProcurementSourceSystem
+  externalReference      String
+  sourceRecordId         String?
+  sourceUrl              String
+  createdAt              DateTime                 @default(now())
+  ProcurementLink        ProcurementLink[]
+  ProcurementObservation ProcurementObservation[]
 
-  @@unique([contractorId, procurementRecordId])
-  @@index([procurementRecordId])
+  @@unique([sourceSystem, externalReference])
+  @@index([sourceRecordId])
 }
 
 model Project {
-  id                    String     @id @default(uuid())
-  clientId              String?
-  client                User?      @relation("ProjectClient", fields: [clientId], references: [id], onDelete: Restrict)
+  id                    String                 @id @default(uuid())
   contractorId          String
-  contractor            Contractor @relation(fields: [contractorId], references: [id], onDelete: Restrict)
   name                  String
   description           String?
   nestTenderReference   String?
@@ -318,505 +840,869 @@ model Project {
   contractStatus        String?
   contractStartDate     DateTime?
   contractEndDate       DateTime?
-  nestSource            String     @default("SYNTHETIC_DEMO")
+  nestSource            String                 @default("SYNTHETIC_DEMO")
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime @updatedAt
+  clientId              String?
   lifecycleStatus       ProjectLifecycleStatus @default(CREATED)
-  createdAt             DateTime   @default(now())
-  updatedAt             DateTime   @updatedAt
+  BlockchainEvent       BlockchainEvent[]
+  Contract              Contract[]
+  ContractVariation     ContractVariation[]
+  DisputeHold           DisputeHold[]
+  JournalEntry          JournalEntry[]
+  LedgerEntry           LedgerEntry[]
+  Milestone             Milestone[]
+  Notification          Notification[]
+  PaymentAgreement      PaymentAgreement?
+  PaymentInstruction    PaymentInstruction[]
+  User                  User?                  @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  Contractor            Contractor             @relation(fields: [contractorId], references: [id])
+  ProjectFunding        ProjectFunding?
+  ProjectInvitation     ProjectInvitation[]
+  VerificationPolicy    VerificationPolicy[]
+  Boq                   Boq[]
+  BoqVariation          BoqVariation[]
+  WorkerAssignment      WorkerAssignment[]
+  Attendance            Attendance[]
+  WorkTask              WorkTask[]
+  ProcurementRequest    ProcurementRequest[]
+  Document              Document[]
 
-  milestones           Milestone[]
-  contracts            Contract[]
-  verificationPolicies VerificationPolicy[]
-  variations           ContractVariation[]
-  blockchainEvents     BlockchainEvent[]
-  notifications        Notification[]
-  invitations          ProjectInvitation[]
-
-  @@index([contractorId])
   @@index([clientId])
+  @@index([contractorId])
   @@index([nestContractReference])
   @@index([ocid])
 }
 
-model Contract {
-  id                  String         @id @default(uuid())
-  reference           String         @unique
-  clientId            String
-  client              User           @relation("ContractClient", fields: [clientId], references: [id], onDelete: Restrict)
-  contractorId        String
-  contractor          Contractor     @relation(fields: [contractorId], references: [id], onDelete: Restrict)
-  projectId           String
-  project             Project        @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  status              ContractStatus @default(DRAFT)
-  executedVersionId   String?        @unique
-  executedVersion     ContractVersion? @relation("ContractExecutedVersion", fields: [executedVersionId], references: [id], onDelete: Restrict)
-  executedVersionHash String?
-  executedAt          DateTime?
-  createdAt           DateTime       @default(now())
-  updatedAt           DateTime       @updatedAt
+model ProjectDeposit {
+  id             String         @id @default(uuid())
+  fundingId      String
+  amountMinor    Int
+  currency       String
+  status         DepositStatus  @default(PENDING)
+  confirmedAt    DateTime?
+  reference      String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime @updatedAt
+  ProjectFunding ProjectFunding @relation(fields: [fundingId], references: [id])
 
-  versions   ContractVersion[]
-  decisions  ContractDecision[]
+  @@index([fundingId])
+  @@index([status])
+}
 
-  @@index([clientId])
+model ProjectFunding {
+  id                    String           @id @default(uuid())
+  projectId             String           @unique
+  confirmedDepositMinor Int              @default(0)
+  reservedMinor         Int              @default(0)
+  confirmedPaymentMinor Int              @default(0)
+  updatedAt             DateTime @updatedAt
+  ProjectDeposit        ProjectDeposit[]
+  Project               Project          @relation(fields: [projectId], references: [id])
+}
+
+model ProjectInvitation {
+  id              String                  @id @default(dbgenerated("(gen_random_uuid())::text"))
+  projectId       String
+  contractorId    String
+  invitedByUserId String
+  email           String
+  tokenHash       String                  @unique
+  status          ProjectInvitationStatus @default(PENDING)
+  expiresAt       DateTime
+  acceptedAt      DateTime?
+  rejectedAt      DateTime?
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @default(now())
+  Contractor      Contractor              @relation(fields: [contractorId], references: [id])
+  User            User                    @relation(fields: [invitedByUserId], references: [id])
+  Project         Project                 @relation(fields: [projectId], references: [id])
+
   @@index([contractorId])
+  @@index([createdAt])
   @@index([projectId])
   @@index([status])
 }
 
-model ContractVersion {
-  id           String   @id @default(uuid())
-  contractId   String
-  contract     Contract @relation(fields: [contractId], references: [id], onDelete: Restrict)
-  versionNumber Int
-  content      String
-  contentHash  String
-  createdById  String?
-  createdBy    User?    @relation("ContractVersionCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt    DateTime @default(now())
-
-  decisions         ContractDecision[]
-  executedContracts Contract[]        @relation("ContractExecutedVersion")
-
-  @@unique([id, contractId])
-  @@unique([contractId, versionNumber])
-  @@index([contractId])
-  @@index([contentHash])
-  @@index([createdById])
-}
-
-model ContractDecision {
-  id                String               @id @default(uuid())
-  contractId        String
-  contract          Contract             @relation(fields: [contractId], references: [id], onDelete: Restrict)
-  contractVersionId String
-  contractVersion   ContractVersion      @relation(fields: [contractId, contractVersionId], references: [contractId, id], onDelete: Restrict)
-  actorId           String
-  actor             User                 @relation(fields: [actorId], references: [id], onDelete: Restrict)
-  actorRole         Role
-  decision          ContractDecisionType
-  versionHash       String
-  decidedAt         DateTime             @default(now())
-
-  @@unique([contractId, contractVersionId, actorId])
-  @@index([contractId, contractVersionId])
-  @@index([actorId])
-}
-
-model VerificationPolicy {
-  id                String   @id @default(uuid())
-  projectId         String?
-  project           Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  name              String
-  requiredApprovals Int      @default(1)
-  allowedRoles      Role[]
-  /// Display aliases such as SITE_INSPECTOR -> CONSULTANT_ENGINEER. Not extra login roles.
-  verifierLabels    Json?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-
-  milestones Milestone[]
-
-  @@index([projectId])
-}
-
-model Milestone {
-  id          String              @id @default(uuid())
-  projectId   String
-  project     Project             @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  policyId    String?
-  policy      VerificationPolicy? @relation(fields: [policyId], references: [id], onDelete: SetNull)
-  name        String
-  description String?
-  status      MilestoneStatus     @default(PENDING)
-  createdAt   DateTime            @default(now())
-  updatedAt   DateTime            @updatedAt
-
-  evidence     Evidence[]
-  attestations Attestation[]
-  disputes     Dispute[]
-  corrections  Correction[]
-  variations   ContractVariation[]
-  notifications Notification[]
-
-  @@index([projectId])
-  @@index([policyId])
-}
-
-model Evidence {
-  id               String           @id @default(uuid())
-  milestoneId      String
-  milestone        Milestone        @relation(fields: [milestoneId], references: [id], onDelete: Restrict)
-  uploadedById     String
-  uploadedBy       User             @relation("EvidenceUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
-  /// Denormalized current version file name. Authority is EvidenceVersion.fileName.
-  fileName         String
-  /// Denormalized current version storage key. Authority is EvidenceVersion.storageReference.
-  storageKey       String
-  /// Denormalized current version MIME type. Authority is EvidenceVersion.mimeType.
-  mimeType         String
-  /// Denormalized current version size. Authority is EvidenceVersion.sizeBytes.
-  sizeBytes        Int
-  /// Denormalized current version SHA-256. Authority is EvidenceVersion.sha256.
-  sha256           String
-  status           EvidenceStatus   @default(PENDING_VERIFICATION)
-  currentVersionId String?          @unique
-  currentVersion   EvidenceVersion? @relation("EvidenceCurrentVersion", fields: [currentVersionId, id], references: [id, evidenceId], onDelete: Restrict)
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
-
-  versions     EvidenceVersion[]   @relation("EvidenceVersions")
-  attestations Attestation[]
-  corrections  Correction[]
-  variations   ContractVariation[]
-  disputes     Dispute[]
-  notifications Notification[]
-
-  /// Uniqueness of the *current* hash on a milestone. Historical hashes live on EvidenceVersion.
-  @@unique([milestoneId, sha256])
-  @@unique([currentVersionId, id])
-  @@index([sha256])
-  @@index([uploadedById])
-}
-
-/// Immutable stored file + SHA-256. Do not update sha256 or storageReference after insert.
-model EvidenceVersion {
-  id               String    @id @default(uuid())
-  evidenceId       String
-  evidence         Evidence  @relation("EvidenceVersions", fields: [evidenceId], references: [id], onDelete: Restrict)
-  currentFor       Evidence? @relation("EvidenceCurrentVersion")
-  versionNumber    Int
-  storageReference String
-  fileName         String
-  mimeType         String
-  sizeBytes        Int
-  /// Canonical application SHA-256: lowercase hex, 64 characters.
-  sha256           String
-  createdById      String?
-  createdBy        User?     @relation("EvidenceVersionCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt        DateTime  @default(now())
-
-  verifications         Verification[]
-  correctionsAsOriginal Correction[]           @relation("CorrectionOriginalVersion")
-  correctionResolutions CorrectionResolution[] @relation("CorrectionCorrectedVersion")
-
-  @@unique([id, evidenceId])
-  @@unique([evidenceId, versionNumber])
-  @@unique([evidenceId, sha256])
-  @@index([evidenceId])
-  @@index([sha256])
-  @@index([createdById])
-}
-
-/// Append-only audit record for one milestone status transition or a legacy baseline.
-// Append-only execution history for a milestone.
-//
-// `milestoneId` is intentionally NOT a foreign key. History is written to
-// outlive the milestone row: when a milestone is physically removed its
-// history must remain readable and immutable. A restricting FK would forbid
-// that deletion, and a cascading one would erase the record, so the column is
-// a plain reference and the `MilestoneStatusHistory_append_only` trigger is
-// what actually protects it.
-model MilestoneStatusHistory {
-  id             String          @id @default(uuid())
-  milestoneId    String
-  sequence       Int
-  previousStatus MilestoneStatus?
-  newStatus      MilestoneStatus
-  actorId        String?
-  actor          User?           @relation(fields: [actorId], references: [id], onDelete: SetNull)
-  actorName      String?
-  actorRole      Role?
-  evidenceId     String?
-  isBaseline     Boolean         @default(false)
-  reason         String?
-  createdAt      DateTime        @default(now())
-
-  @@index([milestoneId, createdAt])
-  @@index([actorId])
-  @@index([evidenceId])
-  @@unique([milestoneId, sequence])
-}
-
-/// Append-only project lifecycle record; projectId remains as a durable snapshot.
 model ProjectStatusHistory {
-  id             String                @id @default(uuid())
+  id             String                  @id @default(uuid())
   projectId      String
-  sequence       Int
   previousStatus ProjectLifecycleStatus?
   newStatus      ProjectLifecycleStatus
   actorId        String?
-  actor          User?                 @relation("ProjectStatusHistoryActor", fields: [actorId], references: [id], onDelete: SetNull)
   actorName      String?
   actorRole      Role?
-  isBaseline     Boolean               @default(false)
+  isBaseline     Boolean                 @default(false)
   reason         String?
-  createdAt      DateTime              @default(now())
+  createdAt      DateTime                @default(now())
+  sequence       Int
+  User           User?                   @relation(fields: [actorId], references: [id])
 
-  @@index([projectId, createdAt])
-  @@index([actorId])
   @@unique([projectId, sequence])
+  @@index([actorId])
+  @@index([projectId, createdAt])
 }
 
-/// Append-only fingerprint compare. Not EvidenceStatus and not Attestation.
+model User {
+  id                                                     String                     @id @default(uuid())
+  email                                                  String                     @unique
+  passwordHash                                           String
+  fullName                                               String
+  role                                                   Role
+  createdAt                                              DateTime                   @default(now())
+  updatedAt                                              DateTime @updatedAt
+  Attestation                                            Attestation[]
+  AuditLog                                               AuditLog[]
+  BeneficiaryAccountChange                               BeneficiaryAccountChange[]
+  BeneficiaryVerification                                BeneficiaryVerification[]
+  BlockchainEvent                                        BlockchainEvent[]
+  Contract                                               Contract[]
+  ContractDecision                                       ContractDecision[]
+  ContractVariation_ContractVariation_actorIdToUser      ContractVariation[]        @relation("ContractVariation_actorIdToUser")
+  ContractVariation_ContractVariation_reviewedByIdToUser ContractVariation[]        @relation("ContractVariation_reviewedByIdToUser")
+  ContractVersion                                        ContractVersion[]
+  Contractor                                             Contractor?
+  ContractorBeneficiary                                  ContractorBeneficiary[]
+  Correction                                             Correction[]
+  CorrectionResolution                                   CorrectionResolution[]
+  CrbVerification                                        CrbVerification[]
+  Dispute                                                Dispute[]
+  DisputeResolution                                      DisputeResolution[]
+  Evidence                                               Evidence[]
+  EvidenceVersion                                        EvidenceVersion[]
+  JournalEntry                                           JournalEntry[]
+  LedgerEntry_LedgerEntry_createdByIdToUser              LedgerEntry[]              @relation("LedgerEntry_createdByIdToUser")
+  LedgerEntry_LedgerEntry_reversedByIdToUser             LedgerEntry[]              @relation("LedgerEntry_reversedByIdToUser")
+  MilestoneStatusHistory                                 MilestoneStatusHistory[]
+  Notification                                           Notification[]
+  PaymentAgreementVersion                                PaymentAgreementVersion[]
+  PaymentApproval                                        PaymentApproval[]
+  PaymentInstruction                                     PaymentInstruction[]
+  ProcurementLink                                        ProcurementLink[]
+  Project                                                Project[]
+  ProjectInvitation                                      ProjectInvitation[]
+  ProjectStatusHistory                                   ProjectStatusHistory[]
+  VariationResolution                                    VariationResolution[]
+  Verification                                           Verification[]
+  Boq                                                    Boq[]
+  BoqTemplate                                            BoqTemplate[]
+  BoqRevision                                            BoqRevision[]
+  BoqApproval                                            BoqApproval[]
+  BoqVariation_Requested                                 BoqVariation[]             @relation("BoqVariationRequestedBy")
+  BoqVariation_Approved                                  BoqVariation[]             @relation("BoqVariationApprovedBy")
+  Worker                                                 Worker?
+  Attendance                                             Attendance[]
+  WorkTask                                               WorkTask[]
+  ProcurementRequest                                     ProcurementRequest[]
+  ProcurementQuotation                                   ProcurementQuotation[]
+  ProcurementPurchase                                    ProcurementPurchase[]
+  ProcurementDelivery                                    ProcurementDelivery[]
+  Document                                               Document[]
+}
+
+model VariationResolution {
+  id                String            @id @default(uuid())
+  variationId       String            @unique
+  status            VariationStatus
+  decision          String
+  note              String
+  resolvedById      String
+  createdAt         DateTime          @default(now())
+  User              User              @relation(fields: [resolvedById], references: [id])
+  ContractVariation ContractVariation @relation(fields: [variationId], references: [id])
+
+  @@index([createdAt])
+  @@index([resolvedById])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model Verification {
   id                  String             @id @default(uuid())
   evidenceVersionId   String
-  evidenceVersion     EvidenceVersion    @relation(fields: [evidenceVersionId], references: [id], onDelete: Restrict)
   status              VerificationStatus
   presentedSha256     String?
   authoritativeSha256 String
   source              VerificationSource
   requestedById       String?
-  requestedBy         User?              @relation(fields: [requestedById], references: [id], onDelete: SetNull)
   createdAt           DateTime           @default(now())
+  EvidenceVersion     EvidenceVersion    @relation(fields: [evidenceVersionId], references: [id])
+  User                User?              @relation(fields: [requestedById], references: [id])
 
+  @@index([createdAt])
   @@index([evidenceVersionId])
-  @@index([status])
-  @@index([createdAt])
   @@index([requestedById])
+  @@index([status])
 }
 
-model Attestation {
-  id           String              @id @default(uuid())
-  milestoneId  String
-  milestone    Milestone           @relation(fields: [milestoneId], references: [id], onDelete: Restrict)
-  evidenceId   String
-  evidence     Evidence            @relation(fields: [evidenceId], references: [id], onDelete: Restrict)
-  verifierId   String
-  verifier     User                @relation(fields: [verifierId], references: [id], onDelete: Restrict)
-  verifierRole Role
-  decision     AttestationDecision
-  comment      String?
-  createdAt    DateTime            @default(now())
+model VerificationPolicy {
+  id                String      @id @default(uuid())
+  projectId         String?
+  name              String
+  requiredApprovals Int         @default(1)
+  allowedRoles      Role[]
+  verifierLabels    Json?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime @updatedAt
+  Milestone         Milestone[]
+  Project           Project?    @relation(fields: [projectId], references: [id])
 
-  @@unique([evidenceId, verifierId])
-  @@index([milestoneId])
-  @@index([verifierId])
+  @@index([projectId])
 }
 
-model BlockchainEvent {
-  id              String              @id @default(uuid())
+enum AccountType {
+  PROJECT_FUNDING
+  RESERVED_FUNDS
+  PAYMENT_SETTLEMENT
+  RETENTION_HELD
+  ADVANCE_RECOVERY
+  DISPUTE_HELD
+}
+
+enum AttestationDecision {
+  APPROVED
+  REJECTED
+}
+
+enum BeneficiaryStatus {
+  PENDING
+  VERIFIED
+  SUSPENDED
+  REJECTED
+}
+
+enum BeneficiaryVerificationMethod {
+  MANUAL
+  BANK_API
+  DOCUMENT
+}
+
+enum BlockchainEventType {
+  PROJECT_REGISTERED
+  VERIFICATION
+  ATTESTATION
+  CORRECTION
+  DISPUTE
+  RESOLUTION
+  VARIATION
+}
+
+enum ContractDecisionType {
+  APPROVED
+  REJECTED
+}
+
+enum ContractStatus {
+  DRAFT
+  ACTIVE
+  COMPLETED
+  CANCELLED
+  EXECUTED
+}
+
+enum CorrectionStatus {
+  OPEN
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum CrbVerificationSource {
+  SANDBOX
+  CRB_OFFICIAL
+}
+
+enum CrbVerificationStatus {
+  REGISTERED
+  NOT_REGISTERED
+  EXPIRED
+  SUSPENDED
+  PENDING
+  UNAVAILABLE
+  INVALID_REFERENCE
+}
+
+enum DepositStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+}
+
+enum DisputeStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  REJECTED
+}
+
+enum EntryDirection {
+  DEBIT
+  CREDIT
+}
+
+enum EvidenceStatus {
+  PENDING_VERIFICATION
+  VERIFIED
+  REJECTED
+}
+
+enum LedgerEntryType {
+  DEPOSIT
+  RESERVE
+  RELEASE
+  PAYMENT
+  RETENTION
+  ADVANCE_RECOVERY
+  DISPUTE
+  ADJUSTMENT
+}
+
+enum MilestoneStatus {
+  PENDING
+  IN_PROGRESS
+  PENDING_VERIFICATION
+  VERIFIED
+  REJECTED
+}
+
+enum NotificationType {
+  PROJECT_INVITATION
+  INVITATION_ACCEPTED
+  INVITATION_REJECTED
+  EVIDENCE_SUBMITTED
+  EVIDENCE_REVIEWED
+  EVIDENCE_CORRECTION_REQUIRED
+  MILESTONE_VERIFIED
+  MILESTONE_REJECTED
+  ATTESTATION_COMPLETED
+  PROJECT_COMPLETED
+}
+
+enum PaymentTransactionState {
+  INITIATED
+  PENDING
+  CONFIRMED
+  FAILED
+  REVERSED
+}
+
+enum PostingStatus {
+  PENDING
+  POSTED
+  REVERSED
+}
+
+enum ProcurementSourceSystem {
+  SANDBOX_DEMO
+  NEST_OCDS_PUBLIC
+}
+
+enum ProjectInvitationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+enum ProjectLifecycleStatus {
+  CREATED
+  IN_PROGRESS
+  EXECUTION_COMPLETE
+  UNDER_FINAL_REVIEW
+  COMPLETED
+}
+
+enum Role {
+  CONTRACTOR
+  CLIENT
+  CONSULTANT_ENGINEER
+  PROCUREMENT_OFFICER
+  AUDITOR
+  ADMIN
+}
+
+enum VariationStatus {
+  OPEN
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum VerificationSource {
+  INTERNAL
+  PUBLIC
+}
+
+enum VerificationStatus {
+  MATCH
+  MISMATCH
+  PENDING
+  UNAVAILABLE
+}
+
+
+enum BoqStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  SUPERSEDED
+}
+
+enum BoqRevisionType {
+  INITIAL
+  REVISION
+  VARIATION
+}
+
+enum BoqApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum BoqItemType {
+  MEASURED
+  PRELIMINARY
+  PROVISIONAL_SUM
+  PRIME_COST
+  CONTINGENCY
+  ADJUSTMENT
+}
+
+enum BoqAdjustmentType {
+  TAX
+  DISCOUNT
+  ADDITION
+  OTHER
+}
+
+enum WorkerStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  BLOCKED
+  CANCELLED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  HALF_DAY
+  OVERTIME
+}
+
+enum ProcurementRequestStatus {
+  DRAFT
+  QUOTED
+  ORDERED
+  DELIVERED
+  CANCELLED
+}
+
+model Boq {
+  id                String         @id @default(uuid())
+  projectId         String
+  reference         String?
+  title             String
+  description       String?
+  status            BoqStatus      @default(DRAFT)
+  version           Int            @default(1)
+  currency          String         @default("TZS")
+  preparedBy        String?
+  assumptions       String?
+  exclusions        String?
+  notes             String?
+  subtotalMinor     Int            @default(0)
+  preliminariesMinor Int           @default(0)
+  provisionalSumsMinor Int         @default(0)
+  primeCostMinor    Int            @default(0)
+  contingencyMinor  Int            @default(0)
+  adjustmentsMinor  Int            @default(0)
+  vatMinor          Int            @default(0)
+  totalMinor        Int            @default(0)
+  isOfficial        Boolean        @default(false)
+  templateId        String?
+  createdById       String?
+  approvedAt        DateTime?
+  supersededById    String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  Project           Project        @relation(fields: [projectId], references: [id])
+  BoqTemplate       BoqTemplate?   @relation(fields: [templateId], references: [id])
+  User              User?          @relation(fields: [createdById], references: [id])
+  BoqSection        BoqSection[]
+  BoqItem           BoqItem[]
+  BoqAdjustment     BoqAdjustment[]
+  BoqRevision       BoqRevision[]
+  BoqApproval       BoqApproval[]
+  BoqVariation      BoqVariation[]
+  ProcurementRequest ProcurementRequest[]
+  Document          Document[]
+
+  @@index([projectId])
+  @@index([status])
+  @@index([isOfficial])
+}
+
+model BoqSection {
+  id            String    @id @default(uuid())
+  boqId         String
+  sectionNumber String?
+  title         String
+  description   String?
+  sortOrder     Int       @default(0)
+  subtotalMinor Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  Boq           Boq       @relation(fields: [boqId], references: [id], onDelete: Cascade)
+  BoqItem       BoqItem[]
+
+  @@index([boqId])
+}
+
+model BoqTemplate {
+  id          String           @id @default(uuid())
+  name        String
+  description String?
+  category    String?
+  isReusable  Boolean          @default(true)
+  createdById String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  User        User?            @relation(fields: [createdById], references: [id])
+  BoqTemplateItem BoqTemplateItem[]
+  Boq         Boq[]
+
+  @@index([category])
+  @@index([isReusable])
+}
+
+model BoqTemplateItem {
+  id            String       @id @default(uuid())
+  templateId    String
+  code          String?
+  description   String
+  unit          String
+  quantity      Decimal?     @db.Decimal(18, 6)
+  rateMinor     Int?
+  section       String?
+  costComponent String?
+  notes         String?
+  sortOrder     Int          @default(0)
+  BoqTemplate   BoqTemplate  @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@index([templateId])
+}
+
+model BoqItem {
+  id            String      @id @default(uuid())
+  boqId         String
+  sectionId     String?
+  code          String?
+  section       String?
+  itemNumber    String?
+  description   String
+  unit          String
+  quantity      Decimal     @db.Decimal(18, 6)
+  rateMinor     Int         @default(0)
+  amountMinor   Int         @default(0)
+  itemType      BoqItemType @default(MEASURED)
+  costComponent String?
+  notes         String?
+  sortOrder     Int         @default(0)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  Boq           Boq         @relation(fields: [boqId], references: [id], onDelete: Cascade)
+  BoqSection    BoqSection? @relation(fields: [sectionId], references: [id])
+  ProcurementRequestItem ProcurementRequestItem[]
+
+  @@index([boqId])
+  @@index([sectionId])
+}
+
+model BoqAdjustment {
+  id          String           @id @default(uuid())
+  boqId       String
+  type        BoqAdjustmentType @default(OTHER)
+  description String
+  amountMinor Int              @default(0)
+  isPercentage Boolean         @default(false)
+  percentage  Decimal?         @db.Decimal(9, 4)
+  sortOrder   Int              @default(0)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  Boq         Boq              @relation(fields: [boqId], references: [id], onDelete: Cascade)
+
+  @@index([boqId])
+}
+
+model BoqRevision {
+  id          String          @id @default(uuid())
+  boqId       String
+  revisionNo  Int
+  type        BoqRevisionType @default(REVISION)
+  reason      String?
+  snapshot    Json
+  changedById String?
+  createdAt   DateTime        @default(now())
+  Boq         Boq             @relation(fields: [boqId], references: [id], onDelete: Cascade)
+  User        User?           @relation(fields: [changedById], references: [id])
+
+  @@unique([boqId, revisionNo])
+  @@index([boqId])
+}
+
+model BoqApproval {
+  id          String            @id @default(uuid())
+  boqId       String
+  approverId  String
+  role        Role
+  status      BoqApprovalStatus @default(PENDING)
+  comment     String?
+  approvedAt  DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  Boq         Boq               @relation(fields: [boqId], references: [id], onDelete: Cascade)
+  User        User              @relation(fields: [approverId], references: [id])
+
+  @@unique([boqId, approverId])
+  @@index([boqId])
+  @@index([approverId])
+}
+
+model BoqVariation {
+  id              String         @id @default(uuid())
+  boqId           String
   projectId       String
-  project         Project             @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  eventType       BlockchainEventType
-  /// Deterministic idempotency key: `${eventType}:${projectId}:${referenceId|projectId}`.
-  /// Confirmed proof is implied by non-null txHash (ADR-0002); no separate status column.
-  logicalKey      String              @unique
-  referenceId     String?
-  previousEventId String?
-  previousEvent   BlockchainEvent?    @relation("EventChain", fields: [previousEventId], references: [id], onDelete: Restrict)
-  nextEvents      BlockchainEvent[]   @relation("EventChain")
-  txHash          String?
-  blockNumber     Int?
-  evidenceHash    String?
-  actorId         String?
-  actor           User?               @relation("BlockchainEventActor", fields: [actorId], references: [id], onDelete: SetNull)
-  recordedAt      DateTime            @default(now())
-  createdAt       DateTime            @default(now())
+  variationNo     String
+  reason          String
+  description     String?
+  status          VariationStatus @default(OPEN)
+  snapshotBefore  Json
+  snapshotAfter   Json
+  totalDeltaMinor Int            @default(0)
+  requestedById   String
+  approvedById    String?
+  approvedAt      DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  Boq             Boq            @relation(fields: [boqId], references: [id], onDelete: Cascade)
+  Project         Project        @relation(fields: [projectId], references: [id])
+  RequestedBy     User           @relation("BoqVariationRequestedBy", fields: [requestedById], references: [id])
+  ApprovedBy      User?          @relation("BoqVariationApprovedBy", fields: [approvedById], references: [id])
 
-  disputesAsOriginal   Dispute[]           @relation("DisputeOriginalEvent")
-  disputesAsResolution Dispute[]           @relation("DisputeResolutionEvent")
-  disputesAsProof      Dispute[]           @relation("DisputeProofEvent")
-  correctionsAsProof   Correction[]        @relation("CorrectionProofEvent")
-  corrections          Correction[]
-  variationsAsPrevious ContractVariation[] @relation("VariationPreviousEvent")
-  variationsAsProof    ContractVariation[] @relation("VariationProofEvent")
-
+  @@unique([projectId, variationNo])
+  @@index([boqId])
   @@index([projectId])
-  @@index([eventType])
-  @@index([previousEventId])
-  @@index([txHash])
 }
 
-model Dispute {
-  id                String              @id @default(uuid())
-  milestoneId       String
-  milestone         Milestone           @relation(fields: [milestoneId], references: [id], onDelete: Restrict)
-  evidenceId        String?
-  evidence          Evidence?           @relation(fields: [evidenceId], references: [id], onDelete: Restrict)
-  raisedById        String
-  raisedBy          User                @relation(fields: [raisedById], references: [id], onDelete: Restrict)
-  status            DisputeStatus       @default(OPEN)
-  reason            String
-  disputeEventId    String?             @unique
-  disputeEvent      BlockchainEvent?    @relation("DisputeProofEvent", fields: [disputeEventId], references: [id], onDelete: Restrict)
-  originalEventId   String?
-  originalEvent     BlockchainEvent?    @relation("DisputeOriginalEvent", fields: [originalEventId], references: [id], onDelete: Restrict)
-  resolutionEventId String?
-  resolutionEvent   BlockchainEvent?    @relation("DisputeResolutionEvent", fields: [resolutionEventId], references: [id], onDelete: Restrict)
-  resolutions       DisputeResolution[]
-  createdAt         DateTime            @default(now())
-  updatedAt         DateTime            @updatedAt
+model Worker {
+  id              String        @id @default(uuid())
+  contractorId    String
+  userId          String?       @unique
+  firstName       String
+  lastName        String
+  idNumber        String?
+  phone           String?
+  email           String?
+  role            String?
+  skills          String[]
+  status          WorkerStatus  @default(ACTIVE)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  Contractor      Contractor    @relation(fields: [contractorId], references: [id])
+  User            User?         @relation(fields: [userId], references: [id])
+  WorkerAssignment WorkerAssignment[]
+  Attendance      Attendance[]
+  WorkTask        WorkTask[]
 
-  @@index([milestoneId])
-  @@index([raisedById])
-  @@index([status])
-  @@index([evidenceId])
-}
-
-model DisputeResolution {
-  id           String        @id @default(uuid())
-  disputeId    String        @unique
-  dispute      Dispute       @relation(fields: [disputeId], references: [id], onDelete: Restrict)
-  status       DisputeStatus
-  resolution   String
-  resolvedById String
-  resolvedBy   User          @relation("DisputeResolutionActor", fields: [resolvedById], references: [id], onDelete: Restrict)
-  createdAt    DateTime      @default(now())
-
-  @@index([resolvedById])
-  @@index([createdAt])
-}
-
-model Correction {
-  id                        String                 @id @default(uuid())
-  milestoneId               String
-  milestone                 Milestone              @relation(fields: [milestoneId], references: [id], onDelete: Restrict)
-  originalEventId           String
-  originalEvent             BlockchainEvent        @relation(fields: [originalEventId], references: [id], onDelete: Restrict)
-  originalEvidenceVersionId String?
-  originalEvidenceVersion   EvidenceVersion?       @relation("CorrectionOriginalVersion", fields: [originalEvidenceVersionId], references: [id], onDelete: Restrict)
-  reason                    String
-  evidenceId                String?
-  evidence                  Evidence?              @relation(fields: [evidenceId], references: [id], onDelete: SetNull)
-  actorId                   String
-  actor                     User                   @relation(fields: [actorId], references: [id], onDelete: Restrict)
-  status                    CorrectionStatus       @default(OPEN)
-  correctionEventId         String?                @unique
-  correctionEvent           BlockchainEvent?       @relation("CorrectionProofEvent", fields: [correctionEventId], references: [id], onDelete: Restrict)
-  resolutions               CorrectionResolution[]
-  createdAt                 DateTime               @default(now())
-
-  @@index([milestoneId])
-  @@index([originalEventId])
-  @@index([actorId])
-  @@index([originalEvidenceVersionId])
-  @@index([status])
-}
-
-model CorrectionResolution {
-  id                         String           @id @default(uuid())
-  correctionId               String           @unique
-  correction                 Correction       @relation(fields: [correctionId], references: [id], onDelete: Restrict)
-  status                     CorrectionStatus
-  resolution                 String
-  correctedEvidenceVersionId String?
-  correctedEvidenceVersion   EvidenceVersion? @relation("CorrectionCorrectedVersion", fields: [correctedEvidenceVersionId], references: [id], onDelete: Restrict)
-  resolvedById               String
-  resolvedBy                 User             @relation("CorrectionResolutionActor", fields: [resolvedById], references: [id], onDelete: Restrict)
-  createdAt                  DateTime         @default(now())
-
-  @@index([correctedEvidenceVersionId])
-  @@index([resolvedById])
-  @@index([createdAt])
-}
-
-model ContractVariation {
-  id                 String                @id @default(uuid())
-  projectId          String
-  project            Project               @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  previousEventId    String
-  previousEvent      BlockchainEvent       @relation("VariationPreviousEvent", fields: [previousEventId], references: [id], onDelete: Restrict)
-  variationReference String
-  reason             String
-  evidenceId         String?
-  evidence           Evidence?             @relation(fields: [evidenceId], references: [id], onDelete: SetNull)
-  actorId            String
-  actor              User                  @relation(fields: [actorId], references: [id], onDelete: Restrict)
-  reviewedById       String?
-  reviewedBy         User?                 @relation("VariationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
-  reviewedAt         DateTime?
-  status             VariationStatus       @default(OPEN)
-  milestoneId        String?
-  milestone          Milestone?            @relation(fields: [milestoneId], references: [id], onDelete: Restrict)
-  originalState      Json
-  proposedState      Json
-  variationEventId   String?               @unique
-  variationEvent     BlockchainEvent?      @relation("VariationProofEvent", fields: [variationEventId], references: [id], onDelete: Restrict)
-  resolutions        VariationResolution[]
-  createdAt          DateTime              @default(now())
-  updatedAt          DateTime              @updatedAt
-
-  @@unique([projectId, variationReference])
-  @@index([projectId])
-  @@index([previousEventId])
-  @@index([actorId])
-  @@index([milestoneId])
-  @@index([status])
-  @@index([reviewedById])
-}
-
-model VariationResolution {
-  id           String            @id @default(uuid())
-  variationId  String            @unique
-  variation    ContractVariation @relation(fields: [variationId], references: [id], onDelete: Restrict)
-  status       VariationStatus
-  decision     String
-  note         String
-  resolvedById String
-  resolvedBy   User              @relation("VariationResolutionActor", fields: [resolvedById], references: [id], onDelete: Restrict)
-  createdAt    DateTime          @default(now())
-
-  @@index([resolvedById])
-  @@index([createdAt])
-}
-
-model AuditLog {
-  id         String   @id @default(uuid())
-  userId     String?
-  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
-  action     String
-  entityType String
-  entityId   String?
-  metadata   Json?
-  createdAt  DateTime @default(now())
-
-  @@index([userId])
-  @@index([entityType, entityId])
-  @@index([createdAt])
-}
-
-model Notification {
-  id              String           @id @default(uuid())
-  recipientUserId String
-  recipient       User             @relation("NotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
-  type            NotificationType
-  title           String
-  message         String
-  readAt          DateTime?
-  createdAt       DateTime         @default(now())
-
-  projectId    String?
-  project      Project?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  milestoneId  String?
-  milestone    Milestone?  @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
-  evidenceId   String?
-  evidence     Evidence?   @relation(fields: [evidenceId], references: [id], onDelete: SetNull)
-
-  @@index([recipientUserId])
-  @@index([recipientUserId, readAt])
-  @@index([createdAt])
-}
-
-model ProjectInvitation {
-  id                  String                @id @default(uuid())
-  projectId           String
-  project             Project               @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  contractorId        String
-  contractor          Contractor            @relation(fields: [contractorId], references: [id], onDelete: Restrict)
-  invitedByUserId     String
-  invitedBy           User                  @relation("ProjectInvitationInviter", fields: [invitedByUserId], references: [id], onDelete: Restrict)
-  email               String
-  tokenHash           String                @unique
-  status              ProjectInvitationStatus @default(PENDING)
-  expiresAt           DateTime
-  acceptedAt          DateTime?
-  rejectedAt          DateTime?
-  createdAt           DateTime              @default(now())
-  updatedAt           DateTime              @updatedAt
-
-  @@index([projectId])
   @@index([contractorId])
   @@index([status])
-  @@index([createdAt])
+}
+
+model WorkerAssignment {
+  id              String    @id @default(uuid())
+  workerId        String
+  projectId       String
+  role            String?
+  responsibilities String?
+  startDate       DateTime  @default(now())
+  endDate         DateTime?
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  Worker          Worker    @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  Project         Project   @relation(fields: [projectId], references: [id])
+
+  @@unique([workerId, projectId, isActive])
+  @@index([workerId])
+  @@index([projectId])
+}
+
+model Attendance {
+  id          String           @id @default(uuid())
+  workerId    String
+  projectId   String
+  date        DateTime         @db.Date
+  status      AttendanceStatus @default(PRESENT)
+  hoursWorked Decimal?         @db.Decimal(4, 2)
+  notes       String?
+  recordedById String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  Worker      Worker           @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  Project     Project          @relation(fields: [projectId], references: [id])
+  User        User?            @relation(fields: [recordedById], references: [id])
+
+  @@unique([workerId, projectId, date])
+  @@index([projectId, date])
+  @@index([workerId])
+}
+
+model WorkTask {
+  id              String     @id @default(uuid())
+  projectId       String
+  milestoneId     String?
+  workerId        String?
+  assignedToId    String?
+  title           String
+  description     String?
+  status          TaskStatus @default(PENDING)
+  priority        String?
+  dueDate         DateTime?
+  startedAt       DateTime?
+  completedAt     DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  Project         Project    @relation(fields: [projectId], references: [id])
+  Milestone       Milestone? @relation(fields: [milestoneId], references: [id])
+  Worker          Worker?    @relation(fields: [workerId], references: [id])
+  User            User?      @relation(fields: [assignedToId], references: [id])
+
+  @@index([projectId])
+  @@index([workerId])
+  @@index([status])
+}
+
+model ProcurementRequest {
+  id              String                @id @default(uuid())
+  projectId       String
+  boqId           String?
+  requestedById   String
+  supplierName    String?
+  supplierContact String?
+  status          ProcurementRequestStatus @default(DRAFT)
+  notes           String?
+  totalMinor      Int                   @default(0)
+  currency        String                @default("TZS")
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  Project         Project               @relation(fields: [projectId], references: [id])
+  Boq             Boq?                  @relation(fields: [boqId], references: [id])
+  User            User                  @relation(fields: [requestedById], references: [id])
+  ProcurementRequestItem ProcurementRequestItem[]
+  ProcurementQuotation   ProcurementQuotation[]
+  ProcurementPurchase    ProcurementPurchase[]
+  ProcurementDelivery    ProcurementDelivery[]
+
+  @@index([projectId])
+  @@index([status])
+}
+
+model ProcurementRequestItem {
+  id                   String             @id @default(uuid())
+  procurementRequestId String
+  boqItemId            String?
+  description          String
+  unit                 String
+  quantity             Decimal            @db.Decimal(18, 6)
+  estimatedRateMinor   Int?
+  notes                String?
+  sortOrder            Int                @default(0)
+  ProcurementRequest   ProcurementRequest @relation(fields: [procurementRequestId], references: [id], onDelete: Cascade)
+  BoqItem              BoqItem?           @relation(fields: [boqItemId], references: [id])
+
+  @@index([procurementRequestId])
+}
+
+model ProcurementQuotation {
+  id                   String             @id @default(uuid())
+  procurementRequestId String
+  supplierName         String
+  supplierContact      String?
+  quoteReference       String?
+  quotedAmountMinor    Int
+  currency             String             @default("TZS")
+  validUntil           DateTime?
+  notes                String?
+  isSelected           Boolean            @default(false)
+  receivedAt           DateTime           @default(now())
+  receivedById         String?
+  ProcurementRequest   ProcurementRequest @relation(fields: [procurementRequestId], references: [id], onDelete: Cascade)
+  User                 User?              @relation(fields: [receivedById], references: [id])
+
+  @@index([procurementRequestId])
+}
+
+model ProcurementPurchase {
+  id                   String             @id @default(uuid())
+  procurementRequestId String
+  quotationId          String?
+  purchaseReference    String?
+  amountMinor          Int
+  currency             String             @default("TZS")
+  purchasedAt          DateTime           @default(now())
+  purchasedById        String?
+  notes                String?
+  ProcurementRequest   ProcurementRequest @relation(fields: [procurementRequestId], references: [id], onDelete: Cascade)
+  User                 User?              @relation(fields: [purchasedById], references: [id])
+
+  @@index([procurementRequestId])
+}
+
+model ProcurementDelivery {
+  id                   String             @id @default(uuid())
+  procurementRequestId String
+  deliveryReference    String?
+  deliveredAt          DateTime           @default(now())
+  receivedById         String?
+  notes                String?
+  status               String             @default("DELIVERED")
+  ProcurementRequest   ProcurementRequest @relation(fields: [procurementRequestId], references: [id], onDelete: Cascade)
+  User                 User?              @relation(fields: [receivedById], references: [id])
+
+  @@index([procurementRequestId])
+}
+
+model Document {
+  id          String   @id @default(uuid())
+  projectId   String?
+  boqId       String?
+  contractorId String?
+  uploadedById String?
+  fileName    String
+  fileType    String?
+  mimeType    String?
+  fileSize    Int?
+  fileUrl     String?
+  storageKey  String?
+  sha256      String?
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  Project     Project? @relation(fields: [projectId], references: [id])
+  Boq         Boq?     @relation(fields: [boqId], references: [id])
+  Contractor  Contractor? @relation(fields: [contractorId], references: [id])
+  User        User?    @relation(fields: [uploadedById], references: [id])
+
+  @@index([projectId])
+  @@index([boqId])
+  @@index([contractorId])
 }

@@ -2,13 +2,14 @@ import { BlockchainEventType } from "@prisma/client";
 import type { PublicUser } from "../types";
 import { ApiError } from "../http/errors";
 import { assertCanReadProject, projectListWhere } from "./access.service";
-import { passportRepository, type PassportProjectWithHistory } from "../repositories/passport.repository";
+import { passportRepository } from "../repositories/passport.repository";
+import { procurementService } from "./procurement.service";
 
 function iso(value: Date | null): string | null {
   return value?.toISOString() ?? null;
 }
 
-function toPassportProof(event: PassportProjectWithHistory["blockchainEvents"][number]) {
+function toPassportProof(event: any) {
   const confirmed = Boolean(event.txHash && event.blockNumber != null && event.blockNumber > 0);
   return {
     id: event.id,
@@ -19,18 +20,11 @@ function toPassportProof(event: PassportProjectWithHistory["blockchainEvents"][n
     blockNumber: event.blockNumber,
     confirmationState: confirmed ? "CONFIRMED" : "PENDING",
     confirmed,
-    createdAt: event.createdAt.toISOString(),
+    createdAt: event.createdAt?.toISOString?.() ?? event.createdAt,
   };
 }
 
-function toRelatedProof(event: {
-  id: string;
-  eventType: BlockchainEventType;
-  referenceId: string | null;
-  txHash: string | null;
-  blockNumber: number | null;
-  createdAt: Date;
-} | null) {
+function toRelatedProof(event: any | null) {
   if (!event) return null;
   const confirmed = Boolean(event.txHash && event.blockNumber != null && event.blockNumber > 0);
   return {
@@ -41,11 +35,17 @@ function toRelatedProof(event: {
     blockNumber: event.blockNumber,
     confirmationState: confirmed ? "CONFIRMED" : "PENDING",
     confirmed,
-    createdAt: event.createdAt.toISOString(),
+    createdAt: event.createdAt?.toISOString?.() ?? event.createdAt,
   };
 }
 
-function procurementObservationView(observation: PassportProjectWithHistory["contractor"]["procurementLinks"][number]["procurementRecord"]["observations"][number]) {
+function toArray(value: any): any[] {
+  if (Array.isArray(value)) return value;
+  if (value == null) return [];
+  return [value];
+}
+
+function procurementObservationView(observation: any) {
   return {
     id: observation.id,
     ocid: observation.ocid,
@@ -70,43 +70,38 @@ function procurementObservationView(observation: PassportProjectWithHistory["con
     contractEndDate: iso(observation.contractEndDate),
     normalizedData: observation.normalizedData,
     sourceDigest: observation.sourceDigest,
-    retrievedAt: observation.retrievedAt.toISOString(),
+    retrievedAt: observation.retrievedAt?.toISOString?.() ?? observation.retrievedAt,
   };
 }
 
-function projectPassport(row: PassportProjectWithHistory) {
-  const blockchainProofs = row.blockchainEvents.map(toPassportProof);
+function projectPassport(row: any, procurementRecords: any[] = []) {
+  const contractorRow = row.Contractor ?? row.contractor;
+  const milestones = row.Milestone ?? row.milestones ?? [];
+  const variations = row.ContractVariation ?? row.variations ?? [];
+  const lifecycleHistory = row.ProjectStatusHistory ?? row.projectStatusHistory ?? [];
+  const blockchainProofs = (row.blockchainEvents ?? [])
+    .filter((event: any) => event.eventType !== BlockchainEventType.RESOLUTION)
+    .map(toPassportProof);
   const proofFor = (eventType: BlockchainEventType, referenceId: string) =>
-    blockchainProofs.find(
-      (proof) => proof.eventType === eventType && proof.referenceId === referenceId,
-    ) ?? null;
-  const proofById = (eventId: string) =>
-    blockchainProofs.find((proof) => proof.id === eventId) ?? null;
+    blockchainProofs.find((proof: any) => proof.eventType === eventType && proof.referenceId === referenceId) ?? null;
 
   return {
     contractor: {
-      id: row.contractor.id,
-      legalName: row.contractor.legalName,
-      crbRegistrationNumber: row.contractor.crbRegistrationNumber,
-      crbCategory: row.contractor.crbCategory,
-      crbType: row.contractor.crbType,
-      crbClass: row.contractor.crbClass,
-      crbStatus: row.contractor.crbStatus,
-      crbLastVerifiedAt: iso(row.contractor.crbLastVerifiedAt),
-      crbSource: row.contractor.crbSource,
-      procurementRecords: row.contractor.procurementLinks.map((link) => ({
-        sourceSystem: link.procurementRecord.sourceSystem,
-        externalReference: link.procurementRecord.externalReference,
-        sourceRecordId: link.procurementRecord.sourceRecordId,
-        sourceReference: link.procurementRecord.sourceUrl,
-        linkedAt: link.linkedAt.toISOString(),
-        observations: link.procurementRecord.observations.map(procurementObservationView),
-      })),
+      id: contractorRow?.id,
+      legalName: contractorRow?.legalName,
+      crbRegistrationNumber: contractorRow?.crbRegistrationNumber,
+      crbCategory: contractorRow?.crbCategory,
+      crbType: contractorRow?.crbType,
+      crbClass: contractorRow?.crbClass,
+      crbStatus: contractorRow?.crbStatus,
+      crbLastVerifiedAt: iso(contractorRow?.crbLastVerifiedAt),
+      crbSource: contractorRow?.crbSource,
+      procurementRecords,
     },
     project: {
       id: row.id,
       lifecycleStatus: row.lifecycleStatus,
-      contractorId: row.contractorId,
+      contractorId: row.contractorId ?? contractorRow?.id,
       name: row.name,
       description: row.description,
       nestTenderReference: row.nestTenderReference,
@@ -116,10 +111,10 @@ function projectPassport(row: PassportProjectWithHistory) {
       contractStatus: row.contractStatus,
       contractStartDate: iso(row.contractStartDate),
       contractEndDate: iso(row.contractEndDate),
-      createdAt: row.createdAt.toISOString(),
-      updatedAt: row.updatedAt.toISOString(),
+      createdAt: row.createdAt?.toISOString?.() ?? row.createdAt,
+      updatedAt: row.updatedAt?.toISOString?.() ?? row.updatedAt,
     },
-    lifecycleHistory: row.lifecycleHistory.map((entry) => ({
+    lifecycleHistory: lifecycleHistory.map((entry: any) => ({
       id: entry.id,
       sequence: entry.sequence,
       previousStatus: entry.previousStatus,
@@ -128,159 +123,133 @@ function projectPassport(row: PassportProjectWithHistory) {
       actorRole: entry.actorRole,
       isBaseline: entry.isBaseline,
       reason: entry.reason,
-      createdAt: entry.createdAt.toISOString(),
+      createdAt: entry.createdAt?.toISOString?.() ?? entry.createdAt,
     })),
-    milestones: row.milestones.map((milestone) => ({
-      id: milestone.id,
-      name: milestone.name,
-      description: milestone.description,
-      status: milestone.status,
-      statusHistory: milestone.statusHistory.map((entry) => ({
-        id: entry.id,
-        sequence: entry.sequence,
-        previousStatus: entry.previousStatus,
-        newStatus: entry.newStatus,
-        actorName: entry.actorName,
-        actorRole: entry.actorRole,
-        evidenceId: entry.evidenceId,
-        isBaseline: entry.isBaseline,
-        reason: entry.reason,
-        createdAt: entry.createdAt.toISOString(),
-      })),
-      policy: milestone.policy
-        ? {
-            id: milestone.policy.id,
-            name: milestone.policy.name,
-            requiredApprovals: milestone.policy.requiredApprovals,
-            allowedRoles: milestone.policy.allowedRoles,
-          }
-        : null,
-      createdAt: milestone.createdAt.toISOString(),
-      updatedAt: milestone.updatedAt.toISOString(),
-      evidence: milestone.evidence.map((evidence) => ({
-        id: evidence.id,
-        milestoneId: evidence.milestoneId,
-        status: evidence.status,
-        currentVersionId: evidence.currentVersionId,
-        createdAt: evidence.createdAt.toISOString(),
-        versions: evidence.versions.map((version) => ({
-          id: version.id,
-          versionNumber: version.versionNumber,
-          sha256: version.sha256,
-          createdAt: version.createdAt.toISOString(),
-          verificationStatus:
-            version.verifications[version.verifications.length - 1]?.status ?? null,
-          verifications: version.verifications.map((verification) => ({
-            id: verification.id,
-            status: verification.status,
-            source: verification.source,
-            createdAt: verification.createdAt.toISOString(),
-          })),
-          blockchainProof: proofFor(BlockchainEventType.VERIFICATION, version.id),
-        })),
-        attestations: evidence.attestations.map((attestation) => ({
-          id: attestation.id,
-          evidenceId: evidence.id,
-          milestoneId: attestation.milestoneId,
-          policyId: milestone.policy?.id ?? null,
-          decision: attestation.decision,
-          verifierRole: attestation.verifierRole,
-          createdAt: attestation.createdAt.toISOString(),
-          blockchainProof: proofFor(BlockchainEventType.ATTESTATION, attestation.id),
-        })),
-      })),
-      corrections: milestone.corrections.map((correction) => ({
-        id: correction.id,
-        status: correction.status,
-        reason: correction.reason,
-        createdAt: correction.createdAt.toISOString(),
-        originalRecord: {
-          eventId: correction.originalEvent.id,
-          eventType: correction.originalEvent.eventType,
-          referenceId: correction.originalEvent.referenceId,
-          evidenceVersion: correction.originalEvidenceVersion
-            ? {
-                id: correction.originalEvidenceVersion.id,
-                evidenceId: correction.originalEvidenceVersion.evidenceId,
-                versionNumber: correction.originalEvidenceVersion.versionNumber,
-                sha256: correction.originalEvidenceVersion.sha256,
-                createdAt: correction.originalEvidenceVersion.createdAt.toISOString(),
-              }
-            : null,
-          blockchainProof: proofById(correction.originalEvent.id),
-        },
-        correctedEvidence: correction.evidence
+    milestones: milestones.map((milestone: any) => {
+      const policy = milestone.VerificationPolicy ?? milestone.policy;
+      const evidence = milestone.evidence ?? milestone.Evidence ?? [];
+      const corrections = milestone.corrections ?? milestone.Correction ?? [];
+      const disputes = milestone.disputes ?? milestone.Dispute ?? [];
+      return {
+        id: milestone.id,
+        name: milestone.name,
+        description: milestone.description,
+        status: milestone.status,
+        statusHistory: [],
+        policy: policy
           ? {
-              id: correction.evidence.id,
-              currentVersionId: correction.evidence.currentVersionId,
-              versions: correction.evidence.versions.map((version) => ({
+              id: policy.id,
+              name: policy.name,
+              requiredApprovals: policy.requiredApprovals,
+              allowedRoles: policy.allowedRoles,
+            }
+          : null,
+        createdAt: milestone.createdAt?.toISOString?.() ?? milestone.createdAt,
+        updatedAt: milestone.updatedAt?.toISOString?.() ?? milestone.updatedAt,
+        evidence: evidence.map((ev: any) => {
+          const versions = (ev.EvidenceVersion_EvidenceVersion_evidenceIdToEvidence ?? ev.versions ?? [])
+            .slice()
+            .sort((a: any, b: any) => Number(a.versionNumber ?? 0) - Number(b.versionNumber ?? 0));
+          const attestations = ev.Attestation ?? ev.attestations ?? [];
+          return {
+            id: ev.id,
+            milestoneId: ev.milestoneId,
+            status: ev.status,
+            currentVersionId: ev.currentVersionId,
+            createdAt: ev.createdAt?.toISOString?.() ?? ev.createdAt,
+            versions: versions.map((version: any) => {
+              const verifications = version.Verification ?? version.verifications ?? [];
+              return {
                 id: version.id,
                 versionNumber: version.versionNumber,
                 sha256: version.sha256,
-                createdAt: version.createdAt.toISOString(),
-              })),
-            }
-          : null,
-        correctionProof: correction.correctionEventId
-          ? proofById(correction.correctionEventId)
-          : null,
-        resolutions: correction.resolutions.map((resolution) => ({
-          id: resolution.id,
-          status: resolution.status,
-          resolution: resolution.resolution,
-          resolvedByRole: resolution.resolvedBy.role,
-          correctedEvidenceVersion: resolution.correctedEvidenceVersion
-            ? {
-                id: resolution.correctedEvidenceVersion.id,
-                evidenceId: resolution.correctedEvidenceVersion.evidenceId,
-                versionNumber: resolution.correctedEvidenceVersion.versionNumber,
-                sha256: resolution.correctedEvidenceVersion.sha256,
-                createdAt: resolution.correctedEvidenceVersion.createdAt.toISOString(),
-              }
-            : null,
-          createdAt: resolution.createdAt.toISOString(),
+                createdAt: version.createdAt?.toISOString?.() ?? version.createdAt,
+                verificationStatus: verifications[verifications.length - 1]?.status ?? null,
+                verifications: verifications.map((verification: any) => ({
+                  id: verification.id,
+                  status: verification.status,
+                  source: verification.source,
+                  createdAt: verification.createdAt?.toISOString?.() ?? verification.createdAt,
+                })),
+                blockchainProof: proofFor(BlockchainEventType.VERIFICATION, version.id),
+              };
+            }),
+            attestations: attestations.map((attestation: any) => ({
+              id: attestation.id,
+              evidenceId: ev.id,
+              milestoneId: attestation.milestoneId,
+              policyId: policy?.id ?? null,
+              decision: attestation.decision,
+              verifierRole: attestation.verifierRole,
+              createdAt: attestation.createdAt?.toISOString?.() ?? attestation.createdAt,
+              blockchainProof: proofFor(BlockchainEventType.ATTESTATION, attestation.id),
+            })),
+          };
+        }),
+        corrections: corrections.map((correction: any) => ({
+          id: correction.id,
+          status: correction.status,
+          reason: correction.reason,
+          createdAt: correction.createdAt?.toISOString?.() ?? correction.createdAt,
+          originalRecord: { eventId: correction.originalEventId ?? null, eventType: BlockchainEventType.CORRECTION, referenceId: correction.id },
+          resolutions: (correction.CorrectionResolution ?? correction.resolutions ?? []).map((resolution: any) => ({
+            id: resolution.id,
+            status: resolution.status,
+            resolution: resolution.resolution,
+            resolvedByRole: resolution.User?.role ?? resolution.resolvedBy?.role ?? null,
+            correctedEvidenceVersion: resolution.EvidenceVersion
+              ? {
+                  id: resolution.EvidenceVersion.id,
+                  evidenceId: resolution.EvidenceVersion.evidenceId,
+                  versionNumber: resolution.EvidenceVersion.versionNumber,
+                  sha256: resolution.EvidenceVersion.sha256,
+                  createdAt: resolution.EvidenceVersion.createdAt?.toISOString?.() ?? resolution.EvidenceVersion.createdAt,
+                }
+              : null,
+            createdAt: resolution.createdAt?.toISOString?.() ?? resolution.createdAt,
+          })),
         })),
-      })),
-      disputes: milestone.disputes.map((dispute) => ({
-        id: dispute.id,
-        evidenceId: dispute.evidenceId,
-        status: dispute.status,
-        reason: dispute.reason,
-        raisedByRole: dispute.raisedBy.role,
-        originalProof: toRelatedProof(dispute.originalEvent),
-        disputeProof: toRelatedProof(dispute.disputeEvent),
-        resolutionProof: toRelatedProof(dispute.resolutionEvent),
-        resolutions: dispute.resolutions.map((resolution) => ({
-          id: resolution.id,
-          status: resolution.status,
-          resolution: resolution.resolution,
-          resolvedByRole: resolution.resolvedBy.role,
-          createdAt: resolution.createdAt.toISOString(),
+        disputes: disputes.map((dispute: any) => ({
+          id: dispute.id,
+          evidenceId: dispute.evidenceId,
+          status: dispute.status,
+          reason: dispute.reason,
+          raisedByRole: dispute.User?.role ?? dispute.raisedBy?.role ?? null,
+          originalProof: toRelatedProof(dispute.originalEvent),
+          disputeProof: toRelatedProof(dispute.disputeEvent),
+          resolutionProof: toRelatedProof(dispute.resolutionEvent),
+          resolutions: toArray(dispute.DisputeResolution ?? dispute.resolutions ?? []).map((resolution: any) => ({
+            id: resolution.id,
+            status: resolution.status,
+            resolution: resolution.resolution,
+            resolvedByRole: resolution.User?.role ?? resolution.resolvedBy?.role ?? null,
+            createdAt: resolution.createdAt?.toISOString?.() ?? resolution.createdAt,
+          })),
+          createdAt: dispute.createdAt?.toISOString?.() ?? dispute.createdAt,
+          updatedAt: dispute.updatedAt?.toISOString?.() ?? dispute.updatedAt,
         })),
-        createdAt: dispute.createdAt.toISOString(),
-        updatedAt: dispute.updatedAt.toISOString(),
-      })),
-    })),
-    variations: row.variations.map((variation) => ({
+      };
+    }),
+    variations: variations.map((variation: any) => ({
       id: variation.id,
       variationReference: variation.variationReference,
       reason: variation.reason,
       status: variation.status,
-      createdAt: variation.createdAt.toISOString(),
-      review: variation.reviewedAt ? { reviewedByRole: variation.reviewedBy?.role ?? null, reviewedAt: variation.reviewedAt.toISOString() } : null,
+      createdAt: variation.createdAt?.toISOString?.() ?? variation.createdAt,
+      review: variation.reviewedAt ? { reviewedByRole: variation.User_ContractVariation_reviewedByIdToUser?.role ?? null, reviewedAt: variation.reviewedAt?.toISOString?.() ?? variation.reviewedAt } : null,
       originalState: variation.originalState,
       proposedState: variation.proposedState,
       milestone: variation.milestone,
       evidence: variation.evidence,
       previousProof: toRelatedProof(variation.previousEvent),
       variationProof: toRelatedProof(variation.variationEvent),
-      resolutions: variation.resolutions.map((resolution) => ({
+      resolutions: (variation.VariationResolution ?? variation.resolutions ?? []).map((resolution: any) => ({
         id: resolution.id,
         status: resolution.status,
         decision: resolution.decision,
         note: resolution.note,
-        resolvedByRole: resolution.resolvedBy.role,
-        createdAt: resolution.createdAt.toISOString(),
+        resolvedByRole: resolution.User?.role ?? resolution.resolvedBy?.role ?? null,
+        createdAt: resolution.createdAt?.toISOString?.() ?? resolution.createdAt,
       })),
     })),
     blockchainProofs,
@@ -290,16 +259,24 @@ function projectPassport(row: PassportProjectWithHistory) {
 export const passportService = {
   async list(actor: PublicUser) {
     const rows = await passportRepository.findAccessible(projectListWhere(actor));
-    return rows.map(projectPassport);
+    return rows.map((row) => projectPassport(row, []));
   },
-
   async getByProjectId(actor: PublicUser, projectId: string) {
-    // This helper preserves the established 404-for-missing / 403-for-inaccessible detail contract.
     await assertCanReadProject(actor, projectId);
     const row = await passportRepository.findById(projectId);
     if (!row) {
       throw new ApiError(404, "PROJECT_NOT_FOUND", "project not found");
     }
-    return projectPassport(row);
+    const contractorRow = (row as any).Contractor ?? (row as any).contractor;
+    let procurementRecords: any[] = [];
+    if (contractorRow?.id) {
+      try {
+        const links = await procurementService.listForContractor(contractorRow.id);
+        procurementRecords = links.map((l: any) => l.record ?? l);
+      } catch {
+        procurementRecords = [];
+      }
+    }
+    return projectPassport(row, procurementRecords);
   },
 };

@@ -3,6 +3,8 @@ import { healthRouter } from "./health.routes";
 import { authRouter } from "./auth.routes";
 import { usersRouter } from "./users.routes";
 import { contractorsRouter } from "./contractors.routes";
+import { beneficiaryRouter } from "./beneficiary.routes";
+import { fundingRouter } from "./funding.routes";
 import { projectsRouter } from "./projects.routes";
 import { milestonesRouter } from "./milestones.routes";
 import { evidenceRouter } from "./evidence.routes";
@@ -19,6 +21,10 @@ import { procurementRouter } from "./procurement.routes";
 import { notificationsRouter } from "./notifications.routes";
 import { invitationsRouter } from "./invitations.routes";
 import { contractsRouter } from "./contracts.routes";
+import { paymentsRouter } from "./payments.routes";
+import { procurementRequestsRouter } from "./procurement-requests.routes";
+import { boqRouter } from "./boq.routes";
+import { workforceRouter } from "./workforce.routes";
 
 export const apiRouter = Router();
 
@@ -26,6 +32,8 @@ apiRouter.use("/health", healthRouter);
 apiRouter.use("/auth", authRouter);
 apiRouter.use("/users", usersRouter);
 apiRouter.use("/contractors", contractorsRouter);
+apiRouter.use("/beneficiaries", beneficiaryRouter);
+apiRouter.use("/funding", fundingRouter);
 apiRouter.use("/projects", projectsRouter);
 apiRouter.use("/milestones", milestonesRouter);
 apiRouter.use("/evidence", evidenceRouter);
@@ -41,6 +49,13 @@ apiRouter.use("/public", publicRouter);
 // The old unaudited /integrations/crb/:registrationNumber lookup was removed.
 apiRouter.use("/integrations/nest", nestRouter);
 apiRouter.use("/procurement", procurementRouter);
+apiRouter.use("/procurement-requests", procurementRequestsRouter);
+apiRouter.use("/projects", procurementRequestsRouter);
 apiRouter.use("/notifications", notificationsRouter);
 apiRouter.use("/invitations", invitationsRouter);
 apiRouter.use("/contracts", contractsRouter);
+apiRouter.use("/payments", paymentsRouter);
+apiRouter.use("/boq", boqRouter);
+apiRouter.use("/workforce", workforceRouter);
+apiRouter.use("/projects", workforceRouter); // also allow project-scoped under projects
+apiRouter.use("/contractors", workforceRouter);

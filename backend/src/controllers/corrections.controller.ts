@@ -26,27 +26,27 @@ function toProof(event: Pick<BlockchainEvent, "id" | "eventType" | "referenceId"
   };
 }
 
-function toHttpCorrection(row: CorrectionRecord, proof?: ProofView | null) {
+function toHttpCorrection(row: any, proof?: ProofView | null) {
   return {
     id: row.id,
     milestoneId: row.milestoneId,
     originalEventId: row.originalEventId,
-    originalProof: toProof(row.originalEvent),
-    originalEvidenceVersion: row.originalEvidenceVersion
+    originalProof: toProof(row.BlockchainEvent_Correction_originalEventIdToBlockchainEvent),
+    originalEvidenceVersion: row.EvidenceVersion
       ? {
-          id: row.originalEvidenceVersion.id,
-          evidenceId: row.originalEvidenceVersion.evidenceId,
-          versionNumber: row.originalEvidenceVersion.versionNumber,
-          sha256: row.originalEvidenceVersion.sha256,
-          createdAt: row.originalEvidenceVersion.createdAt.toISOString(),
+          id: row.EvidenceVersion.id,
+          evidenceId: row.EvidenceVersion.evidenceId,
+          versionNumber: row.EvidenceVersion.versionNumber,
+          sha256: row.EvidenceVersion.sha256,
+          createdAt: row.EvidenceVersion.createdAt.toISOString(),
         }
       : null,
     evidenceId: row.evidenceId,
-    correctedEvidence: row.evidence
+    correctedEvidence: row.Evidence
       ? {
-          id: row.evidence.id,
-          currentVersionId: row.evidence.currentVersionId,
-          versions: row.evidence.versions.map((version) => ({
+          id: row.Evidence.id,
+          currentVersionId: row.Evidence.currentVersionId,
+          versions: (row.Evidence.EvidenceVersion_EvidenceVersion_evidenceIdToEvidence ?? []).map((version: any) => ({
             id: version.id,
             versionNumber: version.versionNumber,
             sha256: version.sha256,
@@ -57,24 +57,24 @@ function toHttpCorrection(row: CorrectionRecord, proof?: ProofView | null) {
     actorId: row.actorId,
     reason: row.reason,
     status: row.status,
-    blockchainProof: toProof(proof === undefined ? row.correctionEvent : proof),
-    resolutions: row.resolutions.map((resolution) => ({
-      id: resolution.id,
-      status: resolution.status,
-      resolution: resolution.resolution,
-      correctedEvidenceVersion: resolution.correctedEvidenceVersion
+    blockchainProof: toProof(proof === undefined ? row.BlockchainEvent_Correction_correctionEventIdToBlockchainEvent : proof),
+    resolutions: row.CorrectionResolution ? [({
+      id: row.CorrectionResolution.id,
+      status: row.CorrectionResolution.status,
+      resolution: row.CorrectionResolution.resolution,
+      correctedEvidenceVersion: row.CorrectionResolution.EvidenceVersion
         ? {
-            id: resolution.correctedEvidenceVersion.id,
-            evidenceId: resolution.correctedEvidenceVersion.evidenceId,
-            versionNumber: resolution.correctedEvidenceVersion.versionNumber,
-            sha256: resolution.correctedEvidenceVersion.sha256,
-            createdAt: resolution.correctedEvidenceVersion.createdAt.toISOString(),
+            id: row.CorrectionResolution.EvidenceVersion.id,
+            evidenceId: row.CorrectionResolution.EvidenceVersion.evidenceId,
+            versionNumber: row.CorrectionResolution.EvidenceVersion.versionNumber,
+            sha256: row.CorrectionResolution.EvidenceVersion.sha256,
+            createdAt: row.CorrectionResolution.EvidenceVersion.createdAt.toISOString(),
           }
         : null,
-      resolvedById: resolution.resolvedById,
-      resolvedByRole: resolution.resolvedBy.role,
-      createdAt: resolution.createdAt.toISOString(),
-    })),
+      resolvedById: row.CorrectionResolution.resolvedById,
+      resolvedByRole: row.CorrectionResolution.User?.role ?? null,
+      createdAt: row.CorrectionResolution.createdAt.toISOString(),
+    })] : [],
     createdAt: row.createdAt.toISOString(),
   };
 }

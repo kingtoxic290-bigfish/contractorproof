@@ -1,5 +1,6 @@
 import {
   AttestationDecision,
+  BlockchainEventType,
   CorrectionStatus,
   DisputeStatus,
   EvidenceStatus,
@@ -10,10 +11,7 @@ import {
 import { ApiError } from "../http/errors";
 import type { PublicUser } from "../types";
 import { assertCanReadContractor } from "./access.service";
-import {
-  contractorPassportRepository,
-  type ContractorPassportRow,
-} from "../repositories/passport.repository";
+import { contractorPassportRepository } from "../repositories/passport.repository";
 
 /**
  * Live Contractor Passport.
@@ -74,7 +72,7 @@ const PRIVILEGED_PASSPORT_ROLES: Role[] = [
   Role.PROCUREMENT_OFFICER,
 ];
 
-type EvidenceRow = ContractorPassportRow["projects"][number]["milestones"][number]["evidence"][number];
+type EvidenceRow = any;
 
 function evidenceCounts(evidenceRows: EvidenceRow[]) {
   const byStatus = emptyCounter(EVIDENCE_STATUSES);
@@ -96,7 +94,7 @@ function evidenceCounts(evidenceRows: EvidenceRow[]) {
   return { total: evidenceRows.length, byStatus, attestations, verification };
 }
 
-type MilestoneRow = ContractorPassportRow["projects"][number]["milestones"][number];
+type MilestoneRow = any;
 
 type MilestoneHistoryRow = Awaited<ReturnType<typeof contractorPassportRepository.listMilestoneStatusHistory>>[number];
 
@@ -134,7 +132,7 @@ function milestoneView(row: MilestoneRow, statusHistory: MilestoneHistoryRow[]) 
   };
 }
 
-type ProjectRow = ContractorPassportRow["projects"][number];
+type ProjectRow = any;
 type ProjectHistoryRow = Awaited<ReturnType<typeof contractorPassportRepository.listProjectStatusHistory>>[number];
 
 /**
@@ -149,7 +147,7 @@ function projectView(
   milestoneHistory: MilestoneHistoryRow[],
 ) {
   const privileged = PRIVILEGED_PASSPORT_ROLES.includes(viewer.role);
-  const ownedByViewer = viewer.role === Role.CLIENT && row.client?.id === viewer.id;
+  const ownedByViewer = viewer.role === Role.CLIENT && ((row.client?.id === viewer.id) || (row.User?.id === viewer.id) || (row.clientId === viewer.id));
   // Another client's project narrative and client identity are not part of a
   // contractor's public-facing record.
   const clientVisible = privileged || ownedByViewer;
@@ -160,7 +158,7 @@ function projectView(
     history.push(entry);
     statusHistoryByMilestone.set(entry.milestoneId, history);
   }
-  const milestones = row.milestones.map((milestone) =>
+  const milestones = (row.milestones ?? []).map((milestone: any) =>
     milestoneView(milestone, statusHistoryByMilestone.get(milestone.id) ?? []),
   );
   const milestoneStatus = emptyCounter(MILESTONE_STATUSES);
@@ -188,18 +186,20 @@ function projectView(
     accumulate(corrections, milestone.corrections.byStatus, asCorrectionStatus);
   }
 
-  const proof = row.blockchainEvents.reduce(
-    (accumulator, event) => {
-      accumulator.total += 1;
-      if (isConfirmed(event.txHash, event.blockNumber)) {
-        accumulator.confirmed += 1;
-      } else {
-        accumulator.pending += 1;
-      }
-      return accumulator;
-    },
-    { total: 0, confirmed: 0, pending: 0 },
-  );
+  const proof = ((row as any).blockchainEvents ?? (row as any).BlockchainEvent ?? [])
+    .filter((event: any) => event.eventType !== BlockchainEventType.RESOLUTION)
+    .reduce(
+      (accumulator: any, event: any) => {
+        accumulator.total += 1;
+        if (isConfirmed(event.txHash, event.blockNumber)) {
+          accumulator.confirmed += 1;
+        } else {
+          accumulator.pending += 1;
+        }
+        return accumulator;
+      },
+      { total: 0, confirmed: 0, pending: 0 },
+    );
 
   return {
     id: row.id,
@@ -216,7 +216,7 @@ function projectView(
     })),
     name: row.name,
     description: clientVisible ? row.description : null,
-    clientName: clientVisible ? (row.client?.fullName ?? null) : null,
+    clientName: clientVisible ? (row.client?.fullName ?? row.User?.fullName ?? null) : null,
     clientVisible,
     contractStatus: row.contractStatus,
     contractStartDate: iso(row.contractStartDate),
@@ -231,9 +231,9 @@ function projectView(
       total: milestones.length,
       byStatus: milestoneStatus,
       allVerified:
-        milestones.length > 0 && milestones.every((milestone) => milestone.status === MilestoneStatus.VERIFIED),
+        milestones.length > 0 && milestones.every((milestone: any) => milestone.status === MilestoneStatus.VERIFIED),
       withUnverified:
-        milestones.some((milestone) => milestone.status !== MilestoneStatus.VERIFIED),
+        milestones.some((milestone: any) => milestone.status !== MilestoneStatus.VERIFIED),
     },
     evidence: { total: evidenceTotal, byStatus: evidenceByStatus },
     attestations,
@@ -245,7 +245,7 @@ function projectView(
 }
 
 function crbCheckView(
-  row: ContractorPassportRow["crbVerifications"][number],
+  row: any,
 ) {
   return {
     id: row.id,
@@ -266,7 +266,7 @@ function crbCheckView(
 }
 
 function toContractorPassport(
-  row: ContractorPassportRow,
+  row: any,
   viewer: PublicUser,
   lifecycleHistory: ProjectHistoryRow[],
   milestoneHistory: MilestoneHistoryRow[],
@@ -277,7 +277,7 @@ function toContractorPassport(
     history.push(entry);
     historyByProject.set(entry.projectId, history);
   }
-  const projects = row.projects.map((project) =>
+  const projects = ((row as any).projects ?? (row as any).Project ?? []).map((project: any) =>
     projectView(
       project,
       viewer,
@@ -285,14 +285,14 @@ function toContractorPassport(
       milestoneHistory,
     ),
   );
-  const withheldProjectDetails = projects.filter((project) => !project.clientVisible).length;
+  const withheldProjectDetails = projects.filter((project: any) => !project.clientVisible).length;
 
   const totals = {
     projects: projects.length,
-    projectsWithAllMilestonesVerified: projects.filter((project) => project.milestoneStatus.allVerified).length,
-    projectsWithUnverifiedMilestones: projects.filter((project) => project.milestoneStatus.withUnverified).length,
-    projectsWithoutMilestones: projects.filter((project) => project.milestoneStatus.total === 0).length,
-    projectsWithBlockchainProofs: projects.filter((project) => project.proof.total > 0).length,
+    projectsWithAllMilestonesVerified: projects.filter((project: any) => project.milestoneStatus.allVerified).length,
+    projectsWithUnverifiedMilestones: projects.filter((project: any) => project.milestoneStatus.withUnverified).length,
+    projectsWithoutMilestones: projects.filter((project: any) => project.milestoneStatus.total === 0).length,
+    projectsWithBlockchainProofs: projects.filter((project: any) => project.proof.total > 0).length,
   };
 
   const milestones = emptyCounter(MILESTONE_STATUSES);
@@ -303,7 +303,7 @@ function toContractorPassport(
   const corrections = emptyCounter(CORRECTION_STATUSES);
   const proof = { total: 0, confirmed: 0, pending: 0 };
 
-  for (const project of projects) {
+  for (const project of projects as any[]) {
     accumulate(milestones, project.milestoneStatus.byStatus, asMilestoneStatus);
     accumulate(evidence, project.evidence.byStatus, asEvidenceStatus);
     accumulate(attestations, project.attestations, asAttestationDecision);
@@ -325,13 +325,13 @@ function toContractorPassport(
   // contract is being administered, not whether the delivered work is
   // evidenced and verified, so treating COMPLETED as proof of completion would
   // put unverified work into the contractor's historical record.
-  const verifiedHistory = projects.filter((project) => project.milestoneStatus.allVerified);
-  const activeProjects = projects.filter((project) => !project.milestoneStatus.allVerified);
+  const verifiedHistory = projects.filter((project: any) => project.milestoneStatus.allVerified);
+  const activeProjects = projects.filter((project: any) => !project.milestoneStatus.allVerified);
 
   return {
     scope: {
       viewerRole: viewer.role,
-      isOwnPassport: row.userId === viewer.id,
+      isOwnPassport: row.userId === viewer.id || (row as any).User?.id === viewer.id,
       contractorProjectCount: totals.projects,
       withheldProjectDetailCount: withheldProjectDetails,
       milestoneCompletionBasis:
@@ -354,9 +354,11 @@ function toContractorPassport(
       updatedAt: row.updatedAt.toISOString(),
     },
     crbRegistrations: {
-      checkCount: row.crbVerifications.length,
-      latest: row.crbVerifications[0] ? crbCheckView(row.crbVerifications[0]) : null,
-      history: row.crbVerifications.map(crbCheckView),
+      checkCount: ((row as any).crbVerifications ?? (row as any).CrbVerification ?? []).length,
+      latest: ((row as any).crbVerifications ?? (row as any).CrbVerification ?? [])[0]
+        ? crbCheckView(((row as any).crbVerifications ?? (row as any).CrbVerification ?? [])[0])
+        : null,
+      history: ((row as any).crbVerifications ?? (row as any).CrbVerification ?? []).map(crbCheckView),
     },
     totals: {
       ...totals,
@@ -391,13 +393,54 @@ export const contractorPassportService = {
     if (!row) {
       throw new ApiError(404, "CONTRACTOR_NOT_FOUND", "contractor not found");
     }
+    const loadedProjects = ((row as any).Project ?? (row as any).projects ?? []) as any[];
+    const projectsForHistory = loadedProjects;
     const lifecycleHistory = await contractorPassportRepository.listProjectStatusHistory(
-      row.projects.map((project) => project.id),
+      projectsForHistory.map((project: any) => project.id),
     );
     const milestoneHistory = await contractorPassportRepository.listMilestoneStatusHistory(
-      row.projects.flatMap((project) => project.milestones.map((milestone) => milestone.id)),
+      projectsForHistory.flatMap((project: any) => ((project.Milestone ?? project.milestones ?? []) as any[]).map((milestone: any) => milestone.id)),
     );
-    return toContractorPassport(row, actor, lifecycleHistory, milestoneHistory);
+    const normalizedRow: any = {
+      ...row,
+      projects: projectsForHistory.map((project: any) => {
+        const milestones = (project.Milestone ?? project.milestones ?? []).map((milestone: any) => {
+          const mappedMilestone = {
+            ...milestone,
+            evidence: (milestone.Evidence ?? milestone.evidence ?? []).map((ev: any) => ({
+              ...ev,
+              attestations: ev.Attestation ?? ev.attestations ?? [],
+              versions: (ev.EvidenceVersion_EvidenceVersion_evidenceIdToEvidence ?? ev.versions ?? ev.EvidenceVersion ?? [])
+                .slice()
+                .sort((a: any, b: any) => Number(a.versionNumber ?? 0) - Number(b.versionNumber ?? 0))
+                .map((ver: any) => ({
+                  ...ver,
+                  verifications: ver.Verification ?? ver.verifications ?? [],
+                })),
+            })),
+            corrections: milestone.Correction ?? milestone.corrections ?? [],
+            disputes: milestone.Dispute ?? milestone.disputes ?? [],
+            statusHistory: [],
+          };
+          return mappedMilestone;
+        });
+        const { Milestone, milestones: _m, ContractVariation, variations: _v, BlockchainEvent, blockchainEvents, User, client, ...rest } = project as any;
+        return {
+          ...rest,
+          client: User ?? client ?? rest.client ?? null,
+          milestones,
+          variations: ContractVariation ?? project.variations ?? [],
+          blockchainEvents: BlockchainEvent ?? blockchainEvents ?? [],
+        };
+      }),
+      crbVerifications: ((row as any).CrbVerification ?? (row as any).crbVerifications ?? []).slice().sort((a: any, b: any) => {
+        const ta = a.checkedAt ? new Date(a.checkedAt).getTime() : 0;
+        const tb = b.checkedAt ? new Date(b.checkedAt).getTime() : 0;
+        if (tb !== ta) return tb - ta;
+        return (b.id || "").localeCompare(a.id || "");
+      }),
+    };
+    return toContractorPassport(normalizedRow, actor, lifecycleHistory, milestoneHistory);
   },
 
   async getByActor(
@@ -407,12 +450,53 @@ export const contractorPassportService = {
     if (!row) {
       throw new ApiError(404, "CONTRACTOR_NOT_FOUND", "contractor not found");
     }
+    const loadedProjects = ((row as any).Project ?? (row as any).projects ?? []) as any[];
+    const projectsForHistory = ((row as any).projects ?? (row as any).Project ?? loadedProjects) as any[];
     const lifecycleHistory = await contractorPassportRepository.listProjectStatusHistory(
-      row.projects.map((project) => project.id),
+      projectsForHistory.map((project: any) => project.id),
     );
     const milestoneHistory = await contractorPassportRepository.listMilestoneStatusHistory(
-      row.projects.flatMap((project) => project.milestones.map((milestone) => milestone.id)),
+      projectsForHistory.flatMap((project: any) => ((project.Milestone ?? project.milestones ?? []) as any[]).map((milestone: any) => milestone.id)),
     );
-    return toContractorPassport(row, actor, lifecycleHistory, milestoneHistory);
+    const normalizedRow: any = {
+      ...row,
+      projects: projectsForHistory.map((project: any) => {
+        const milestones = (project.Milestone ?? project.milestones ?? []).map((milestone: any) => {
+          const mappedMilestone = {
+            ...milestone,
+            evidence: (milestone.Evidence ?? milestone.evidence ?? []).map((ev: any) => ({
+              ...ev,
+              attestations: ev.Attestation ?? ev.attestations ?? [],
+              versions: (ev.EvidenceVersion_EvidenceVersion_evidenceIdToEvidence ?? ev.versions ?? ev.EvidenceVersion ?? [])
+                .slice()
+                .sort((a: any, b: any) => Number(a.versionNumber ?? 0) - Number(b.versionNumber ?? 0))
+                .map((ver: any) => ({
+                  ...ver,
+                  verifications: ver.Verification ?? ver.verifications ?? [],
+                })),
+            })),
+            corrections: milestone.Correction ?? milestone.corrections ?? [],
+            disputes: milestone.Dispute ?? milestone.disputes ?? [],
+            statusHistory: [],
+          };
+          return mappedMilestone;
+        });
+        const { Milestone, milestones: _m, ContractVariation, variations: _v, BlockchainEvent, blockchainEvents, User, client, ...rest } = project as any;
+        return {
+          ...rest,
+          client: User ?? client ?? rest.client ?? null,
+          milestones,
+          variations: ContractVariation ?? project.variations ?? [],
+          blockchainEvents: BlockchainEvent ?? blockchainEvents ?? [],
+        };
+      }),
+      crbVerifications: ((row as any).CrbVerification ?? (row as any).crbVerifications ?? []).slice().sort((a: any, b: any) => {
+        const ta = a.checkedAt ? new Date(a.checkedAt).getTime() : 0;
+        const tb = b.checkedAt ? new Date(b.checkedAt).getTime() : 0;
+        if (tb !== ta) return tb - ta;
+        return (b.id || "").localeCompare(a.id || "");
+      }),
+    };
+    return toContractorPassport(normalizedRow, actor, lifecycleHistory, milestoneHistory);
   },
 };

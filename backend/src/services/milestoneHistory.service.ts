@@ -78,7 +78,7 @@ export const milestoneHistoryService = {
       throw new ApiError(400, "VALIDATION_ERROR", "milestoneId must be a valid UUID");
     }
 
-    return prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<Array<{
         id: string;
         projectId: string;
@@ -227,27 +227,31 @@ export const milestoneHistoryService = {
         },
       });
 
-      if (newStatus === MilestoneStatus.REJECTED || newStatus === MilestoneStatus.VERIFIED) {
-        const milestoneRecord = await tx.milestone.findUnique({
-          where: { id: milestoneId },
-          select: { name: true },
-        });
-        try {
-          await workflowNotificationService.milestoneStatusChanged({
-            milestoneId,
-            projectId: current.projectId,
-            newStatus,
-            milestoneName: milestoneRecord?.name ?? milestoneId,
-          });
-        } catch (cause) {
-          console.error("workflow notification failed", cause);
-        }
-      }
-
       return {
         milestone: { id: updated.id, projectId: updated.projectId, status: updated.status },
         historyEntry: toHistoryView(historyRow),
+        milestoneName: (await tx.milestone.findUnique({ where: { id: milestoneId }, select: { name: true } }))?.name ?? milestoneId,
+        projectId: current.projectId,
+        newStatus,
       };
     }, { timeout: 300000 });
+
+    if (result.newStatus === MilestoneStatus.REJECTED || result.newStatus === MilestoneStatus.VERIFIED) {
+      try {
+        await workflowNotificationService.milestoneStatusChanged({
+          milestoneId,
+          projectId: result.projectId,
+          newStatus: result.newStatus,
+          milestoneName: result.milestoneName,
+        });
+      } catch (cause) {
+        console.error("workflow notification failed", cause);
+      }
+    }
+
+    return {
+      milestone: result.milestone,
+      historyEntry: result.historyEntry,
+    };
   },
 };

@@ -2,9 +2,9 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 
 const contractInclude = {
-  client: { select: { id: true, fullName: true } },
-  contractor: { select: { id: true, legalName: true, userId: true } },
-  project: { select: { id: true, name: true } },
+  User: { select: { id: true, fullName: true } },
+  Contractor: { select: { id: true, legalName: true, userId: true } },
+  Project: { select: { id: true, name: true } },
 } satisfies Prisma.ContractInclude;
 
 export type ContractWithRelations = Prisma.ContractGetPayload<{

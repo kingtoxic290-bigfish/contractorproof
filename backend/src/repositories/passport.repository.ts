@@ -2,7 +2,7 @@ import { BlockchainEventType, type Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 
 const passportInclude = {
-  contractor: {
+  Contractor: {
     select: {
       id: true,
       legalName: true,
@@ -13,285 +13,156 @@ const passportInclude = {
       crbStatus: true,
       crbLastVerifiedAt: true,
       crbSource: true,
-      procurementLinks: {
-        orderBy: [{ linkedAt: "asc" }, { id: "asc" }],
-        include: {
-          procurementRecord: {
-            include: {
-              observations: { orderBy: [{ retrievedAt: "asc" }, { id: "asc" }] },
-            },
-          },
-        },
-      },
     },
   },
-  milestones: {
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  User: true,
+  Milestone: {
     include: {
-      policy: {
-        select: { id: true, name: true, requiredApprovals: true, allowedRoles: true },
-      },
-      evidence: {
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      Evidence: {
         include: {
-          versions: {
-            orderBy: [{ versionNumber: "asc" }, { id: "asc" }],
+          Attestation: true,
+          EvidenceVersion_EvidenceVersion_evidenceIdToEvidence: {
             include: {
-              verifications: {
-                orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-                select: {
-                  id: true,
-                  status: true,
-                  source: true,
-                  createdAt: true,
-                },
-              },
-            },
-          },
-          attestations: {
-            orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-            select: {
-              id: true,
-              milestoneId: true,
-              decision: true,
-              verifierRole: true,
-              createdAt: true,
+              Verification: true,
             },
           },
         },
       },
-      corrections: {
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      Correction: {
         include: {
-          originalEvent: {
-            select: { id: true, eventType: true, referenceId: true, txHash: true, blockNumber: true },
-          },
-          originalEvidenceVersion: {
-            select: { id: true, evidenceId: true, versionNumber: true, sha256: true, createdAt: true },
-          },
-          evidence: {
-            select: {
-              id: true,
-              currentVersionId: true,
-              versions: {
-                orderBy: [{ versionNumber: "asc" }, { id: "asc" }],
-                select: { id: true, versionNumber: true, sha256: true, createdAt: true },
-              },
-            },
-          },
-          correctionEvent: {
-            select: { id: true, eventType: true, referenceId: true, txHash: true, blockNumber: true },
-          },
-          resolutions: {
-            orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          User: { select: { role: true } },
+          CorrectionResolution: {
             include: {
-              resolvedBy: { select: { role: true } },
-              correctedEvidenceVersion: {
-                select: { id: true, evidenceId: true, versionNumber: true, sha256: true, createdAt: true },
-              },
+              User: { select: { role: true } },
+              EvidenceVersion: true,
             },
           },
         },
       },
-      disputes: {
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      Dispute: {
         include: {
-          raisedBy: { select: { role: true } },
-          originalEvent: {
-            select: { id: true, eventType: true, referenceId: true, txHash: true, blockNumber: true, createdAt: true },
-          },
-          disputeEvent: {
-            select: { id: true, eventType: true, referenceId: true, txHash: true, blockNumber: true, createdAt: true },
-          },
-          resolutionEvent: {
-            select: { id: true, eventType: true, referenceId: true, txHash: true, blockNumber: true, createdAt: true },
-          },
-          resolutions: {
-            orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-            include: { resolvedBy: { select: { role: true } } },
+          User: { select: { role: true } },
+          BlockchainEvent_Dispute_originalEventIdToBlockchainEvent: true,
+          BlockchainEvent_Dispute_disputeEventIdToBlockchainEvent: true,
+          BlockchainEvent_Dispute_resolutionEventIdToBlockchainEvent: true,
+          DisputeResolution: {
+            include: {
+              User: { select: { role: true } },
+            },
           },
         },
       },
     },
   },
-  variations: {
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    include: {
-      previousEvent: { select: { id: true, eventType: true, referenceId: true, txHash: true, blockNumber: true, createdAt: true } },
-      variationEvent: { select: { id: true, eventType: true, referenceId: true, txHash: true, blockNumber: true, createdAt: true } },
-      reviewedBy: { select: { role: true } },
-      milestone: { select: { id: true, name: true, description: true } },
-      resolutions: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], include: { resolvedBy: { select: { role: true } } } },
-      evidence: { select: { id: true, currentVersionId: true, sha256: true } },
-    },
-  },
-  blockchainEvents: {
-    where: { eventType: { in: [BlockchainEventType.VERIFICATION, BlockchainEventType.ATTESTATION, BlockchainEventType.CORRECTION, BlockchainEventType.DISPUTE, BlockchainEventType.RESOLUTION, BlockchainEventType.VARIATION] } },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: {
-      id: true,
-      eventType: true,
-      referenceId: true,
-      evidenceHash: true,
-      txHash: true,
-      blockNumber: true,
-      createdAt: true,
-    },
-  },
-} satisfies Prisma.ProjectInclude;
+  ContractVariation: true,
+  BlockchainEvent: true,
+} as any;
 
 export type PassportProjectRow = Prisma.ProjectGetPayload<{ include: typeof passportInclude }>;
 type MilestoneHistoryRow = Prisma.MilestoneStatusHistoryGetPayload<Record<string, never>>;
-export type PassportProjectWithHistory = Omit<PassportProjectRow, "milestones"> & {
+export type PassportProjectWithHistory = Omit<PassportProjectRow, "Milestone" | "ContractVariation" | "ProjectStatusHistory"> & {
   lifecycleHistory: Prisma.ProjectStatusHistoryGetPayload<Record<string, never>>[];
-  milestones: (Omit<PassportProjectRow["milestones"][number], "statusHistory"> & {
-    statusHistory: MilestoneHistoryRow[];
-  })[];
+  milestones: any[];
 };
 
-async function withProjectLifecycleHistory(
-  rows: PassportProjectRow[],
-): Promise<PassportProjectWithHistory[]> {
+async function withProjectLifecycleHistory(rows: PassportProjectRow[]): Promise<PassportProjectWithHistory[]> {
   if (rows.length === 0) return [];
   const projectIds = rows.map((row) => row.id);
-  const milestoneIds = rows.flatMap((row) => row.milestones.map((milestone) => milestone.id));
-  const [history, milestoneHistory] = await Promise.all([
-    prisma.projectStatusHistory.findMany({
-      where: { projectId: { in: projectIds } },
-      orderBy: [{ sequence: "asc" }],
-    }),
-    prisma.milestoneStatusHistory.findMany({
-      where: { milestoneId: { in: milestoneIds } },
-      orderBy: [{ sequence: "asc" }],
-    }),
-  ]);
-  const historyByProject = new Map<string, typeof history>();
+  const lifecycleHistory = await prisma.projectStatusHistory.findMany({
+    where: { projectId: { in: projectIds } },
+    orderBy: [{ projectId: "asc" }, { sequence: "asc" }, { id: "asc" }],
+  });
+  const historyByProject = new Map<string, typeof lifecycleHistory>();
+  for (const entry of lifecycleHistory) {
+    const list = historyByProject.get(entry.projectId) ?? [];
+    list.push(entry);
+    historyByProject.set(entry.projectId, list);
+  }
+  const milestoneIds = (rows as any).flatMap((row: any) => ((row.Milestone ?? row.milestones ?? []) as any[]).map((m) => m.id));
+  const milestoneHistory = await prisma.milestoneStatusHistory.findMany({
+    where: { milestoneId: { in: milestoneIds } },
+    orderBy: [{ milestoneId: "asc" }, { sequence: "asc" }, { id: "asc" }],
+  });
   const historyByMilestone = new Map<string, typeof milestoneHistory>();
-  for (const entry of history) {
-    const projectHistory = historyByProject.get(entry.projectId) ?? [];
-    projectHistory.push(entry);
-    historyByProject.set(entry.projectId, projectHistory);
-  }
   for (const entry of milestoneHistory) {
-    const milestoneRows = historyByMilestone.get(entry.milestoneId) ?? [];
-    milestoneRows.push(entry);
-    historyByMilestone.set(entry.milestoneId, milestoneRows);
+    const list = historyByMilestone.get(entry.milestoneId) ?? [];
+    list.push(entry);
+    historyByMilestone.set(entry.milestoneId, list);
   }
-  return rows.map((row) => ({
-    ...row,
-    milestones: row.milestones.map((milestone) => ({
-      ...milestone,
-      statusHistory: historyByMilestone.get(milestone.id) ?? [],
-    })),
-    lifecycleHistory: historyByProject.get(row.id) ?? [],
-  }));
+  return rows.map((row: any) => {
+    const milestones = (row.Milestone ?? row.milestones ?? []).map((milestone: any) => {
+      const mappedMilestone = {
+        ...milestone,
+        evidence: (milestone.Evidence ?? milestone.evidence ?? []).map((ev: any) => ({
+          ...ev,
+          attestations: ev.Attestation ?? ev.attestations ?? [],
+          versions: (ev.EvidenceVersion_EvidenceVersion_evidenceIdToEvidence ?? ev.versions ?? ev.EvidenceVersion ?? []).map((ver: any) => ({
+            ...ver,
+            verifications: ver.Verification ?? ver.verifications ?? [],
+          })),
+        })),
+        corrections: milestone.Correction ?? milestone.corrections ?? [],
+        disputes: (milestone.Dispute ?? milestone.disputes ?? []).map((dispute: any) => ({
+          ...dispute,
+          originalEvent: dispute.BlockchainEvent_Dispute_originalEventIdToBlockchainEvent ?? null,
+          disputeEvent: dispute.BlockchainEvent_Dispute_disputeEventIdToBlockchainEvent ?? null,
+          resolutionEvent: dispute.BlockchainEvent_Dispute_resolutionEventIdToBlockchainEvent ?? null,
+          resolutions: Array.isArray(dispute.DisputeResolution)
+            ? dispute.DisputeResolution
+            : dispute.DisputeResolution ? [dispute.DisputeResolution] : [],
+        })),
+        statusHistory: historyByMilestone.get(milestone.id) ?? [],
+      };
+      return mappedMilestone;
+    });
+    const { Milestone, milestones: _m, ContractVariation, variations: _v, BlockchainEvent, blockchainEvents, ...rest } = row as any;
+    return {
+      ...rest,
+      lifecycleHistory: historyByProject.get(row.id) ?? [],
+      milestones,
+      variations: ContractVariation ?? row.variations ?? [],
+      blockchainEvents: BlockchainEvent ?? blockchainEvents ?? [],
+    } as PassportProjectWithHistory;
+  });
 }
 
-/**
- * Contractor-level Passport projection.
- *
- * Deliberately narrower than the project Passport: it carries counted, factual
- * outcomes per project and milestone and never carries free-text reasons,
- * comment bodies, file names, storage references or uploader identities. That
- * keeps a contractor's accumulated history legible to a CLIENT evaluating them
- * without turning it into a copy of another client's project records.
- */
-const contractorPassportInclude = {
-  user: {
-    select: { id: true, fullName: true, role: true, createdAt: true },
-  },
-  crbVerifications: {
-    orderBy: [{ checkedAt: "desc" }, { createdAt: "desc" }],
-    select: {
-      id: true,
-      registrationReference: true,
-      status: true,
-      source: true,
-      registrationNumber: true,
-      registeredName: true,
-      category: true,
-      registrationClass: true,
-      registrationDate: true,
-      expiryDate: true,
-      externalReference: true,
-      checkedAt: true,
-      canonicalDigest: true,
-      failureCode: true,
-      requestedById: true,
-    },
-  },
-  projects: {
-    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-    include: {
-      client: { select: { id: true, fullName: true } },
-      milestones: {
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        select: {
-          id: true,
-          name: true,
-          status: true,
-          createdAt: true,
-          updatedAt: true,
-          corrections: { select: { status: true } },
-          disputes: { select: { status: true } },
-          evidence: {
-            select: {
-              status: true,
-              attestations: { select: { decision: true } },
-              versions: {
-                select: {
-                  verifications: { select: { status: true } },
-                },
-              },
-            },
-          },
-        },
-      },
-      blockchainEvents: {
-        where: {
-          eventType: {
-            in: [
-              BlockchainEventType.VERIFICATION,
-              BlockchainEventType.ATTESTATION,
-              BlockchainEventType.CORRECTION,
-              BlockchainEventType.DISPUTE,
-              BlockchainEventType.RESOLUTION,
-              BlockchainEventType.VARIATION,
-            ],
-          },
-        },
-        select: { id: true, txHash: true, blockNumber: true },
-      },
-    },
-  },
-} satisfies Prisma.ContractorInclude;
-
-export type ContractorPassportRow = Prisma.ContractorGetPayload<{
-  include: typeof contractorPassportInclude;
-}>;
-
 export const contractorPassportRepository = {
-  findByContractorId(contractorId: string): Promise<ContractorPassportRow | null> {
+  findByContractorId(contractorId: string) {
     return prisma.contractor.findUnique({
       where: { id: contractorId },
-      include: contractorPassportInclude,
+      include: {
+        User: true,
+        CrbVerification: {
+          orderBy: [{ checkedAt: "desc" }, { id: "desc" }],
+        },
+        Project: {
+          include: passportInclude,
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        },
+      } as any,
     });
   },
-
-  findByUserId(userId: string): Promise<ContractorPassportRow | null> {
+  findByUserId(userId: string) {
     return prisma.contractor.findUnique({
       where: { userId },
-      include: contractorPassportInclude,
+      include: {
+        User: true,
+        CrbVerification: {
+          orderBy: [{ checkedAt: "desc" }, { id: "desc" }],
+        },
+        Project: {
+          include: passportInclude,
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        },
+      } as any,
     });
   },
-
   listProjectStatusHistory(projectIds: string[]) {
     return prisma.projectStatusHistory.findMany({
       where: { projectId: { in: projectIds } },
       orderBy: [{ sequence: "asc" }],
     });
   },
-
   listMilestoneStatusHistory(milestoneIds: string[]) {
     return prisma.milestoneStatusHistory.findMany({
       where: { milestoneId: { in: milestoneIds } },
@@ -309,7 +180,6 @@ export const passportRepository = {
     });
     return withProjectLifecycleHistory(rows);
   },
-
   async findById(projectId: string): Promise<PassportProjectWithHistory | null> {
     const row = await prisma.project.findUnique({
       where: { id: projectId },

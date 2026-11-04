@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { BlockchainEventType, DisputeStatus, Role, type Prisma } from "@prisma/client";
 import { ApiError } from "../http/errors";
 import { blockchainEventRepository } from "../repositories/blockchainEvent.repository";
@@ -9,19 +10,11 @@ import { assertCanReadProject, assertCanWriteMilestone } from "./access.service"
 import { proofService, type ProofView } from "./proof.service";
 
 const disputeInclude = {
-  milestone: { select: { id: true, projectId: true } },
-  resolutions: {
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    include: { resolvedBy: { select: { id: true, role: true } } },
-  },
-  disputeEvent: {
-    select: { id: true, eventType: true, referenceId: true, txHash: true, blockNumber: true },
-  },
-  originalEvent: {
-    select: { id: true, eventType: true, referenceId: true, txHash: true, blockNumber: true },
-  },
-  resolutionEvent: {
-    select: { id: true, eventType: true, referenceId: true, txHash: true, blockNumber: true },
+  Milestone: { select: { id: true, projectId: true } },
+  DisputeResolution: {
+    include: {
+      User: { select: { id: true, role: true } },
+    },
   },
 } satisfies Prisma.DisputeInclude;
 
@@ -48,7 +41,7 @@ async function loadDispute(id: string): Promise<DisputeRecord> {
   if (!dispute) {
     throw new ApiError(404, "DISPUTE_NOT_FOUND", "dispute not found");
   }
-  return dispute;
+  return dispute as any;
 }
 
 async function proofForDispute(dispute: DisputeRecord): Promise<ProofView | null> {
@@ -105,15 +98,27 @@ export const disputeService = {
       }
     }
 
-    const created = await prisma.dispute.create({
-      data: {
-        milestoneId: milestone.id,
-        evidenceId: input.evidenceId ?? null,
-        originalEventId: originalEvent?.id ?? null,
-        raisedById: input.actor.id,
-        reason,
-        status: DisputeStatus.OPEN,
-      },
+    const created = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${milestone.projectId} FOR UPDATE`;
+      const d = await tx.dispute.create({
+        data: {
+          milestoneId: milestone.id,
+          evidenceId: input.evidenceId ?? null,
+          originalEventId: originalEvent?.id ?? null,
+          raisedById: input.actor.id,
+          reason,
+          status: DisputeStatus.OPEN,
+        },
+      });
+      await tx.disputeHold.create({
+        data: {
+          projectId: milestone.projectId,
+          disputeId: d.id,
+          reason,
+          active: true,
+        },
+      });
+      return d;
     });
 
     let blockchainProof: ProofView | null = null;
@@ -141,7 +146,7 @@ export const disputeService = {
     resolutionProof: ProofView | null;
   }> {
     const dispute = await loadDispute(id);
-    await assertCanReadProject(actor, dispute.milestone.projectId);
+    await assertCanReadProject(actor, (dispute as any).Milestone?.projectId);
     return {
       dispute,
       blockchainProof: await proofForDispute(dispute),
@@ -154,13 +159,13 @@ export const disputeService = {
       where,
       include: disputeInclude,
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-    });
+    }) as any;
   },
 
   async markUnderReview(actor: PublicUser, id: string): Promise<DisputeRecord> {
     requireResolver(actor);
     const dispute = await loadDispute(id);
-    await assertCanReadProject(actor, dispute.milestone.projectId);
+    await assertCanReadProject(actor, (dispute as any).Milestone?.projectId);
     if (dispute.status === DisputeStatus.UNDER_REVIEW) {
       return dispute;
     }
@@ -178,15 +183,15 @@ export const disputeService = {
     resolution: string;
   }): Promise<{
     dispute: DisputeRecord;
-    resolution: DisputeRecord["resolutions"][number];
+    resolution: any;
     blockchainProof: ProofView | null;
   }> {
     requireResolver(input.actor);
     const resolutionText = normalizeReason(input.resolution, "resolution");
     let dispute = await loadDispute(input.disputeId);
-    await assertCanReadProject(input.actor, dispute.milestone.projectId);
+    await assertCanReadProject(input.actor, (dispute as any).Milestone?.projectId);
 
-    let resolution: DisputeRecord["resolutions"][number] | null = dispute.resolutions[0] ?? null;
+    let resolution: any = (dispute as any).DisputeResolution ?? null;
     if (resolution) {
       if (resolution.status !== input.status || resolution.resolution !== resolutionText) {
         throw new ApiError(409, "CONFLICT", "dispute already has a different resolution");
@@ -203,24 +208,24 @@ export const disputeService = {
           }
           const created = await tx.disputeResolution.create({
             data: {
+              id: randomUUID(),
               disputeId: current.id,
               status: input.status,
               resolution: resolutionText,
               resolvedById: input.actor.id,
-            },
-            include: { resolvedBy: { select: { id: true, role: true } } },
+            } as any,
           });
           await tx.dispute.update({ where: { id: current.id }, data: { status: input.status } });
+          await tx.disputeHold.updateMany({ where: { disputeId: current.id, active: true } as any, data: { active: false, resolvedAt: new Date() } as any });
           return created;
         });
       } catch (error) {
         if (typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "P2002") {
           const existing = await prisma.disputeResolution.findUnique({
-            where: { disputeId: input.disputeId },
-            include: { resolvedBy: { select: { id: true, role: true } } },
+            where: { disputeId: (input as any).disputeId ?? (input as any).id },
           });
-          if (existing && existing.status === input.status && existing.resolution === resolutionText) {
-            resolution = existing;
+          if (existing && (existing as any).status === input.status && (existing as any).resolution === resolutionText) {
+            resolution = existing as any;
           } else {
             throw new ApiError(409, "CONFLICT", "dispute already has a different resolution");
           }
@@ -228,7 +233,7 @@ export const disputeService = {
           throw error;
         }
       }
-      dispute = await loadDispute(input.disputeId);
+        dispute = await loadDispute((input as any).disputeId ?? (input as any).id);
     }
 
     if (!resolution) {
@@ -241,7 +246,7 @@ export const disputeService = {
       if (disputeEvent?.txHash && disputeEvent.blockNumber != null && disputeEvent.blockNumber > 0) {
         blockchainProof = await proofService.anchorDisputeResolution({
           resolutionId: resolution.id,
-          projectId: dispute.milestone.projectId,
+          projectId: (dispute as any).Milestone?.projectId,
           disputeEventId: disputeEvent.id,
           actorId: input.actor.id,
         });

@@ -1,0 +1,23 @@
+import { Router } from "express";
+import { authenticate } from "../middleware/authenticate";
+import { authorize } from "../middleware/authorize";
+import { createPayment, approvePayment, getPayment, listPayments, cancelPayment, createTransaction, submitPayment } from "../controllers/payments.controller";
+import { paymentWebhook } from "../controllers/paymentWebhook.controller";
+import { recoveryReport, recoverStranded, reconcilePending, recoveryCancel } from "../controllers/recovery.controller";
+
+const router = Router();
+router.post("/webhook", paymentWebhook);
+router.use(authenticate);
+router.post("/", authorize("CLIENT", "ADMIN"), createPayment);
+router.post("/:paymentId/approve", authorize("CLIENT"), approvePayment);
+router.post("/:paymentId/transaction", authorize("CLIENT", "ADMIN"), createTransaction);
+router.post("/:paymentId/submit", authorize("CLIENT", "ADMIN"), submitPayment);
+router.get("/:paymentId", getPayment);
+router.get("/project/:projectId", listPayments);
+router.post("/:paymentId/cancel", authorize("CLIENT", "ADMIN"), cancelPayment);
+router.post("/recovery/report", authorize("ADMIN"), recoveryReport);
+router.post("/recovery/stranded-reservations", authorize("ADMIN"), recoverStranded);
+router.post("/recovery/pending-transactions", authorize("ADMIN"), reconcilePending);
+router.post("/recovery/:paymentId/cancellation", authorize("ADMIN"), recoveryCancel);
+router.post("/webhook", paymentWebhook);
+export const paymentsRouter = router;

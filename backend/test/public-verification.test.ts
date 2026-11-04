@@ -2,6 +2,7 @@ import { BlockchainEventType } from "@prisma/client";
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../src/app";
+import { resetPublicVerifyRateLimit } from "../src/middleware/rateLimit";
 import { blockchainEventRepository } from "../src/repositories/blockchainEvent.repository";
 import { prisma } from "../src/repositories/prisma";
 import {
@@ -13,7 +14,10 @@ import {
 } from "./qa/fixtures";
 
 describe("public verification proof projection", () => {
-  afterEach(cleanupQaUsers);
+  afterEach(async () => {
+    await cleanupQaUsers();
+    resetPublicVerifyRateLimit();
+  });
 
   async function seededProof() {
     const owner = await registerContractor();

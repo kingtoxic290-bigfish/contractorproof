@@ -56,8 +56,14 @@ export function sha256SourceRecord(value: unknown): string {
 
 export function validateOcid(value: string): string {
   const ocid = value.trim();
-  if (!ocid || ocid.length > 200 || /[\u0000-\u001f\u007f]/.test(ocid)) {
+  if (!ocid || ocid.length > 200) {
     throw new NestAdapterError("NEST_INVALID_OCID", "A valid OCID is required.");
+  }
+  for (const char of ocid) {
+    const code = char.charCodeAt(0);
+    if (code < 0x20 || code === 0x7f) {
+      throw new NestAdapterError("NEST_INVALID_OCID", "A valid OCID is required.");
+    }
   }
   return ocid;
 }

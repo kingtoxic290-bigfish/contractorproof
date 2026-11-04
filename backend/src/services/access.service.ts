@@ -18,7 +18,8 @@ async function ownerUserIdForProject(projectId: string): Promise<string | null> 
   if (!project) {
     return null;
   }
-  const contractor = await contractorRepository.getContractorById(project.contractorId);
+  const contractorId = (project as any).contractorId ?? (project as any).Contractor?.id;
+  const contractor = await contractorRepository.getContractorById(contractorId);
   return contractor?.userId ?? null;
 }
 
@@ -129,7 +130,7 @@ export function projectListWhere(actor: PublicUser): Prisma.ProjectWhereInput {
     return {};
   }
   if (actor.role === Role.CONTRACTOR) {
-    return { contractor: { userId: actor.id } };
+    return { Contractor: { userId: actor.id } };
   }
   if (actor.role === Role.CLIENT) {
     return { clientId: actor.id };
@@ -143,7 +144,7 @@ export function blockchainEventListWhere(
   filters: { projectId?: string } = {},
 ): Prisma.BlockchainEventWhereInput {
   const project = projectListWhere(actor);
-  const clauses: Prisma.BlockchainEventWhereInput[] = [{ project }];
+  const clauses: Prisma.BlockchainEventWhereInput[] = [{ Project: project }];
   if (filters.projectId) {
     clauses.push({ projectId: filters.projectId });
   }
@@ -223,7 +224,7 @@ export function evidenceListWhere(
   filters: { evidenceId?: string; milestoneId?: string; projectId?: string } = {},
 ): Prisma.EvidenceWhereInput {
   const access: Prisma.EvidenceWhereInput = {
-    milestone: { project: projectListWhere(actor) },
+    Milestone: { Project: projectListWhere(actor) },
   };
 
   const extra: Prisma.EvidenceWhereInput[] = [];
@@ -234,7 +235,7 @@ export function evidenceListWhere(
     extra.push({ milestoneId: filters.milestoneId });
   }
   if (filters.projectId) {
-    extra.push({ milestone: { projectId: filters.projectId } });
+    extra.push({ Milestone: { projectId: filters.projectId } });
   }
 
   if (extra.length === 0) {
@@ -249,7 +250,7 @@ export function attestationListWhere(
   filters: { milestoneId?: string; projectId?: string; evidenceId?: string } = {},
 ): Prisma.AttestationWhereInput {
   const access: Prisma.AttestationWhereInput = {
-    milestone: { project: projectListWhere(actor) },
+    Milestone: { Project: projectListWhere(actor) },
   };
 
   const extra: Prisma.AttestationWhereInput[] = [];
@@ -257,7 +258,7 @@ export function attestationListWhere(
     extra.push({ milestoneId: filters.milestoneId });
   }
   if (filters.projectId) {
-    extra.push({ milestone: { projectId: filters.projectId } });
+    extra.push({ Milestone: { projectId: filters.projectId } });
   }
   if (filters.evidenceId) {
     extra.push({ evidenceId: filters.evidenceId });
@@ -278,7 +279,7 @@ export function disputeListWhere(
   filters: { milestoneId?: string; projectId?: string } = {},
 ): Prisma.DisputeWhereInput {
   const access: Prisma.DisputeWhereInput = {
-    milestone: { project: projectListWhere(actor) },
+    Milestone: { Project: projectListWhere(actor) },
   };
 
   const extra: Prisma.DisputeWhereInput[] = [];
@@ -286,7 +287,7 @@ export function disputeListWhere(
     extra.push({ milestoneId: filters.milestoneId });
   }
   if (filters.projectId) {
-    extra.push({ milestone: { projectId: filters.projectId } });
+    extra.push({ Milestone: { projectId: filters.projectId } });
   }
 
   if (extra.length === 0) {
@@ -303,7 +304,7 @@ export function correctionListWhere(
   filters: { milestoneId?: string; projectId?: string } = {},
 ): Prisma.CorrectionWhereInput {
   const access: Prisma.CorrectionWhereInput = {
-    milestone: { project: projectListWhere(actor) },
+    Milestone: { Project: projectListWhere(actor) },
   };
 
   const extra: Prisma.CorrectionWhereInput[] = [];
@@ -311,7 +312,7 @@ export function correctionListWhere(
     extra.push({ milestoneId: filters.milestoneId });
   }
   if (filters.projectId) {
-    extra.push({ milestone: { projectId: filters.projectId } });
+    extra.push({ Milestone: { projectId: filters.projectId } });
   }
 
   if (extra.length === 0) {

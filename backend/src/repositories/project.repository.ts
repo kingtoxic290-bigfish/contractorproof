@@ -3,10 +3,8 @@ import { prisma } from "./prisma";
 import { RepositoryError } from "./errors";
 
 const projectPublicInclude = {
-  client: { select: { id: true, fullName: true } },
-  // crbRegistrationNumber is the discovery identity a CLIENT already sees on
-  // the contractor list and passport, so projecting it here exposes nothing new.
-  contractor: { select: { id: true, legalName: true, crbRegistrationNumber: true } },
+  User: { select: { id: true, fullName: true } },
+  Contractor: { select: { id: true, legalName: true, crbRegistrationNumber: true } },
 } satisfies Prisma.ProjectInclude;
 
 export type ProjectWithRelations = Prisma.ProjectGetPayload<{

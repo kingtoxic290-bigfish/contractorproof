@@ -3,7 +3,7 @@ import type { ProcurementLookup } from "../integrations/nest/NestProcurementAdap
 import { prisma } from "./prisma";
 
 const procurementRecordInclude = {
-  observations: { orderBy: [{ retrievedAt: "asc" as const }, { id: "asc" as const }] },
+  ProcurementObservation: { orderBy: [{ retrievedAt: "asc" as const }, { id: "asc" as const }] },
 } satisfies Prisma.ProcurementRecordInclude;
 
 export const procurementRepository = {
@@ -58,7 +58,7 @@ export const procurementRepository = {
     return prisma.procurementLink.findMany({
       where: { contractorId },
       include: {
-        procurementRecord: { include: procurementRecordInclude },
+        ProcurementRecord: { include: procurementRecordInclude },
       },
       orderBy: [{ linkedAt: "desc" }, { id: "asc" }],
     });

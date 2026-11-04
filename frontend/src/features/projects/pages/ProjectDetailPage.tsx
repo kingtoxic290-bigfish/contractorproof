@@ -19,6 +19,7 @@ import {
 import { ProjectJourney, projectJourneySteps } from "../components/ProjectJourney";
 import { ProjectInvitationPanel } from "../../invitations/components/ProjectInvitationPanel";
 import { useProject } from "../hooks/useProject";
+import { listPayments, createPayment, approvePayment, cancelPayment } from "../../payments/api/paymentsApi";
 import { useEvidence } from "../../evidence/hooks/useEvidence";
 import { VerificationStatus } from "../../verification/components/VerificationStatus";
 import { EvidenceStatus } from "../../evidence/components/EvidenceStatus";
@@ -31,6 +32,8 @@ function MilestoneDetail({
   canReview,
   canExecute,
   isCompleted,
+  clientId,
+  contractorId,
 }: {
   milestone: {
     id: string;
@@ -45,9 +48,20 @@ function MilestoneDetail({
   canReview: boolean;
   canExecute: boolean;
   isCompleted: boolean;
+  clientId?: string | null;
+  contractorId?: string | null;
 }) {
   const evidence = useEvidence(milestone.id, undefined, true);
+  const { hasRole } = useAuth();
+  const isClient = hasRole("CLIENT") || hasRole("ADMIN");
   const history = useMilestoneHistory(milestone.id);
+  const [payments, setPayments] = useState<unknown[]>([]);
+  useEffect(() => {
+    listPayments(milestone.projectId).then((r) => {
+      const all = (r as { data?: { paymentInstructions?: unknown[] } }).data?.paymentInstructions ?? [];
+      setPayments(all.filter((p) => (p as { milestoneId?: string }).milestoneId === milestone.id));
+    }).catch(() => setPayments([]));
+  }, [milestone.projectId, milestone.id]);
   const evidenceRecords = evidence.records ?? [];
   const evidenceCount = evidenceRecords.length;
 
@@ -89,7 +103,33 @@ function MilestoneDetail({
       {milestone.status === "VERIFIED" ? (
         <p className="mt-3 font-medium text-emerald-800">✓ Verified</p>
       ) : null}
+      {milestone.status === "VERIFIED" && isClient ? (
+        <button className="mt-2 rounded bg-teal-700 px-3 py-1 text-sm text-white" onClick={() => {
+          const amount = (milestone as { approvedAmountMinor?: number }).approvedAmountMinor ?? 100;
+          const currency = (milestone as { paymentCurrency?: string }).paymentCurrency ?? "TZS";
+          createPayment({ projectId: milestone.projectId, milestoneId: milestone.id, contractorId: contractorId ?? "", clientId: clientId ?? "", amountMinor: amount, currency, idempotencyKey: `k-${Date.now()}`, requestFingerprint: "fp" }).then(() => {}).catch(() => {});
+        }}>Create payment</button>
+      ) : null}
 
+      <div className="mt-3 space-y-2">
+        <p className="text-sm font-medium">Payments</p>
+        {payments.map((p) => {
+  const item = p as { id: string; status: string };
+  return (
+    <div key={item.id} className="flex items-center justify-between text-xs">
+      <span>{item.id} — {item.status}</span>
+      <span className="space-x-2">
+        <button className="rounded bg-teal-700 px-2 py-0.5 text-white" onClick={() => { approvePayment(item.id, "hash").catch(() => {}); }}>Approve</button>
+        <button className="rounded bg-stone-700 px-2 py-0.5 text-white" onClick={() => { cancelPayment(item.id).catch(() => {}); }}>Cancel</button>
+      </span>
+    </div>
+  );
+})}
+        {payments.length === 0 ? <p className="text-xs text-gray-500">No payments</p> : null}
+        {milestone.status === "VERIFIED" && isClient ? (
+          <button className="rounded bg-teal-700 px-2 py-1 text-xs text-white" onClick={() => { createPayment({ projectId: milestone.projectId, milestoneId: milestone.id, contractorId: "", clientId: "", amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}`, requestFingerprint: "fp" }).catch(() => {}); }}>Create payment</button>
+        ) : null}
+      </div>
       <details className="mt-4 border-t border-stone-200 pt-3 text-sm">
         <summary className="cursor-pointer font-medium text-stone-700">Technical details &amp; audit history</summary>
         <div className="mt-4 space-y-4">
@@ -136,6 +176,22 @@ function MilestoneDetail({
         <Link to={`/milestones/${encodeURIComponent(milestone.id)}`} className="text-sm font-medium text-teal-900 underline underline-offset-2">Milestone details</Link>
       </div>
     </Card>
+  );
+}
+
+
+function PaymentsList({ projectId }: { projectId: string }) {
+  const [items, setItems] = useState<unknown[]>([]);
+  useEffect(() => {
+    listPayments(projectId).then((r) => setItems((r as { data?: { paymentInstructions?: unknown[] } }).data?.paymentInstructions ?? [])).catch(() => setItems([]));
+  }, [projectId]);
+  return (
+    <ul className="mt-2 space-y-1">
+      {items.map((p) => { const item = p as { id: string; status: string }; return (
+        <li key={item.id} className="text-sm">{item.id} — {item.status}</li>
+      ); })}
+      {items.length === 0 ? <li className="text-sm text-gray-500">No payments</li> : null}
+    </ul>
   );
 }
 
@@ -274,6 +330,10 @@ export function ProjectDetailPage() {
             ) : null}
           </div>
 
+          <Card>
+            <h2 className="text-lg font-semibold">Payments</h2>
+            <PaymentsList projectId={projectData.id} />
+          </Card>
           {projectData.clientName && projectData.contractorId ? (
             <ProjectContractsPanel
               projectId={projectData.id}
@@ -461,6 +521,8 @@ export function ProjectDetailPage() {
                       canReview={canReview}
                       canExecute={canExecuteMilestone}
                       isCompleted={isCompleted}
+                      clientId={projectData.clientId}
+                      contractorId={projectData.contractorId}
                     />
                   </li>
                 ))}

@@ -190,8 +190,9 @@ describe("authentication and registration", () => {
         email: uniqueEmail("other"),
         passwordHash: await hashPassword("password123"),
         fullName: "Other User",
-        role: Role.ADMIN,
-      },
+        role: "CLIENT",
+        updatedAt: new Date(),
+      } as any,
     });
     createdUserIds.push(other.id);
 
@@ -209,9 +210,10 @@ describe("authentication and registration", () => {
       data: {
         email: uniqueEmail("admin"),
         passwordHash: await hashPassword("password123"),
-        fullName: "Seed Admin",
-        role: Role.ADMIN,
-      },
+        fullName: "Admin User",
+        role: "ADMIN",
+        updatedAt: new Date(),
+      } as any,
     });
     createdUserIds.push(admin.id);
     const token = signAccessToken({ sub: admin.id, email: admin.email, role: admin.role });

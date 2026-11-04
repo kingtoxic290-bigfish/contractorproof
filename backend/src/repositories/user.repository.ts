@@ -26,6 +26,7 @@ export const userRepository = {
         passwordHash: input.passwordHash,
         fullName: input.fullName,
         role: input.role,
+        updatedAt: new Date(),
       },
     });
   },

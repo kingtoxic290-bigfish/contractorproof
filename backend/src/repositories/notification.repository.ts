@@ -79,9 +79,9 @@ export async function createNotification(input: CreateNotificationInput) {
       evidenceId: resolvedEvidenceId,
     },
     include: {
-      project: { select: { id: true, name: true } },
-      milestone: { select: { id: true, name: true } },
-      evidence: { select: { id: true, fileName: true } },
+      Project: { select: { id: true, name: true } },
+      Milestone: { select: { id: true, name: true } },
+      Evidence: { select: { id: true, fileName: true } },
     },
   });
 
@@ -92,9 +92,9 @@ export async function findRecipientNotifications(recipientUserId: string) {
   return prisma.notification.findMany({
     where: { recipientUserId },
     include: {
-      project: { select: { id: true, name: true } },
-      milestone: { select: { id: true, name: true } },
-      evidence: { select: { id: true, fileName: true } },
+      Project: { select: { id: true, name: true } },
+      Milestone: { select: { id: true, name: true } },
+      Evidence: { select: { id: true, fileName: true } },
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
@@ -120,9 +120,9 @@ export async function markNotificationAsRead(notificationId: string, recipientUs
     where: { id: notificationId },
     data: { readAt: new Date() },
     include: {
-      project: { select: { id: true, name: true } },
-      milestone: { select: { id: true, name: true } },
-      evidence: { select: { id: true, fileName: true } },
+      Project: { select: { id: true, name: true } },
+      Milestone: { select: { id: true, name: true } },
+      Evidence: { select: { id: true, fileName: true } },
     },
   });
 }

@@ -56,13 +56,18 @@ function currentMetadata(version: {
 }
 
 export const evidenceRepository = {
-  findById(id: string) {
+  findById(id: string, options: any = {}) {
+    const include: any = { Milestone: true, User: true };
+    if (options.includeCurrentVersion || options.include) {
+      include.EvidenceVersion_Evidence_currentVersionId_idToEvidenceVersion = true;
+      include.EvidenceVersion_EvidenceVersion_evidenceIdToEvidence = { orderBy: { versionNumber: "asc" } };
+    } else {
+      include.EvidenceVersion_Evidence_currentVersionId_idToEvidenceVersion = true;
+      include.EvidenceVersion_EvidenceVersion_evidenceIdToEvidence = { orderBy: { versionNumber: "asc" } };
+    }
     return prisma.evidence.findUnique({
       where: { id },
-      include: {
-        currentVersion: true,
-        versions: { orderBy: { versionNumber: "asc" } },
-      },
+      include,
     });
   },
 
@@ -70,8 +75,8 @@ export const evidenceRepository = {
     return prisma.evidence.findMany({
       where: { milestoneId },
       include: {
-        currentVersion: true,
-        versions: { orderBy: { versionNumber: "asc" } },
+        EvidenceVersion_Evidence_currentVersionId_idToEvidenceVersion: true,
+        EvidenceVersion_EvidenceVersion_evidenceIdToEvidence: { orderBy: { versionNumber: "asc" } },
       },
       orderBy: { createdAt: "desc" },
     });
@@ -85,8 +90,8 @@ export const evidenceRepository = {
     return prisma.evidence.findMany({
       where,
       include: {
-        currentVersion: true,
-        versions: { orderBy: { versionNumber: "asc" } },
+        EvidenceVersion_Evidence_currentVersionId_idToEvidenceVersion: true,
+        EvidenceVersion_EvidenceVersion_evidenceIdToEvidence: { orderBy: { versionNumber: "asc" } },
       },
       orderBy: { createdAt: "desc" },
     });
@@ -128,8 +133,8 @@ export const evidenceRepository = {
         where: { id: evidence.id },
         data: { currentVersionId: version.id },
         include: {
-          currentVersion: true,
-          versions: { orderBy: { versionNumber: "asc" } },
+          EvidenceVersion_Evidence_currentVersionId_idToEvidenceVersion: true,
+          EvidenceVersion_EvidenceVersion_evidenceIdToEvidence: { orderBy: { versionNumber: "asc" } },
         },
       });
 
@@ -151,14 +156,14 @@ export const evidenceRepository = {
       const evidence = await tx.evidence.findUnique({
         where: { id: input.evidenceId },
         include: {
-          versions: { orderBy: { versionNumber: "desc" }, take: 1 },
+          EvidenceVersion_EvidenceVersion_evidenceIdToEvidence: { orderBy: { versionNumber: "desc" }, take: 1 },
         },
       });
       if (!evidence) {
         throw new RepositoryError("evidence not found");
       }
 
-      const nextNumber = (evidence.versions[0]?.versionNumber ?? 0) + 1;
+      const nextNumber = (evidence.EvidenceVersion_EvidenceVersion_evidenceIdToEvidence[0]?.versionNumber ?? 0) + 1;
       const version = await tx.evidenceVersion.create({
         data: {
           evidenceId: evidence.id,
@@ -177,8 +182,8 @@ export const evidenceRepository = {
         where: { id: evidence.id },
         data: currentMetadata(version),
         include: {
-          currentVersion: true,
-          versions: { orderBy: { versionNumber: "asc" } },
+          EvidenceVersion_Evidence_currentVersionId_idToEvidenceVersion: true,
+          EvidenceVersion_EvidenceVersion_evidenceIdToEvidence: { orderBy: { versionNumber: "asc" } },
         },
       });
     });
@@ -197,8 +202,8 @@ export const evidenceRepository = {
         where: { id: evidenceId },
         data: currentMetadata(version),
         include: {
-          currentVersion: true,
-          versions: { orderBy: { versionNumber: "asc" } },
+          EvidenceVersion_Evidence_currentVersionId_idToEvidenceVersion: true,
+          EvidenceVersion_EvidenceVersion_evidenceIdToEvidence: { orderBy: { versionNumber: "asc" } },
         },
       });
     });

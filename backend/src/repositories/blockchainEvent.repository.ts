@@ -67,10 +67,10 @@ export const blockchainEventRepository = {
       where: {
         eventType: BlockchainEventType.VERIFICATION,
         referenceId,
-        project: {
-          milestones: {
+        Project: {
+          Milestone: {
             some: {
-              evidence: { some: { versions: { some: { id: referenceId } } } },
+              Evidence: { some: { EvidenceVersion_EvidenceVersion_evidenceIdToEvidence: { some: { id: referenceId } } } },
             },
           },
         },
@@ -128,11 +128,11 @@ export const blockchainEventRepository = {
       eventType: input.eventType,
       referenceId: input.referenceId ?? null,
       evidenceHash: input.evidenceHash ?? null,
-      project: { connect: { id: input.projectId } },
+      Project: { connect: { id: input.projectId } },
       ...(input.previousEventId
-        ? { previousEvent: { connect: { id: input.previousEventId } } }
+        ? { BlockchainEvent: { connect: { id: input.previousEventId } } }
         : {}),
-      ...(input.actorId ? { actor: { connect: { id: input.actorId } } } : {}),
+      ...(input.actorId ? { User: { connect: { id: input.actorId } } } : {}),
     };
 
     try {

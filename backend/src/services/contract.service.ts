@@ -22,11 +22,11 @@ function toPublicContract(row: ContractWithRelations) {
   return {
     id: row.id,
     reference: row.reference,
-    clientName: row.client.fullName,
+    clientName: row.User.fullName,
     contractorId: row.contractorId,
-    contractorName: row.contractor.legalName,
+    contractorName: row.Contractor.legalName,
     projectId: row.projectId,
-    projectName: row.project.name,
+    projectName: row.Project.name,
     status: row.status,
     executedVersionId: row.executedVersionId ?? null,
     executedVersionHash: row.executedVersionHash ?? null,
@@ -44,7 +44,7 @@ function toPublicContractVersion(row: ContractVersionWithRelations) {
     content: row.content,
     contentHash: row.contentHash,
     createdAt: row.createdAt.toISOString(),
-    createdByName: row.createdBy?.fullName ?? null,
+    createdByName: row.User?.fullName ?? null,
   };
 }
 
@@ -75,7 +75,7 @@ function toPublicContractDecision(row: {
 export function contractListWhere(actor: PublicUser): PrismaTypes.ContractWhereInput {
   if (actor.role === Role.ADMIN) return {};
   if (actor.role === Role.CLIENT) return { clientId: actor.id };
-  if (actor.role === Role.CONTRACTOR) return { contractor: { userId: actor.id } };
+  if (actor.role === Role.CONTRACTOR) return { Contractor: { userId: actor.id } };
   return { id: { in: [] } };
 }
 
@@ -95,7 +95,7 @@ export const contractService = {
       throw new ApiError(409, "CONTRACT_CLIENT_REQUIRED", "project must have an owning client");
     }
     const contractor = await contractorRepository.getContractorById(contractorId);
-    if (!contractor || contractor.user.role !== Role.CONTRACTOR) {
+    if (!contractor || contractor.User?.role !== Role.CONTRACTOR) {
       throw new ApiError(404, "CONTRACTOR_NOT_FOUND", "contractor not found");
     }
     if (contractorId !== project.contractorId) {
@@ -156,8 +156,8 @@ export const contractService = {
                 createdById: actor.id,
               },
               include: {
-                createdBy: { select: { id: true, fullName: true } },
-                contract: { select: { id: true, reference: true, clientId: true, contractorId: true, projectId: true } },
+                User: { select: { id: true, fullName: true } },
+                Contract_ContractVersion_contractIdToContract: { select: { id: true, reference: true, clientId: true, contractorId: true, projectId: true } },
               },
             });
           },
@@ -224,7 +224,7 @@ export const contractService = {
 
     const rows = await prisma.contractDecision.findMany({
       where: { contractId, contractVersionId: version.id },
-      include: { actor: { select: { id: true, fullName: true } } },
+      include: { User: { select: { id: true, fullName: true } } },
       orderBy: [{ decidedAt: "asc" }, { id: "asc" }],
     });
 
@@ -237,7 +237,7 @@ export const contractService = {
       decision: row.decision,
       versionHash: row.versionHash,
       decidedAt: row.decidedAt,
-      actor: row.actor,
+      actor: row.User,
     }));
   },
 
@@ -266,14 +266,14 @@ export const contractService = {
       throw new ApiError(403, "FORBIDDEN", "insufficient permission");
     }
 
-    const actorRole = contractRow.clientId === actor.id ? Role.CLIENT : contractRow.contractor.userId === actor.id ? Role.CONTRACTOR : null;
+    const actorRole = contractRow.clientId === actor.id ? Role.CLIENT : contractRow.Contractor.userId === actor.id ? Role.CONTRACTOR : null;
     if (!actorRole) {
       throw new ApiError(403, "FORBIDDEN", "you are not a designated party on this contract");
     }
 
     const existing = await prisma.contractDecision.findUnique({
       where: { contractId_contractVersionId_actorId: { contractId, contractVersionId: version.id, actorId: actor.id } },
-      include: { actor: { select: { id: true, fullName: true } } },
+      include: { User: { select: { id: true, fullName: true } } },
     });
     if (existing) {
       if (existing.decision === input.decision) {
@@ -286,7 +286,7 @@ export const contractService = {
           decision: existing.decision,
           versionHash: existing.versionHash,
           decidedAt: existing.decidedAt,
-          actor: existing.actor,
+          actor: existing.User,
         });
       }
       throw new ApiError(409, "DECISION_CONFLICT", "a different decision for this version is already recorded");
@@ -302,12 +302,12 @@ export const contractService = {
           decision: input.decision as "APPROVED" | "REJECTED",
           versionHash: version.contentHash,
         },
-        include: { actor: { select: { id: true, fullName: true } } },
+        include: { User: { select: { id: true, fullName: true } } },
       });
 
       return {
         ...result,
-        actor: result.actor,
+        actor: result.User,
       } as typeof result & {
         actor: { id: string; fullName: string } | null;
       };
@@ -366,7 +366,7 @@ export const contractService = {
       where: { contractId, contractVersionId: version.id, actorId: contractRow.clientId },
     });
     const contractorDecision = await prisma.contractDecision.findFirst({
-      where: { contractId, contractVersionId: version.id, actorId: contractRow.contractor.userId },
+      where: { contractId, contractVersionId: version.id, actorId: contractRow.Contractor.userId },
     });
     if (!clientDecision || !contractorDecision) {
       throw new ApiError(409, "EXECUTION_BLOCKED", "both parties must approve the same version before execution");
@@ -384,23 +384,13 @@ export const contractService = {
         throw new ApiError(404, "CONTRACT_NOT_FOUND", "contract not found");
       }
       if (row.executedVersionId === version.id) {
-        return toPublicContract({
-          ...row,
-          client: contractRow.client,
-          contractor: contractRow.contractor,
-          project: contractRow.project,
-        });
+        return toPublicContract(row as ContractWithRelations);
       }
       if (row.status === "EXECUTED" && row.executedVersionId && row.executedVersionId !== version.id) {
         throw new ApiError(409, "EXECUTION_CONFLICT", "contract has already been executed against a different version");
       }
       if (row.status === "EXECUTED" && row.executedVersionId === version.id) {
-        return toPublicContract({
-          ...row,
-          client: contractRow.client,
-          contractor: contractRow.contractor,
-          project: contractRow.project,
-        });
+        return toPublicContract(row as ContractWithRelations);
       }
       const updated = await tx.contract.update({
         where: { id: contractId },
@@ -410,13 +400,13 @@ export const contractService = {
           executedVersionHash: version.contentHash,
           executedAt: new Date(),
         },
+        include: {
+          User: { select: { id: true, fullName: true } },
+          Contractor: { select: { id: true, legalName: true, userId: true } },
+          Project: { select: { id: true, name: true } },
+        },
       });
-      return toPublicContract({
-        ...updated,
-        client: contractRow.client,
-        contractor: contractRow.contractor,
-        project: contractRow.project,
-      });
+      return toPublicContract(updated as ContractWithRelations);
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   },
 };
@@ -428,6 +418,6 @@ function isDecisionValue(value: unknown): value is "APPROVED" | "REJECTED" {
 function matchesContractScope(actor: PublicUser, row: ContractWithRelations): boolean {
   if (actor.role === Role.ADMIN) return true;
   if (actor.role === Role.CLIENT) return row.clientId === actor.id;
-  if (actor.role === Role.CONTRACTOR) return row.contractor.userId === actor.id;
+  if (actor.role === Role.CONTRACTOR) return row.Contractor.userId === actor.id;
   return false;
 }

@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "crypto";
 import type { VerificationSource, VerificationStatus } from "@prisma/client";
+import { ApiError } from "../../http/errors";
 import { evidenceRepository } from "../../repositories/evidence.repository";
 import { evidenceVersionRepository } from "../../repositories/evidenceVersion.repository";
 import { verificationRepository } from "../../repositories/verification.repository";
@@ -96,13 +97,13 @@ export class VerificationService {
     if (!version) {
       return unavailableResult(input.source);
     }
-    if (!version.sha256) {
+    if (!(version as any).sha256) {
       return {
         id: null,
         status: "PENDING",
         source: input.source,
-        evidenceId: version.evidenceId,
-        evidenceVersionId: version.id,
+        evidenceId: (version as any).evidenceId,
+        evidenceVersionId: (version as any).id,
         sha256: null,
         meaning: meaningFor("PENDING"),
         createdAt: null,
@@ -110,7 +111,7 @@ export class VerificationService {
     }
 
     const presentedSha256 = hashEvidenceBytes(input.presentedBytes);
-    const authoritativeSha256 = normalizeSha256(version.sha256);
+    const authoritativeSha256 = normalizeSha256((version as any).sha256);
     const status: VerificationStatus = hashesEqual(presentedSha256, authoritativeSha256)
       ? "MATCH"
       : "MISMATCH";
@@ -134,13 +135,13 @@ export class VerificationService {
     if (!version) {
       return unavailableResult(input.source);
     }
-    if (!version.sha256) {
+    if (!(version as any).sha256) {
       return {
         id: null,
         status: "PENDING",
         source: input.source,
-        evidenceId: version.evidenceId,
-        evidenceVersionId: version.id,
+        evidenceId: (version as any).evidenceId,
+        evidenceVersionId: (version as any).id,
         sha256: null,
         meaning: meaningFor("PENDING"),
         createdAt: null,
@@ -149,13 +150,13 @@ export class VerificationService {
 
     let presentedBytes: Buffer;
     try {
-      presentedBytes = await this.storage.read(version.storageReference);
+      presentedBytes = await this.storage.read((version as any).storageReference);
     } catch {
       return this.persistCompare({
         version,
         status: "UNAVAILABLE",
         presentedSha256: null,
-        authoritativeSha256: version.sha256,
+        authoritativeSha256: (version as any).sha256,
         source: input.source,
         requestedById: input.requestedById,
       });
@@ -227,8 +228,8 @@ export class VerificationService {
       id: row.id,
       status: row.status,
       source: row.source,
-      evidenceId: version.evidenceId,
-      evidenceVersionId: version.id,
+        evidenceId: (version as any).evidenceId,
+        evidenceVersionId: (version as any).id,
       sha256: row.authoritativeSha256,
       meaning: meaningFor(row.status),
       createdAt: row.createdAt.toISOString(),
@@ -291,10 +292,11 @@ export class VerificationService {
       if (input.evidenceId) {
         const id = requireUuid(input.evidenceId, "evidenceId");
         const evidence = await evidenceRepository.findById(id);
-        if (!evidence?.currentVersion) {
-          return null;
+        const currentVersion = (evidence as any)?.EvidenceVersion_Evidence_currentVersionId_idToEvidenceVersion;
+        if (!currentVersion) {
+          throw new ApiError(400, "VALIDATION_ERROR", "evidence has no current version");
         }
-        return evidence.currentVersion;
+        const version = currentVersion;
       }
     } catch (error) {
       if (error instanceof EvidenceError) {

@@ -28,7 +28,7 @@ function toHttpBlockchainEvent(event: Pick<BlockchainEvent, "id" | "eventType" |
   };
 }
 
-function toHttpDispute(row: DisputeRecord, disputeProof?: ProofView | null) {
+function toHttpDispute(row: any, disputeProof?: ProofView | null) {
   return {
     id: row.id,
     milestoneId: row.milestoneId,
@@ -40,18 +40,18 @@ function toHttpDispute(row: DisputeRecord, disputeProof?: ProofView | null) {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     blockchainProof: toHttpBlockchainEvent(
-      disputeProof === undefined ? row.disputeEvent : disputeProof,
+      disputeProof === undefined ? row.BlockchainEvent_Dispute_disputeEventIdToBlockchainEvent : disputeProof,
     ),
-    originalProof: toHttpBlockchainEvent(row.originalEvent),
-    resolutionProof: toHttpBlockchainEvent(row.resolutionEvent),
-    resolutions: row.resolutions.map((resolution) => ({
-      id: resolution.id,
-      status: resolution.status,
-      resolution: resolution.resolution,
-      resolvedById: resolution.resolvedById,
-      resolvedByRole: resolution.resolvedBy.role,
-      createdAt: resolution.createdAt.toISOString(),
-    })),
+    originalProof: toHttpBlockchainEvent(row.BlockchainEvent_Dispute_originalEventIdToBlockchainEvent),
+    resolutionProof: toHttpBlockchainEvent(row.BlockchainEvent_Dispute_resolutionEventIdToBlockchainEvent),
+    resolutions: row.DisputeResolution ? [({
+      id: row.DisputeResolution.id,
+      status: row.DisputeResolution.status,
+      resolution: row.DisputeResolution.resolution,
+      resolvedById: row.DisputeResolution.resolvedById,
+      resolvedByRole: row.DisputeResolution.User?.role ?? null,
+      createdAt: row.DisputeResolution.createdAt.toISOString(),
+    })] : [],
   };
 }
 
@@ -171,14 +171,14 @@ export async function resolveDispute(
     const result = await disputeService.resolve({ actor, disputeId, status, resolution });
     sendData(res, {
       dispute: toHttpDispute(result.dispute),
-      resolution: {
+      resolution: result.resolution ? {
         id: result.resolution.id,
         status: result.resolution.status,
         resolution: result.resolution.resolution,
         resolvedById: result.resolution.resolvedById,
-        resolvedByRole: result.resolution.resolvedBy.role,
+        resolvedByRole: result.resolution.User?.role ?? null,
         createdAt: result.resolution.createdAt.toISOString(),
-      },
+      } : null,
       blockchainProof: toHttpBlockchainEvent(result.blockchainProof),
     }, 201);
   } catch (error) {

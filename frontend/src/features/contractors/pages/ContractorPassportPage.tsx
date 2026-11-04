@@ -37,6 +37,7 @@ function CountList({ title, counts }: { title: string; counts: Counters }) {
 
 function PassportIdentity({ passport }: { passport: ContractorPassport }) {
   const { contractor, crbRegistrations } = passport;
+  const linkedAccount = contractor.account;
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 border-b border-stone-200 pb-6 sm:flex-row sm:items-start sm:justify-between">
@@ -81,9 +82,9 @@ function PassportIdentity({ passport }: { passport: ContractorPassport }) {
         <div className="min-w-0">
           <dt className="text-sm font-semibold text-stone-600">ContractorProof account</dt>
           <dd className="mt-1 break-words text-base text-stone-900">
-            {contractor.account.role
-              ? `${contractor.account.role} · registered ${
-                  formatDateTime(contractor.account.registeredAt) ?? contractor.account.registeredAt
+            {linkedAccount?.role
+              ? `${linkedAccount.role} · registered ${
+                  formatDateTime(linkedAccount.registeredAt) ?? linkedAccount.registeredAt
                 }`
               : "Not disclosed"}
           </dd>

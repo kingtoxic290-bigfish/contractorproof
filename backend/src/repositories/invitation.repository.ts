@@ -7,16 +7,16 @@ import type { ProjectInvitationStatus } from "@prisma/client";
 export type ProjectInvitationWithRelations = {
   id: string;
   projectId: string;
-  project: { id: string; name: string };
+  Project: { id: string; name: string };
   contractorId: string;
-  contractor: { 
-    id: string; 
-    legalName: string; 
+  Contractor: {
+    id: string;
+    legalName: string;
     crbRegistrationNumber: string | null;
-    user: { id: string; email: string; fullName: string } | null;
+    User: { id: string; email: string; fullName: string } | null;
   };
   invitedByUserId: string;
-  invitedBy: { id: string; fullName: string };
+  User: { id: string; fullName: string };
   email: string;
   tokenHash: string;
   status: ProjectInvitationStatus;
@@ -38,16 +38,16 @@ export async function createInvitation(input: CreateInvitationInput & { invitedB
       expiresAt: input.expiresAt,
     },
     include: {
-      project: { select: { id: true, name: true } },
-      contractor: { 
-        select: { 
-          id: true, 
-          legalName: true, 
+      Project: { select: { id: true, name: true } },
+      Contractor: {
+        select: {
+          id: true,
+          legalName: true,
           crbRegistrationNumber: true,
-          user: { select: { id: true, email: true, fullName: true } }
-        } 
+          User: { select: { id: true, email: true, fullName: true } }
+        }
       },
-      invitedBy: { select: { id: true, fullName: true } },
+      User: { select: { id: true, fullName: true } },
     },
   });
 
@@ -58,16 +58,16 @@ export async function findByTokenHash(tokenHash: string): Promise<ProjectInvitat
   return prisma.projectInvitation.findUnique({
     where: { tokenHash },
     include: {
-      project: { select: { id: true, name: true } },
-      contractor: { 
-        select: { 
-          id: true, 
-          legalName: true, 
+      Project: { select: { id: true, name: true } },
+      Contractor: {
+        select: {
+          id: true,
+          legalName: true,
           crbRegistrationNumber: true,
-          user: { select: { id: true, email: true, fullName: true } }
-        } 
+          User: { select: { id: true, email: true, fullName: true } }
+        }
       },
-      invitedBy: { select: { id: true, fullName: true } },
+      User: { select: { id: true, fullName: true } },
     },
   }) as Promise<ProjectInvitationWithRelations | null>;
 }
@@ -76,16 +76,16 @@ export async function findById(id: string): Promise<ProjectInvitationWithRelatio
   return prisma.projectInvitation.findUnique({
     where: { id },
     include: {
-      project: { select: { id: true, name: true } },
-      contractor: { 
-        select: { 
-          id: true, 
-          legalName: true, 
+      Project: { select: { id: true, name: true } },
+      Contractor: {
+        select: {
+          id: true,
+          legalName: true,
           crbRegistrationNumber: true,
-          user: { select: { id: true, email: true, fullName: true } }
-        } 
+          User: { select: { id: true, email: true, fullName: true } }
+        }
       },
-      invitedBy: { select: { id: true, fullName: true } },
+      User: { select: { id: true, fullName: true } },
     },
   }) as Promise<ProjectInvitationWithRelations | null>;
 }
@@ -100,16 +100,16 @@ export async function findActivePendingByProjectAndContractor(projectId: string,
       expiresAt: { gt: now },
     },
     include: {
-      project: { select: { id: true, name: true } },
-      contractor: { 
-        select: { 
-          id: true, 
-          legalName: true, 
+      Project: { select: { id: true, name: true } },
+      Contractor: {
+        select: {
+          id: true,
+          legalName: true,
           crbRegistrationNumber: true,
-          user: { select: { id: true, email: true, fullName: true } }
-        } 
+          User: { select: { id: true, email: true, fullName: true } }
+        }
       },
-      invitedBy: { select: { id: true, fullName: true } },
+      User: { select: { id: true, fullName: true } },
     },
     orderBy: { createdAt: "desc" },
   });
@@ -121,16 +121,16 @@ export async function findProjectInvitations(projectId: string): Promise<Project
   const result = await prisma.projectInvitation.findMany({
     where: { projectId },
     include: {
-      project: { select: { id: true, name: true } },
-      contractor: { 
-        select: { 
-          id: true, 
-          legalName: true, 
+      Project: { select: { id: true, name: true } },
+      Contractor: {
+        select: {
+          id: true,
+          legalName: true,
           crbRegistrationNumber: true,
-          user: { select: { id: true, email: true, fullName: true } }
-        } 
+          User: { select: { id: true, email: true, fullName: true } }
+        }
       },
-      invitedBy: { select: { id: true, fullName: true } },
+      User: { select: { id: true, fullName: true } },
     },
     orderBy: { createdAt: "desc" },
   });
@@ -143,16 +143,16 @@ export async function markInvitationAsAccepted(id: string): Promise<ProjectInvit
     where: { id },
     data: { status: "ACCEPTED", acceptedAt: new Date() },
     include: {
-      project: { select: { id: true, name: true } },
-      contractor: { 
-        select: { 
-          id: true, 
-          legalName: true, 
+      Project: { select: { id: true, name: true } },
+      Contractor: {
+        select: {
+          id: true,
+          legalName: true,
           crbRegistrationNumber: true,
-          user: { select: { id: true, email: true, fullName: true } }
-        } 
+          User: { select: { id: true, email: true, fullName: true } }
+        }
       },
-      invitedBy: { select: { id: true, fullName: true } },
+      User: { select: { id: true, fullName: true } },
     },
   }) as Promise<ProjectInvitationWithRelations | null>;
 }
@@ -162,16 +162,16 @@ export async function markInvitationAsRejected(id: string): Promise<ProjectInvit
     where: { id },
     data: { status: "REJECTED", rejectedAt: new Date() },
     include: {
-      project: { select: { id: true, name: true } },
-      contractor: { 
-        select: { 
-          id: true, 
-          legalName: true, 
+      Project: { select: { id: true, name: true } },
+      Contractor: {
+        select: {
+          id: true,
+          legalName: true,
           crbRegistrationNumber: true,
-          user: { select: { id: true, email: true, fullName: true } }
-        } 
+          User: { select: { id: true, email: true, fullName: true } }
+        }
       },
-      invitedBy: { select: { id: true, fullName: true } },
+      User: { select: { id: true, fullName: true } },
     },
   }) as Promise<ProjectInvitationWithRelations | null>;
 }
@@ -181,16 +181,16 @@ export async function markInvitationAsExpired(id: string): Promise<ProjectInvita
     where: { id },
     data: { status: "EXPIRED" },
     include: {
-      project: { select: { id: true, name: true } },
-      contractor: { 
-        select: { 
-          id: true, 
-          legalName: true, 
+      Project: { select: { id: true, name: true } },
+      Contractor: {
+        select: {
+          id: true,
+          legalName: true,
           crbRegistrationNumber: true,
-          user: { select: { id: true, email: true, fullName: true } }
-        } 
+          User: { select: { id: true, email: true, fullName: true } }
+        }
       },
-      invitedBy: { select: { id: true, fullName: true } },
+      User: { select: { id: true, fullName: true } },
     },
   }) as Promise<ProjectInvitationWithRelations | null>;
 }
@@ -200,16 +200,16 @@ export async function markInvitationAsCancelled(id: string): Promise<ProjectInvi
     where: { id },
     data: { status: "CANCELLED" },
     include: {
-      project: { select: { id: true, name: true } },
-      contractor: { 
-        select: { 
-          id: true, 
-          legalName: true, 
+      Project: { select: { id: true, name: true } },
+      Contractor: {
+        select: {
+          id: true,
+          legalName: true,
           crbRegistrationNumber: true,
-          user: { select: { id: true, email: true, fullName: true } }
-        } 
+          User: { select: { id: true, email: true, fullName: true } }
+        }
       },
-      invitedBy: { select: { id: true, fullName: true } },
+      User: { select: { id: true, fullName: true } },
     },
   }) as Promise<ProjectInvitationWithRelations | null>;
 }

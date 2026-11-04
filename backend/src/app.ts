@@ -8,6 +8,7 @@ import { errorHandler } from "./middleware/errorHandler";
 import { requestId } from "./middleware/requestId";
 
 export const app = express();
+app.set("trust proxy", process.env.TRUST_PROXY === "true" ? 1 : false);
 
 app.use(requestId);
 app.use(

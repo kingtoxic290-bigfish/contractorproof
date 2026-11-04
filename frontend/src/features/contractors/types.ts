@@ -173,7 +173,7 @@ export type ContractorPassport = {
     crbSource: string | null;
     createdAt: string;
     updatedAt: string;
-    account: {
+    account?: {
       userId: string;
       fullName: string;
       role: string;

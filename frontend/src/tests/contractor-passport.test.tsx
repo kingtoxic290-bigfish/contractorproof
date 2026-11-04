@@ -89,6 +89,16 @@ describe("live Contractor Passport", () => {
     expect(screen.queryByText(/Trust Score|reputation score|recommended contractor/i)).not.toBeInTheDocument();
   });
 
+  it("shows a disclosure placeholder when the linked account is omitted", async () => {
+    const passport = contractorPassportFixture();
+    delete (passport.contractor as { account?: unknown }).account;
+    vi.mocked(getContractorPassport).mockResolvedValue(passport);
+
+    renderApp("/contractors/c1/passport");
+
+    expect(await screen.findByText("Not disclosed")).toBeInTheDocument();
+  });
+
   it("shows the recorded CRB check history", async () => {
     renderApp("/contractors/c1/passport");
 

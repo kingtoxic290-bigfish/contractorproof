@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { createPublicVerification } from "../controllers/publicVerify.controller";
 import { requireMultipartFile } from "../http/multipart";
+import { publicVerifyRateLimit } from "../middleware/rateLimit";
 import { sendData } from "../http/envelope";
 import { publicInvitationRouter } from "./public.invitation.routes";
 
@@ -15,5 +16,5 @@ publicRouter.get("/verify", (_req, res) => {
   });
 });
 
-publicRouter.post("/verify", requireMultipartFile, createPublicVerification);
+publicRouter.post("/verify", publicVerifyRateLimit, requireMultipartFile, createPublicVerification);
 publicRouter.use("/invitations", publicInvitationRouter);

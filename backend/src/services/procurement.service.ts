@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, ProcurementSourceSystem } from "@prisma/client";
 import { NestAdapterError, type ProcurementLookup } from "../integrations/nest/NestProcurementAdapter";
 import { nestProcurementAdapter } from "../integrations/nest";
 import { ApiError } from "../http/errors";
@@ -51,12 +51,13 @@ function publicObservation(row: {
 
 function publicRecord(record: {
   id: string;
-  sourceSystem: string;
+  sourceSystem: ProcurementSourceSystem | string;
   externalReference: string;
   sourceRecordId: string | null;
   sourceUrl: string;
   createdAt: Date;
-  observations: Parameters<typeof publicObservation>[0][];
+  observations?: any[];
+  ProcurementObservation?: any[];
 }) {
   return {
     id: record.id,
@@ -65,7 +66,7 @@ function publicRecord(record: {
     sourceRecordId: record.sourceRecordId,
     sourceReference: record.sourceUrl,
     createdAt: record.createdAt.toISOString(),
-    observations: record.observations.map(publicObservation),
+    observations: ((record.observations ?? record.ProcurementObservation) ?? []).map(publicObservation),
   };
 }
 
@@ -99,7 +100,7 @@ export const procurementService = {
     return links.map((link) => ({
       linkedAt: link.linkedAt.toISOString(),
       linkedById: link.linkedById,
-      record: publicRecord(link.procurementRecord),
+      record: publicRecord((link as any).ProcurementRecord ?? (link as any).procurementRecord),
     }));
   },
 

@@ -37,26 +37,26 @@ function toVersionView(version: {
     evidenceId: version.evidenceId,
     versionNumber: version.versionNumber,
     sha256: version.sha256,
-    fileName: version.fileName,
-    mimeType: version.mimeType,
+    fileName: (version as any).fileName,
+    mimeType: (version as any).mimeType,
     sizeBytes: version.sizeBytes,
     createdAt: version.createdAt.toISOString(),
   };
 }
 
 function toEvidenceView(
-  row: NonNullable<Awaited<ReturnType<typeof evidenceRepository.findById>>>,
+  row: any,
 ): EvidenceView {
-  const current = row.currentVersion;
+  const current = (row as any).currentVersion ?? (row as any).EvidenceVersion_Evidence_currentVersionId_idToEvidenceVersion;
   return {
     id: row.id,
     milestoneId: row.milestoneId,
     uploadedById: row.uploadedById,
     currentVersionId: row.currentVersionId,
-    fileName: row.fileName,
-    sha256: row.sha256,
-    mimeType: row.mimeType,
-    sizeBytes: row.sizeBytes,
+    fileName: (row as any).fileName ?? current?.fileName,
+    sha256: (row as any).sha256 ?? current?.sha256,
+    mimeType: (row as any).mimeType ?? current?.mimeType,
+    sizeBytes: (row as any).sizeBytes ?? current?.sizeBytes,
     status: row.status,
     verificationStatus: "PENDING",
     currentVersion: current ? toVersionView(current) : null,
@@ -126,11 +126,11 @@ export class EvidenceService {
 
     const milestoneRecord = await projectRepository.getMilestoneById(milestoneId);
     const project = milestoneRecord ? await projectRepository.getProjectById(milestoneRecord.projectId) : null;
-    if (project?.client) {
+    if ((project as any)?.User || (project as any)?.clientId) {
       await workflowNotificationService.evidenceSubmitted({
         evidenceId: result.id,
         milestoneId: result.milestoneId,
-        projectId: project.id,
+        projectId: project!.id,
         fileName: result.fileName,
         uploadedById,
       });
@@ -173,13 +173,13 @@ export class EvidenceService {
     if (!row) {
       throw new EvidenceError(EVIDENCE_ERROR_CODES.EVIDENCE_NOT_FOUND, "evidence not found");
     }
-    return toEvidenceView(row);
+    return toEvidenceView({ ...row, currentVersion: (row as any).currentVersion ?? (row as any).EvidenceVersion_Evidence_currentVersionId_idToEvidenceVersion } as any);
   }
 
   async listByMilestone(milestoneId: string): Promise<EvidenceView[]> {
     const id = requireUuid(milestoneId, "milestoneId");
     const rows = await evidenceRepository.findByMilestoneId(id);
-    return rows.map(toEvidenceView);
+    return rows.map((row: any) => toEvidenceView({ ...row, currentVersion: row.currentVersion ?? row.EvidenceVersion_Evidence_currentVersionId_idToEvidenceVersion } as any));
   }
 
   async listByProject(projectId: string): Promise<EvidenceView[]> {
@@ -192,12 +192,12 @@ export class EvidenceService {
     const groups = await Promise.all(
       milestones.map((milestone) => evidenceRepository.findByMilestoneId(milestone.id)),
     );
-    return groups.flat().map(toEvidenceView);
+    return groups.flat().map((r: any) => toEvidenceView({ ...r, currentVersion: r.currentVersion ?? r.EvidenceVersion_Evidence_currentVersionId_idToEvidenceVersion } as any));
   }
 
   async listAccessible(where: Parameters<typeof evidenceRepository.findAccessible>[0]) {
     const rows = await evidenceRepository.findAccessible(where);
-    return rows.map(toEvidenceView);
+    return rows.map((r: any) => toEvidenceView({ ...r, currentVersion: r.currentVersion ?? r.EvidenceVersion_Evidence_currentVersionId_idToEvidenceVersion } as any));
   }
 
   async listVersions(evidenceId: string): Promise<EvidenceVersionView[]> {
@@ -235,10 +235,11 @@ export class EvidenceService {
   async readCurrentBytes(evidenceId: string): Promise<EvidenceBytes> {
     const id = requireUuid(evidenceId, "evidenceId");
     const evidence = await evidenceRepository.findById(id);
-    if (!evidence?.currentVersion) {
+    const version = (evidence as any)?.currentVersion ?? (evidence as any)?.EvidenceVersion_Evidence_currentVersionId_idToEvidenceVersion;
+    if (!evidence || !version) {
       throw new EvidenceError(EVIDENCE_ERROR_CODES.EVIDENCE_NOT_FOUND, "evidence not found");
     }
-    return this.readStoredVersion(evidence.currentVersion);
+    return this.readStoredVersion(version);
   }
 
   /**
@@ -275,7 +276,7 @@ export class EvidenceService {
       });
       storedKey = stored.storageKey;
       const row = await params.write(stored.storageKey, stored.sizeBytes);
-      return toEvidenceView(row);
+    return toEvidenceView({ ...row, currentVersion: (row as any).currentVersion ?? (row as any).EvidenceVersion_Evidence_currentVersionId_idToEvidenceVersion } as any);
     } catch (error) {
       if (storedKey) {
         await this.storage.remove(storedKey).catch(() => undefined);
@@ -284,26 +285,17 @@ export class EvidenceService {
     }
   }
 
-  private async readStoredVersion(version: {
-    id: string;
-    evidenceId: string;
-    versionNumber: number;
-    storageReference: string;
-    fileName: string;
-    mimeType: string;
-    sizeBytes: number;
-    sha256: string;
-  }): Promise<EvidenceBytes> {
+  private async readStoredVersion(version: any): Promise<EvidenceBytes> {
     try {
-      const buffer = await this.storage.read(version.storageReference);
+      const buffer = await this.storage.read((version as any).storageReference ?? (version as any).storageKey ?? (version as any).storageKeyId);
       return {
-        evidenceId: version.evidenceId,
-        evidenceVersionId: version.id,
-        versionNumber: version.versionNumber,
-        fileName: version.fileName,
-        mimeType: version.mimeType,
-        sizeBytes: version.sizeBytes,
-        sha256: version.sha256,
+        evidenceId: (version as any).evidenceId,
+        evidenceVersionId: (version as any).id,
+        versionNumber: (version as any).versionNumber,
+        fileName: (version as any).fileName,
+        mimeType: (version as any).mimeType,
+        sizeBytes: (version as any).sizeBytes,
+        sha256: (version as any).sha256,
         buffer,
       };
     } catch {

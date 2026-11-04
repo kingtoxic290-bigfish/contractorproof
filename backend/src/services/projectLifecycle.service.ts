@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { MilestoneStatus, ProjectLifecycleStatus, Role } from "@prisma/client";
 import { ApiError } from "../http/errors";
 import { prisma } from "../repositories/prisma";
@@ -82,7 +83,7 @@ export const projectLifecycleService = {
       throw new ApiError(400, "VALIDATION_ERROR", "reason must be 2000 characters or fewer");
     }
 
-    return prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<Array<{
         id: string;
         lifecycleStatus: ProjectLifecycleStatus;
@@ -144,6 +145,7 @@ export const projectLifecycleService = {
       });
       const history = await tx.projectStatusHistory.create({
         data: {
+          id: randomUUID(),
           projectId,
           sequence: (latestHistory?.sequence ?? -1) + 1,
           previousStatus: project.lifecycleStatus,
@@ -151,22 +153,24 @@ export const projectLifecycleService = {
           actorId: actor.id,
           actorName: actor.fullName,
           actorRole: actor.role,
-          reason,
+          reason: reason ?? null,
         },
       });
-
-      if (newStatus === ProjectLifecycleStatus.COMPLETED) {
-        try {
-          await workflowNotificationService.projectCompleted({ projectId });
-        } catch (cause) {
-          console.error("workflow notification failed", cause);
-        }
-      }
 
       return {
         project: { id: updated.id, lifecycleStatus: updated.lifecycleStatus },
         historyEntry: lifecycleEntryView(history),
       };
     }, { timeout: 300000 });
+
+    if (newStatus === ProjectLifecycleStatus.COMPLETED) {
+      try {
+        await workflowNotificationService.projectCompleted({ projectId });
+      } catch (cause) {
+        console.error("workflow notification failed", cause);
+      }
+    }
+
+    return result;
   },
 };

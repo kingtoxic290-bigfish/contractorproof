@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { AttestationDecision, Role, type Attestation, type Prisma } from "@prisma/client";
 import { evidenceRepository } from "../repositories/evidence.repository";
 import { projectRepository } from "../repositories/project.repository";
@@ -81,7 +82,7 @@ export const attestationService = {
     decision: AttestationDecision;
     comment?: string;
   }): Promise<{ attestation: ReturnType<typeof toAttestationView>; proof: ProofView | null }> {
-    const evidence = await evidenceRepository.findById(input.evidenceId);
+    const evidence = await evidenceRepository.findById(input.evidenceId, { include: { EvidenceVersion_Evidence_currentVersionId_idToEvidenceVersion: true } } as any);
     if (!evidence) {
       throw new ApiError(404, "EVIDENCE_NOT_FOUND", "evidence not found");
     }
@@ -103,7 +104,8 @@ export const attestationService = {
     if (!project) {
       throw new ApiError(404, "PROJECT_NOT_FOUND", "project not found");
     }
-    const contractor = await contractorRepository.getContractorById(project.contractorId);
+    const contractorId = (project as any).contractorId ?? (project as any).Contractor?.id;
+    const contractor = contractorId ? await contractorRepository.getContractorById(contractorId) : null;
 
     let allowedRoles: Role[] | undefined;
     if (milestone.policyId) {
@@ -124,13 +126,14 @@ export const attestationService = {
     try {
       row = await prisma.attestation.create({
         data: {
+          id: crypto.randomUUID(),
           milestoneId: milestone.id,
           evidenceId: evidence.id,
           verifierId: input.actor.id,
           verifierRole: input.actor.role,
-          decision: input.decision,
+          decision: input.decision as any,
           comment: input.comment?.trim() || null,
-        },
+        } as any,
       });
     } catch (error) {
       if (

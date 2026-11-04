@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { prisma } from "../repositories/prisma";
 import { notificationService } from "./notification.service";
 import { sendNotificationEmail } from "./notifications/email.service";
@@ -27,11 +28,12 @@ export const workflowNotificationService = {
   }) {
     const project = await prisma.project.findUnique({
       where: { id: input.projectId },
-      include: { client: { select: { id: true, email: true, fullName: true } } },
+      include: { User: { select: { id: true, email: true, fullName: true } } },
     });
-    if (!project?.client) {
+    if (!(project as any)?.User) {
       return;
     }
+    const proj = project as any;
 
     const milestone = await prisma.milestone.findUnique({
       where: { id: input.milestoneId },
@@ -39,16 +41,17 @@ export const workflowNotificationService = {
     });
 
     try {
-      const result = await prisma.notification.create({
+      await prisma.notification.create({
         data: {
-          recipientUserId: project.client.id,
+          id: randomUUID(),
+          recipientUserId: proj.User.id,
           type: "EVIDENCE_SUBMITTED",
           title: "New Evidence Submitted",
-          message: `New evidence "${input.fileName}" has been submitted for milestone "${milestone?.name ?? input.milestoneId}" on project "${project.name}".`,
+          message: `New evidence "${input.fileName}" has been submitted for milestone "${milestone?.name ?? input.milestoneId}" on project "${proj.name}".`,
           projectId: input.projectId,
           milestoneId: input.milestoneId,
           evidenceId: input.evidenceId,
-        },
+        } as any,
       });
     } catch (error) {
       console.error("WORKFLOW: notification creation failed", error);
@@ -57,13 +60,13 @@ export const workflowNotificationService = {
     await sendNotificationEmail(
       {
         ...emailTemplates.evidenceSubmitted({
-          recipientName: project.client.fullName,
+          recipientName: proj.User.fullName,
           fileName: input.fileName,
           milestoneName: milestone?.name ?? input.milestoneId,
-          projectName: project.name,
+          projectName: proj.name,
           milestoneUrl: milestoneUrl(input.milestoneId),
         }),
-        to: project.client.email,
+        to: proj.User.email,
       }
     );
   },
@@ -83,50 +86,51 @@ export const workflowNotificationService = {
 
     const project = await prisma.project.findUnique({
       where: { id: milestone.projectId },
-      include: { contractor: { include: { user: { select: { id: true, email: true, fullName: true } } } } },
+      include: { Contractor: { include: { User: { select: { id: true, email: true, fullName: true } } } } },
     });
-    if (!project?.contractor.user) return;
+    if (!(project as any)?.Contractor?.User) return;
+    const proj = project as any;
 
     const isApproved = input.decision === "APPROVED";
     const notificationType = isApproved ? "EVIDENCE_REVIEWED" : "EVIDENCE_CORRECTION_REQUIRED";
     const title = isApproved ? "Evidence Reviewed" : "Evidence Requires Correction";
     const message = isApproved
-      ? `Evidence "${input.evidenceFileName}" for milestone "${milestone.name}" on project "${project.name}" has been reviewed.`
-      : `Evidence "${input.evidenceFileName}" for milestone "${milestone.name}" on project "${project.name}" requires correction.`;
+      ? `Evidence "${input.evidenceFileName}" for milestone "${milestone.name}" on project "${proj.name}" has been reviewed.`
+      : `Evidence "${input.evidenceFileName}" for milestone "${milestone.name}" on project "${proj.name}" requires correction.`;
 
     await notificationService.create({
-      recipientUserId: project.contractor.user.id,
+      recipientUserId: proj.Contractor.User.id,
       type: notificationType,
       title,
       message,
-      projectId: project.id,
+      projectId: proj.id,
       milestoneId: input.milestoneId,
       evidenceId: input.evidenceId,
-    });
+    } as any);
 
     if (isApproved) {
       await sendNotificationEmail(
         {
           ...emailTemplates.evidenceApproved({
-            recipientName: project.contractor.user.fullName,
+            recipientName: proj.Contractor.User.fullName,
             milestoneName: milestone.name,
-            projectName: project.name,
+            projectName: proj.name,
             milestoneUrl: milestoneUrl(input.milestoneId),
           }),
-          to: project.contractor.user.email,
+          to: proj.Contractor.User.email,
         }
       );
     } else {
       await sendNotificationEmail(
         {
           ...emailTemplates.evidenceCorrectionRequired({
-            recipientName: project.contractor.user.fullName,
+            recipientName: proj.Contractor.User.fullName,
             fileName: input.evidenceFileName,
             milestoneName: milestone.name,
-            projectName: project.name,
+            projectName: proj.name,
             milestoneUrl: milestoneUrl(input.milestoneId),
           }),
-          to: project.contractor.user.email,
+          to: proj.Contractor.User.email,
         }
       );
     }
@@ -140,9 +144,10 @@ export const workflowNotificationService = {
   }) {
     const project = await prisma.project.findUnique({
       where: { id: input.projectId },
-      include: { contractor: { include: { user: { select: { id: true, email: true, fullName: true } } } } },
+      include: { Contractor: { include: { User: { select: { id: true, email: true, fullName: true } } } } },
     });
-    if (!project?.contractor.user) return;
+    if (!(project as any)?.Contractor?.User) return;
+    const proj = project as any;
 
     let notificationType: NotificationType;
     let title: string;
@@ -152,12 +157,12 @@ export const workflowNotificationService = {
     if (input.newStatus === "REJECTED") {
       notificationType = "MILESTONE_REJECTED";
       title = "Milestone Requires Correction";
-      message = `Milestone "${input.milestoneName}" on project "${project.name}" requires correction.`;
+      message = `Milestone "${input.milestoneName}" on project "${proj.name}" requires correction.`;
       sendEmail = true;
     } else if (input.newStatus === "VERIFIED") {
       notificationType = "MILESTONE_VERIFIED";
       title = "Milestone Verified";
-      message = `Milestone "${input.milestoneName}" on project "${project.name}" has been verified.`;
+      message = `Milestone "${input.milestoneName}" on project "${proj.name}" has been verified.`;
       sendEmail = true;
     } else {
       return;
@@ -165,13 +170,14 @@ export const workflowNotificationService = {
 
     const notification = await prisma.notification.create({
       data: {
-        recipientUserId: project.contractor.user.id,
+        id: randomUUID(),
+        recipientUserId: proj.Contractor.User.id,
         type: notificationType,
         title,
         message,
         projectId: input.projectId,
         milestoneId: input.milestoneId,
-      },
+      } as any,
     });
 
     if (sendEmail) {
@@ -179,12 +185,12 @@ export const workflowNotificationService = {
       await sendNotificationEmail(
         {
           ...template({
-            recipientName: project.contractor.user.fullName,
+            recipientName: proj.Contractor.User.fullName,
             milestoneName: input.milestoneName,
-            projectName: project.name,
+            projectName: proj.name,
             milestoneUrl: milestoneUrl(input.milestoneId),
           }),
-          to: project.contractor.user.email,
+          to: proj.Contractor.User.email,
         }
       );
     }
@@ -193,58 +199,55 @@ export const workflowNotificationService = {
   async projectCompleted(input: { projectId: string }) {
     const project = await prisma.project.findUnique({
       where: { id: input.projectId },
-      include: {
-        client: { select: { id: true, email: true, fullName: true } },
-        contractor: { include: { user: { select: { id: true, email: true, fullName: true } } } },
-      },
+      include: { User: { select: { id: true, email: true, fullName: true } }, Contractor: { include: { User: { select: { id: true, email: true, fullName: true } } } } },
     });
     if (!project) return;
 
     const title = "Project Completed";
     const message = `Project "${project.name}" has been marked as completed.`;
 
-    if (project.client) {
+    if ((project as any).User) {
       await prisma.notification.create({
         data: {
-          recipientUserId: project.client.id,
+          id: randomUUID(),
+          recipientUserId: (project as any).User.id,
           type: "PROJECT_COMPLETED",
           title,
           message,
-          projectId: input.projectId,
-        },
+          projectId: project.id,
+        } as any,
       });
-
       await sendNotificationEmail(
         {
           ...emailTemplates.projectCompleted({
-            recipientName: project.client.fullName,
+            recipientName: (project as any).User.fullName,
             projectName: project.name,
             projectUrl: projectUrl(input.projectId),
           }),
-          to: project.client.email,
+          to: (project as any).User.email,
         }
       );
     }
 
-    if (project.contractor.user) {
+    if ((project as any).Contractor?.User) {
       await prisma.notification.create({
         data: {
-          recipientUserId: project.contractor.user.id,
+          id: randomUUID(),
+          recipientUserId: (project as any).Contractor.User.id,
           type: "PROJECT_COMPLETED",
           title,
           message,
-          projectId: input.projectId,
-        },
+          projectId: project.id,
+        } as any,
       });
-
       await sendNotificationEmail(
         {
           ...emailTemplates.projectCompleted({
-            recipientName: project.contractor.user.fullName,
+            recipientName: (project as any).Contractor.User.fullName,
             projectName: project.name,
             projectUrl: projectUrl(input.projectId),
           }),
-          to: project.contractor.user.email,
+          to: (project as any).Contractor.User.email,
         }
       );
     }

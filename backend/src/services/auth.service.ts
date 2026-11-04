@@ -1,17 +1,11 @@
 import { Role } from "@prisma/client";
-import { userRepository } from "../repositories/user.repository";
-import { prisma } from "../repositories/prisma";
-import {
-  ATTEST_ROLES,
-  PRIVILEGED_ROLES,
-  PUBLIC_REGISTER_ROLES,
-  type PublicUser,
-} from "../types";
-import { hashPassword, verifyPasswordOrDummy } from "../utils/password";
-import { signAccessToken } from "../utils/jwt";
-import { HttpError } from "../middleware/errorHandler";
+import { isValidCrbReference } from "../integrations/crb/CrbAdapter";
 import { ApiError } from "../http/errors";
-import { isValidCrbReference } from "../integrations/crb";
+import { prisma } from "../repositories/prisma";
+import { userRepository } from "../repositories/user.repository";
+import { ATTEST_ROLES, PRIVILEGED_ROLES, PUBLIC_REGISTER_ROLES, type PublicUser } from "../types";
+import { signAccessToken } from "../utils/jwt";
+import { hashPassword, verifyPasswordOrDummy } from "../utils/password";
 
 function toPublicUser(user: { id: string; email: string; fullName: string; role: Role }): PublicUser {
   return {
@@ -43,13 +37,13 @@ export const authService = {
     const role = String(input.role ?? "").trim();
 
     if (!email || !input.password || !fullName) {
-      throw new HttpError(400, "email, password, and fullName are required");
+      throw new ApiError(400, "VALIDATION_ERROR", "email, password, and fullName are required");
     }
     if (input.password.length < 8) {
-      throw new HttpError(400, "password must be at least 8 characters");
+      throw new ApiError(400, "VALIDATION_ERROR", "password must be at least 8 characters");
     }
     if (role === Role.ADMIN || isPrivilegedRole(role) || !isPublicRegisterRole(role)) {
-      throw new HttpError(400, "role is not allowed for public registration");
+      throw new ApiError(400, "VALIDATION_ERROR", "role is not allowed for public registration");
     }
 
     const crbRegistrationNumber = typeof input.crbRegistrationNumber === "string"
@@ -57,7 +51,7 @@ export const authService = {
       : "";
     if (input.crbRegistrationNumber !== undefined &&
       (role !== Role.CONTRACTOR || !isValidCrbReference(crbRegistrationNumber))) {
-      throw new HttpError(400, "CRB registration number is invalid");
+      throw new ApiError(400, "VALIDATION_ERROR", "CRB registration number is invalid");
     }
     if (crbRegistrationNumber) {
       const existingContractor = await prisma.contractor.findFirst({
@@ -65,13 +59,13 @@ export const authService = {
         select: { id: true },
       });
       if (existingContractor) {
-        throw new HttpError(409, "CRB registration number is already registered");
+        throw new ApiError(409, "CONFLICT", "CRB registration number is already registered");
       }
     }
 
     const existing = await userRepository.findByEmail(email);
     if (existing) {
-      throw new HttpError(409, "email is already registered");
+      throw new ApiError(409, "CONFLICT", "email is already registered");
     }
 
     const passwordHash = await hashPassword(input.password);
@@ -81,18 +75,17 @@ export const authService = {
           email: email.toLowerCase(),
           passwordHash,
           fullName,
-          role,
+          role: role as Role,
+          updatedAt: new Date(),
         },
       });
       if (role === Role.CONTRACTOR) {
-        // No CRB fields are asserted here. crbSource/crbStatus stay null until a
-        // real check runs against a CRB adapter, so registering an account can
-        // never be mistaken for a CRB registration result.
         await tx.contractor.create({
           data: {
             userId: created.id,
             legalName: fullName,
             crbRegistrationNumber: crbRegistrationNumber || null,
+            updatedAt: new Date(),
           },
         });
       }
@@ -114,7 +107,7 @@ export const authService = {
     const user = await userRepository.findByEmail(input.email.trim());
     const matches = await verifyPasswordOrDummy(user?.passwordHash, input.password);
     if (!user || !matches) {
-      throw new HttpError(401, "invalid email or password");
+      throw new ApiError(401, "UNAUTHENTICATED", "invalid email or password");
     }
     const publicUser = toPublicUser(user);
     return {
@@ -130,7 +123,7 @@ export const authService = {
   async me(userId: string): Promise<PublicUser> {
     const user = await userRepository.findById(userId);
     if (!user) {
-      throw new HttpError(401, "user not found");
+      throw new ApiError(401, "UNAUTHORIZED", "user not found");
     }
     return toPublicUser(user);
   },

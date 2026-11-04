@@ -6,7 +6,7 @@ export default defineConfig({
     include: ["test/**/*.test.ts"],
     globalSetup: ["./test/qa/hardhat-global-setup.ts"],
     pool: "forks",
-    fileParallelism: true,
+    fileParallelism: false,
     teardownTimeout: 10_000,
     hookTimeout: 60_000,
     env: {

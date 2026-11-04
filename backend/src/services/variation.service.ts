@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import {
   BlockchainEventType,
   MilestoneStatus,
@@ -12,13 +13,13 @@ import { proofService, type ProofView } from "./proof.service";
 import type { PublicUser } from "../types";
 
 const variationInclude = {
-  project: { select: { id: true, name: true, description: true, nestTenderReference: true, nestContractReference: true, ocid: true, procuringEntity: true, contractStatus: true, contractStartDate: true, contractEndDate: true } },
-  milestone: { select: { id: true, name: true, description: true, status: true } },
-  reviewedBy: { select: { id: true, role: true } },
-  previousEvent: { select: { id: true, eventType: true, referenceId: true, txHash: true, blockNumber: true } },
-  variationEvent: { select: { id: true, eventType: true, referenceId: true, txHash: true, blockNumber: true } },
-  resolutions: { orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }], include: { resolvedBy: { select: { id: true, role: true } } } },
-  evidence: { select: { id: true, milestoneId: true, currentVersionId: true, sha256: true } },
+  Project: { select: { id: true, name: true, description: true, nestTenderReference: true, nestContractReference: true, ocid: true, procuringEntity: true, contractStatus: true, contractStartDate: true, contractEndDate: true } },
+  Milestone: { select: { id: true, name: true, description: true, status: true } },
+  User_ContractVariation_reviewedByIdToUser: { select: { id: true, role: true } },
+  BlockchainEvent_ContractVariation_previousEventIdToBlockchainEvent: { select: { id: true, eventType: true, referenceId: true, txHash: true, blockNumber: true } },
+  BlockchainEvent_ContractVariation_variationEventIdToBlockchainEvent: { select: { id: true, eventType: true, referenceId: true, txHash: true, blockNumber: true } },
+  VariationResolution: { include: { User: { select: { id: true, role: true } } } },
+  Evidence: { select: { id: true, milestoneId: true, currentVersionId: true, sha256: true } },
 } satisfies Prisma.ContractVariationInclude;
 
 export type VariationRecord = Prisma.ContractVariationGetPayload<{ include: typeof variationInclude }>;
@@ -119,9 +120,9 @@ export const variationService = {
     if (previous.projectId !== project.id) throw new ApiError(400, "VALIDATION_ERROR", "previous event does not belong to project");
     let evidence = null;
     if (input.evidenceId) {
-      evidence = await prisma.evidence.findUnique({ where: { id: input.evidenceId }, include: { milestone: { select: { projectId: true, id: true } } } });
+      evidence = await prisma.evidence.findUnique({ where: { id: input.evidenceId }, include: { Milestone: { select: { projectId: true, id: true } } } });
       if (!evidence) throw new ApiError(404, "EVIDENCE_NOT_FOUND", "evidence not found");
-      if (evidence.milestone.projectId !== project.id || (milestone && evidence.milestoneId !== milestone.id)) {
+      if ((evidence as any).Milestone?.projectId !== project.id || ((milestone && (evidence as any).milestoneId !== milestone.id))) {
         throw new ApiError(400, "VALIDATION_ERROR", "evidence does not belong to variation project/milestone");
       }
     }
@@ -133,14 +134,17 @@ export const variationService = {
       project: { ...changes.project },
       milestone: Object.keys(changes.milestone).length ? { id: milestone!.id, ...changes.milestone } : null,
     };
+    const evidenceIdToStore = evidence && (evidence as any).id ? (evidence as any).id : undefined;
     try {
       return await prisma.contractVariation.create({
         data: {
+          id: randomUUID(),
+          updatedAt: new Date(),
           projectId: project.id, previousEventId: previous.id, variationReference, reason,
-          milestoneId: milestone?.id ?? null, evidenceId: evidence?.id ?? null, actorId: input.actor.id,
-          originalState: jsonSafe(originalState), proposedState: jsonSafe(proposedState),
+          milestoneId: milestone?.id ?? undefined, evidenceId: evidenceIdToStore, actorId: input.actor.id,
+          originalState: jsonSafe(originalState) as any, proposedState: jsonSafe(proposedState) as any,
         }, include: variationInclude,
-      });
+      }) as any;
     } catch (error) {
       if (typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "P2002") {
         throw new ApiError(409, "CONFLICT", "variationReference already exists for project");
@@ -152,9 +156,9 @@ export const variationService = {
   async list(actor: PublicUser, projectId?: string): Promise<VariationRecord[]> {
     if (projectId) await assertCanReadProject(actor, projectId);
     const where: Prisma.ContractVariationWhereInput = {
-      project: projectListWhere(actor),
+      ...(projectListWhere(actor) ? { project: projectListWhere(actor) } : {}),
       ...(projectId ? { projectId } : {}),
-    };
+    } as any;
     return prisma.contractVariation.findMany({ where, include: variationInclude, orderBy: [{ createdAt: "desc" }, { id: "asc" }] });
   },
 
@@ -182,18 +186,18 @@ export const variationService = {
     return load(id);
   },
 
-  async resolve(input: { actor: PublicUser; id: string; status: VariationStatus; decision: string; note: string }): Promise<{ variation: VariationRecord; resolution: VariationRecord["resolutions"][number]; blockchainProof: ProofView | null }> {
+  async resolve(input: { actor: PublicUser; id: string; status: VariationStatus; decision: string; note: string }): Promise<{ variation: VariationRecord; resolution: any; blockchainProof: ProofView | null }> {
     if (!resolverRoles.includes(input.actor.role)) throw new ApiError(403, "FORBIDDEN", "insufficient permission");
     const decision = requiredText(input.decision, "decision");
     const note = requiredText(input.note, "note");
     let row = await load(input.id);
     await assertCanReadProject(input.actor, row.projectId);
-    let resolution = row.resolutions[0];
+    let resolution: any = (row as any).VariationResolution?.[0] ?? (row as any).resolutions?.[0];
     if (resolution) {
-      if (resolution.status !== input.status || resolution.decision !== decision || resolution.note !== note) {
+      resolution = { ...resolution, resolvedBy: (resolution as any).User ?? (resolution as any).resolvedBy } as any;
+      if ((resolution.status !== input.status || resolution.decision !== decision || resolution.note !== note)) {
         throw new ApiError(409, "CONFLICT", "variation already has a different resolution");
       }
-    } else {
       if (row.status !== VariationStatus.OPEN && row.status !== VariationStatus.UNDER_REVIEW) throw new ApiError(409, "CONFLICT", "variation is already closed");
       const proposed = row.proposedState as { project?: Record<string, unknown>; milestone?: Record<string, unknown> | null };
       try {
@@ -202,28 +206,21 @@ export const variationService = {
           if (!current || (current.status !== VariationStatus.OPEN && current.status !== VariationStatus.UNDER_REVIEW)) throw new ApiError(409, "CONFLICT", "variation is already closed");
           if (input.status === VariationStatus.APPROVED) {
             const projectChanges = proposed.project ?? {};
-            const projectData = { ...projectChanges };
+            const projectData: any = { ...projectChanges };
             for (const dateField of ["contractStartDate", "contractEndDate"]) {
               if (typeof projectData[dateField] === "string") projectData[dateField] = new Date(projectData[dateField] as string);
             }
             if (Object.keys(projectData).length) await tx.project.update({ where: { id: current.projectId }, data: projectData as Prisma.ProjectUpdateInput });
             const milestoneChanges = proposed.milestone;
             if (milestoneChanges && current.milestoneId) {
-              const { id: _milestoneId, ...data } = milestoneChanges;
-              // A variation may carry a milestone status change. When it does,
-              // the transition is appended to the same append-only
-              // MilestoneStatusHistory in this transaction, so approved history
-              // can never change a milestone status without leaving a record.
+              const { id: _milestoneId, ...data } = milestoneChanges as any;
               const previousStatus = await currentMilestoneStatus(tx, current.milestoneId);
               const changesStatus = typeof data.status === "string" && data.status !== previousStatus;
               const updated = await tx.milestone.update({
                 where: { id: current.milestoneId },
                 data: data as Prisma.MilestoneUpdateInput,
               });
-              // No artificial entry when the variation did not change the status.
               if (changesStatus) {
-                // The same per-milestone ordering the transition service uses, so
-                // a variation-driven change lands in one continuous sequence.
                 const latest = await tx.milestoneStatusHistory.findFirst({
                   where: { milestoneId: updated.id },
                   orderBy: { sequence: "desc" },
@@ -231,6 +228,7 @@ export const variationService = {
                 });
                 await tx.milestoneStatusHistory.create({
                   data: {
+                    id: randomUUID(),
                     milestoneId: updated.id,
                     sequence: (latest?.sequence ?? -1) + 1,
                     previousStatus,
@@ -238,28 +236,29 @@ export const variationService = {
                     actorName: input.actor.fullName,
                     actorRole: input.actor.role,
                     reason: `Approved contract variation ${current.variationReference}: ${decision}`,
-                  },
+                  } as any,
                 });
               }
             }
           }
-          const created = await tx.variationResolution.create({ data: { variationId: current.id, status: input.status, decision, note, resolvedById: input.actor.id }, include: { resolvedBy: { select: { id: true, role: true } } } });
+          const created = await tx.variationResolution.create({ data: { id: randomUUID(), variationId: current.id, status: input.status, decision, note, resolvedById: input.actor.id } as any, include: { User: { select: { id: true, role: true } } } });
+          const resolution = { ...(created as any), resolvedBy: (created as any).User ?? (created as any).resolvedBy } as any;
           await tx.contractVariation.update({ where: { id: current.id }, data: { status: input.status } });
-          return created;
+          return resolution;
         });
       } catch (error) {
         if (typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "P2002") {
-          const existing = await prisma.variationResolution.findUnique({ where: { variationId: input.id }, include: { resolvedBy: { select: { id: true, role: true } } } });
-          if (existing && existing.status === input.status && existing.decision === decision && existing.note === note) resolution = existing;
+          const existing = await prisma.variationResolution.findUnique({ where: { variationId: input.id }, include: { User: { select: { id: true, role: true } } } });
+          if (existing && (existing as any).status === input.status && (existing as any).decision === decision && (existing as any).note === note) resolution = { ...(existing as any), resolvedBy: (existing as any).User ?? (existing as any).resolvedBy };
           else throw new ApiError(409, "CONFLICT", "variation already has a different resolution");
         } else throw error;
       }
     }
     row = await load(input.id);
     let blockchainProof: ProofView | null = await proof(row);
-    const sourceEvent = await prisma.blockchainEvent.findUnique({ where: { id: row.previousEventId } });
-    const sourceConfirmed = Boolean(sourceEvent?.txHash && sourceEvent.blockNumber != null && sourceEvent.blockNumber > 0);
-    if (input.status === VariationStatus.APPROVED && sourceConfirmed) {
+    const previous = (row as any).BlockchainEvent_ContractVariation_previousEventIdToBlockchainEvent;
+    const previousConfirmed = Boolean(previous?.txHash && previous.blockNumber != null && previous.blockNumber > 0);
+    if (input.status === VariationStatus.APPROVED && previousConfirmed) {
       blockchainProof = await proofService.anchorVariation({ variationId: row.id, projectId: row.projectId, previousEventId: row.previousEventId, variationReference: row.variationReference, actorId: input.actor.id });
       if (blockchainProof) {
         await prisma.contractVariation.update({ where: { id: row.id }, data: { variationEventId: blockchainProof.id } });
