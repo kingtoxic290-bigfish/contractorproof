@@ -3,7 +3,7 @@
 Status: frozen by Agent 0 (2026-09-24)  
 Supersedes narrative architecture in `docs/ARCHITECTURE.md` where they differ.
 
-ContractorProof is an evidence-verification and provenance layer for construction projects. It does not replace CRB, NeST, PPRA, contractor registration, procurement, or professional inspection.
+MjengoSmart is an evidence-verification and provenance layer for construction projects. It does not replace CRB, NeST, PPRA, contractor registration, procurement, or professional inspection.
 
 Blockchain proves integrity of a recorded evidence fingerprint or event. It does not prove that the underlying construction claim is true.
 

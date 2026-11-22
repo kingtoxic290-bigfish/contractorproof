@@ -1,12 +1,12 @@
-# ContractorProof Frozen Specification
+# MjengoSmart Frozen Specification
 
-This document summarizes the frozen ContractorProof product specification. It does not add product requirements.
+This document summarizes the frozen MjengoSmart product specification. It does not add product requirements.
 
 Implementation architecture, API envelopes, and agent boundaries: [docs/architecture/](architecture/README.md). Where this spec and the architecture baseline both speak (Passport storage, hash fields, verification vs attestation), follow the architecture ADRs.
 
 ## Product definition
 
-ContractorProof is an evidence-verification and provenance layer for construction projects.
+MjengoSmart is an evidence-verification and provenance layer for construction projects.
 
 It connects:
 
@@ -19,9 +19,9 @@ It connects:
 7. Performance Passport
 8. Independent evidence verification
 
-## What ContractorProof is not
+## What MjengoSmart is not
 
-ContractorProof does **not** replace:
+MjengoSmart does **not** replace:
 
 - CRB contractor registration
 - PPRA
@@ -37,7 +37,7 @@ Blockchain proves integrity of the recorded evidence or event.
 
 Blockchain does **not** prove that the underlying construction claim is true.
 
-ContractorProof does **not** calculate a contractor trust score.
+MjengoSmart does **not** calculate a contractor trust score.
 
 ## Frozen technology stack
 

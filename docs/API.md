@@ -102,7 +102,7 @@ Empty 200: `{ "contractors": [] }`
 
 `GET /api/v1/contractors?crbRegistrationNumber=<number>` narrows the list to the
 contractor whose stored `crbRegistrationNumber` matches. It is an exact,
-case-insensitive match against the **ContractorProof contractor record** after
+case-insensitive match against the **MjengoSmart contractor record** after
 trimming; it is not a fuzzy search and it is not a call to CRB. The filter can
 only narrow the caller's existing access set — it never widens it.
 

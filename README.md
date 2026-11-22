@@ -1,4 +1,7 @@
-# ContractorProof
+# MjengoSmart
+
+MjengoSmart is a construction management and evidence-verification platform for contractors, developers, and consultants in Tanzania and East Africa. It records contractor discovery (CRB Registration Number), project execution, milestone evidence, payments, and blockchain-anchored proof in one auditable workflow.
+
 
 
 

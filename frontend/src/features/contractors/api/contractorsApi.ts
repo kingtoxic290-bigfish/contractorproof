@@ -29,7 +29,7 @@ export async function listContractors(): Promise<PublicContractor[]> {
 /**
  * Contractor discovery by name or CRB Registration Number.
  *
- * The backend matches recorded ContractorProof fields. This is not a call to
+ * The backend matches recorded MjengoSmart fields. This is not a call to
  * CRB and produces no CRB-sourced verdict.
  */
 export async function searchContractors(search: string): Promise<PublicContractor[]> {

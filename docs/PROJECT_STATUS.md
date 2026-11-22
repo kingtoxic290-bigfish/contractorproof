@@ -1,4 +1,4 @@
-# ContractorProof — Project Status Ledger
+# MjengoSmart — Project Status Ledger
 
 This file is the Agent 1 task ledger. Update it after every task. Use only COMPLETE, PARTIAL, or BLOCKED.
 
@@ -341,7 +341,7 @@ TASK 3 — Dashboard Integration
 
 COMPLETE
 
-A reusable ContractorProof design system and application shell were established without changing routes, auth behavior, or backend APIs. The frontend now has a stronger visual foundation based on restrained enterprise colors, typography, spacing, card/layout primitives, navigation, status badges, and responsive shell patterns. Reusable components include `Button`, `Card`, `PageHeader`, `PageContainer`, `Section`, `Panel`, `DataTable`, and improved empty/loading/error states.
+A reusable MjengoSmart design system and application shell were established without changing routes, auth behavior, or backend APIs. The frontend now has a stronger visual foundation based on restrained enterprise colors, typography, spacing, card/layout primitives, navigation, status badges, and responsive shell patterns. Reusable components include `Button`, `Card`, `PageHeader`, `PageContainer`, `Section`, `Panel`, `DataTable`, and improved empty/loading/error states.
 
 TESTS:
 
