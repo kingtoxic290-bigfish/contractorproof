@@ -33,6 +33,7 @@
   /* Brand (mjengosmart-brand-pack tokens/mjengosmart-tokens.css) */
   --ms-deep:           #0B3B2B; /* headings, footer, dark sections (was navy #142C3B) */
   --ms-primary:        #087A55; /* links, buttons, small green text: 5.35:1 on white (was teal #168B83) */
+  --ms-primary-hover:  #065F42; /* primary button hover (darker than base) */
   --ms-primary-bright: #0A8F63; /* logo green: large text, icons, fills */
   --ms-primary-light:  #14AA72; /* hovers, gradients */
   --ms-primary-soft: #e6f4f3;

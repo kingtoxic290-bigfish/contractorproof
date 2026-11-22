@@ -77,7 +77,7 @@ export function ProjectContractsPanel({
             type="button"
             onClick={() => void onCreate()}
             disabled={creating}
-            className="inline-flex items-center rounded-md bg-ms-primary px-3.5 py-2 text-sm font-semibold text-white hover:bg-[#0d3331] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="inline-flex items-center rounded-md bg-ms-primary px-3.5 py-2 text-sm font-semibold text-white hover:bg-ms-primary-hover disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
           >
             {creating ? "Creating..." : "Create contract"}
           </button>

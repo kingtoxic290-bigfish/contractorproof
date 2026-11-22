@@ -34,7 +34,7 @@ export function ProjectList({ records }: { records: PublicProject[] }) {
 
                 <Link
                   to={`/projects/${encodeURIComponent(id)}`}
-                  className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-md bg-ms-primary px-3 py-2 text-sm font-semibold text-white hover:bg-[#0d3331] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ms-primary)]"
+                  className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-md bg-ms-primary px-3 py-2 text-sm font-semibold text-white hover:bg-ms-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ms-primary)]"
                 >
                   View project
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />

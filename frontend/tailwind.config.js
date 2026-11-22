@@ -32,6 +32,7 @@ export default {
           text: "var(--ms-text)",
           "text-soft": "var(--ms-text-soft)",
           primary: "var(--ms-primary)",
+          "primary-hover": "var(--ms-primary-hover)",
           "primary-soft": "var(--ms-primary-soft)",
           "primary-deep": "var(--ms-primary-deep)",
           gold: "var(--ms-gold)",
