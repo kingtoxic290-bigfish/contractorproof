@@ -58,6 +58,8 @@ export default {
       fontFamily: {
         sans: ["Source Sans 3", "Segoe UI", "sans-serif"],
         serif: ["Source Serif 4", "Georgia", "serif"],
+        heading: ["Poppins", "Segoe UI", "system-ui", "sans-serif"],
+        body: ['"Source Sans 3"', "Segoe UI", "system-ui", "sans-serif"],
       },
       borderRadius: {
         xl: "1rem",

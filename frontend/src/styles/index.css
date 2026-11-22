@@ -75,7 +75,7 @@ body {
   min-height: 100vh;
   background: var(--ms-bg);
   color: var(--ms-text);
-  font-family: "Segoe UI", "Source Sans 3", system-ui, -apple-system, sans-serif;
+  font-family: var(--ms-font-body), "Segoe UI", system-ui, -apple-system, sans-serif;
   text-rendering: optimizeLegibility;
   /* Long identifiers and hashes must wrap rather than widen the page. */
   overflow-wrap: break-word;
@@ -90,7 +90,7 @@ h2,
 h3,
 h4,
 .font-serif {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--ms-font-heading), Georgia, "Times New Roman", serif;
   letter-spacing: -0.02em;
 }
 
