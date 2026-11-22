@@ -84,9 +84,9 @@ export function ProjectJourney({ steps }: { steps: ProjectJourneyStep[] }) {
               aria-hidden="true"
               className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-sm font-semibold ${
                 step.state === "complete"
-                  ? "border-emerald-700 bg-emerald-50 text-emerald-800"
+                  ? "border-ms-primary bg-ms-primary-soft text-ms-primary"
                   : step.state === "current"
-                    ? "border-teal-800 bg-teal-50 text-teal-900"
+                    ? "border-ms-primary bg-ms-primary-soft text-ms-primary"
                     : step.state === "next"
                       ? "border-stone-400 bg-white text-stone-700"
                       : "border-stone-300 bg-stone-50 text-stone-500"

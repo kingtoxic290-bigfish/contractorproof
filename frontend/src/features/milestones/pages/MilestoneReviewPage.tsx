@@ -400,7 +400,7 @@ export function MilestoneReviewPage() {
                   <p
                     className={`mt-2 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold ${
                       proofConfirmed
-                        ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                        ? "border-ms-primary-soft bg-ms-primary-soft text-ms-primary"
                         : blockchainProofStatus === "Pending"
                           ? "border-amber-300 bg-amber-50 text-amber-900"
                           : "border-stone-300 bg-white text-stone-700"
@@ -468,7 +468,7 @@ export function MilestoneReviewPage() {
               {attestation.error ? <ErrorState message={attestation.error} /> : null}
               {approvalRecorded && !milestoneVerified && currentVersionId ? (
                 <div className="mt-4 border-t border-stone-200 pt-4" role="status">
-                  <p className="font-semibold text-emerald-800">{t("milestones.approvalRecorded")}</p>
+                  <p className="font-semibold text-ms-primary">{t("milestones.approvalRecorded")}</p>
                   <p className="mt-1 text-sm text-stone-700">
                     {t("milestones.continueToCompleteVerification")}
                   </p>
@@ -485,7 +485,7 @@ export function MilestoneReviewPage() {
               ) : null}
               {milestoneVerified ? (
                 <div className="mt-4 border-t border-stone-200 pt-4" role="status">
-                  <p className="flex items-center gap-2 text-lg font-semibold text-emerald-800">
+                  <p className="flex items-center gap-2 text-lg font-semibold text-ms-primary">
                     <Check className="h-5 w-5" aria-hidden="true" />
                     {t("milestones.milestoneVerifiedLabel")}
                   </p>

@@ -109,7 +109,7 @@ export function ProjectCreatePage() {
       <div className="flex items-center justify-between gap-3">
         <Link
           to="/projects"
-          className="text-sm font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          className="text-sm font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
         >
           Back to projects
         </Link>
@@ -129,7 +129,7 @@ export function ProjectCreatePage() {
                   setError(null);
                 }
               }}
-              className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+              className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
               aria-invalid={Boolean(error && !name.trim())}
               required
             />
@@ -146,7 +146,7 @@ export function ProjectCreatePage() {
                 setSuccessId(null);
               }}
               disabled={contractors.status === "loading" || !contractorsLoaded || contractors.records.length === 0}
-              className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+              className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
               required
             >
               <option value="">
@@ -198,7 +198,7 @@ export function ProjectCreatePage() {
               id="project-description"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              className="min-h-[120px] w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+              className="min-h-[120px] w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
             />
           </label>
 
@@ -209,7 +209,7 @@ export function ProjectCreatePage() {
               type="text"
               value={status}
               onChange={(event) => setStatus(event.target.value)}
-              className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+              className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
               placeholder="For example: ACTIVE"
             />
           </label>
@@ -221,7 +221,7 @@ export function ProjectCreatePage() {
               type="text"
               value={contractReference}
               onChange={(event) => setContractReference(event.target.value)}
-              className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+              className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
             />
           </label>
 
@@ -232,7 +232,7 @@ export function ProjectCreatePage() {
               type="text"
               value={procuringEntity}
               onChange={(event) => setProcuringEntity(event.target.value)}
-              className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+              className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
             />
           </label>
 
@@ -244,7 +244,7 @@ export function ProjectCreatePage() {
                 type="date"
                 value={contractStartDate}
                 onChange={(event) => setContractStartDate(event.target.value)}
-                className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
               />
             </label>
             <label className="block min-w-0 text-sm" htmlFor="project-end-date">
@@ -254,7 +254,7 @@ export function ProjectCreatePage() {
                 type="date"
                 value={contractEndDate}
                 onChange={(event) => setContractEndDate(event.target.value)}
-                className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
               />
             </label>
           </div>
@@ -270,11 +270,11 @@ export function ProjectCreatePage() {
           ) : null}
 
           {successId ? (
-            <div className="space-y-3 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm text-emerald-700">
+            <div className="space-y-3 rounded-md border border-ms-primary-soft bg-ms-primary-soft px-3 py-3 text-sm text-ms-primary">
               <p>Project created and assigned{assignedContractorName ? ` to ${assignedContractorName}` : ""}.</p>
               <Link
                 to={`/projects/${encodeURIComponent(successId)}`}
-                className="inline-flex items-center rounded-md bg-emerald-700 px-3 py-2 font-medium text-white hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+                className="inline-flex items-center rounded-md bg-ms-primary px-3 py-2 font-medium text-white hover:bg-ms-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
               >
                 Open project
               </Link>

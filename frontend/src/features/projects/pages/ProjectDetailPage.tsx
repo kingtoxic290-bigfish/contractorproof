@@ -89,7 +89,7 @@ function MilestoneDetail({
       <h3 className="mb-3 min-w-0 break-words text-xl font-semibold text-stone-900">
         <Link
           to={`/milestones/${encodeURIComponent(milestone.id)}`}
-          className="underline decoration-stone-400 underline-offset-4 hover:text-teal-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          className="underline decoration-stone-400 underline-offset-4 hover:text-ms-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
         >
           {milestone.name}
         </Link>
@@ -101,10 +101,10 @@ function MilestoneDetail({
         {latestEvidence ? ` · Latest file: ${latestEvidence.fileName}` : " · No evidence submitted"}
       </p>
       {milestone.status === "VERIFIED" ? (
-        <p className="mt-3 font-medium text-emerald-800">✓ Verified</p>
+        <p className="mt-3 font-medium text-ms-primary">✓ Verified</p>
       ) : null}
       {milestone.status === "VERIFIED" && isClient ? (
-        <button className="mt-2 rounded bg-teal-700 px-3 py-1 text-sm text-white" onClick={() => {
+        <button className="mt-2 rounded bg-ms-primary px-3 py-1 text-sm text-white" onClick={() => {
           const amount = (milestone as { approvedAmountMinor?: number }).approvedAmountMinor ?? 100;
           const currency = (milestone as { paymentCurrency?: string }).paymentCurrency ?? "TZS";
           createPayment({ projectId: milestone.projectId, milestoneId: milestone.id, contractorId: contractorId ?? "", clientId: clientId ?? "", amountMinor: amount, currency, idempotencyKey: `k-${Date.now()}`, requestFingerprint: "fp" }).then(() => {}).catch(() => {});
@@ -119,7 +119,7 @@ function MilestoneDetail({
     <div key={item.id} className="flex items-center justify-between text-xs">
       <span>{item.id} — {item.status}</span>
       <span className="space-x-2">
-        <button className="rounded bg-teal-700 px-2 py-0.5 text-white" onClick={() => { approvePayment(item.id, "hash").catch(() => {}); }}>Approve</button>
+        <button className="rounded bg-ms-primary px-2 py-0.5 text-white" onClick={() => { approvePayment(item.id, "hash").catch(() => {}); }}>Approve</button>
         <button className="rounded bg-stone-700 px-2 py-0.5 text-white" onClick={() => { cancelPayment(item.id).catch(() => {}); }}>Cancel</button>
       </span>
     </div>
@@ -127,7 +127,7 @@ function MilestoneDetail({
 })}
         {payments.length === 0 ? <p className="text-xs text-gray-500">No payments</p> : null}
         {milestone.status === "VERIFIED" && isClient ? (
-          <button className="rounded bg-teal-700 px-2 py-1 text-xs text-white" onClick={() => { createPayment({ projectId: milestone.projectId, milestoneId: milestone.id, contractorId: "", clientId: "", amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}`, requestFingerprint: "fp" }).catch(() => {}); }}>Create payment</button>
+          <button className="rounded bg-ms-primary px-2 py-1 text-xs text-white" onClick={() => { createPayment({ projectId: milestone.projectId, milestoneId: milestone.id, contractorId: "", clientId: "", amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}`, requestFingerprint: "fp" }).catch(() => {}); }}>Create payment</button>
         ) : null}
       </div>
       <details className="mt-4 border-t border-stone-200 pt-3 text-sm">
@@ -166,14 +166,14 @@ function MilestoneDetail({
 
       <div className="mt-4 flex flex-wrap gap-3">
         {primaryAction ? (
-          <Link to={primaryAction.href} className="inline-flex items-center rounded-md bg-ms-primary px-4 py-2 text-sm font-semibold text-white hover:bg-ms-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800">
+          <Link to={primaryAction.href} className="inline-flex items-center rounded-md bg-ms-primary px-4 py-2 text-sm font-semibold text-white hover:bg-ms-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary">
             {primaryAction.label}
           </Link>
         ) : null}
         {milestone.status === "VERIFIED" ? (
-          <span className="text-sm font-medium text-emerald-800">Milestone verified</span>
+          <span className="text-sm font-medium text-ms-primary">Milestone verified</span>
         ) : null}
-        <Link to={`/milestones/${encodeURIComponent(milestone.id)}`} className="text-sm font-medium text-teal-900 underline underline-offset-2">Milestone details</Link>
+        <Link to={`/milestones/${encodeURIComponent(milestone.id)}`} className="text-sm font-medium text-ms-primary underline underline-offset-2">Milestone details</Link>
       </div>
     </Card>
   );
@@ -293,7 +293,7 @@ export function ProjectDetailPage() {
       <p>
         <Link
           to="/projects"
-          className="text-sm font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          className="text-sm font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
         >
           Back to projects
         </Link>
@@ -323,7 +323,7 @@ export function ProjectDetailPage() {
             {canViewContractorPassport && projectData.contractorId ? (
               <Link
                 to={`/contractors/${encodeURIComponent(projectData.contractorId)}/passport`}
-                className="inline-flex items-center rounded-md border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-800 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                className="inline-flex items-center rounded-md border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-800 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
               >
                 View Contractor Passport
               </Link>
@@ -374,16 +374,16 @@ export function ProjectDetailPage() {
             </section>
           ) : null}
           {isCompleted ? (
-            <section className="border-l-4 border-emerald-700 bg-emerald-50 px-4 py-3" aria-label="Project completed">
-              <h2 className="text-base font-semibold text-emerald-950">Project Completed ✓</h2>
-              <p className="mt-1 text-sm text-emerald-900">
+            <section className="border-l-4 border-ms-primary bg-ms-primary-soft px-4 py-3" aria-label="Project completed">
+              <h2 className="text-base font-semibold text-primary-bright">Project Completed ✓</h2>
+              <p className="mt-1 text-sm text-ms-primary">
                 {readiness?.allVerified
                   ? "All project milestones have been verified. This completed project is part of the contractor's Passport history."
                   : "Verified milestone details are shown in the project history below."}
               </p>
             </section>
           ) : nextStep || waitingForContractorEvidence ? (
-            <section className="border-l-4 border-teal-800 bg-stone-50 px-4 py-3" aria-label="Next action">
+            <section className="border-l-4 border-ms-primary bg-stone-50 px-4 py-3" aria-label="Next action">
               <div>
                 <h2 className="text-base font-semibold text-stone-900">Next action</h2>
                 <p className="text-sm font-medium text-stone-800">
@@ -401,14 +401,14 @@ export function ProjectDetailPage() {
                 {currentMilestoneAction ? (
                   <Link
                     to={currentMilestoneAction.href}
-                    className="mt-2 inline-flex items-center rounded-md bg-ms-primary px-4 py-2 text-sm font-semibold text-white hover:bg-ms-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                    className="mt-2 inline-flex items-center rounded-md bg-ms-primary px-4 py-2 text-sm font-semibold text-white hover:bg-ms-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
                   >
                     {currentMilestoneAction.label}
                   </Link>
                 ) : !currentMilestone && nextStep ? (
                   <Link
                     to={nextStep.href}
-                    className="mt-2 inline-flex items-center rounded-md bg-ms-primary px-4 py-2 text-sm font-semibold text-white hover:bg-ms-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                    className="mt-2 inline-flex items-center rounded-md bg-ms-primary px-4 py-2 text-sm font-semibold text-white hover:bg-ms-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
                   >
                     {nextStep.actionLabel}
                   </Link>
@@ -417,7 +417,7 @@ export function ProjectDetailPage() {
               {createNextMilestone ? (
                 <Link
                   to="#project-lifecycle"
-                  className="ml-3 inline-flex items-center rounded-md border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-800 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                  className="ml-3 inline-flex items-center rounded-md border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-800 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
                 >
                   Finish execution
                 </Link>
@@ -464,7 +464,7 @@ export function ProjectDetailPage() {
             <div className="mt-5 flex flex-wrap gap-3">
               <Link
                 to={`/passports/${encodeURIComponent(projectData.id)}`}
-                className="text-sm font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                className="text-sm font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
               >
                 View Project Passport
               </Link>
@@ -472,7 +472,7 @@ export function ProjectDetailPage() {
                 <>
                   <Link
                     to={`/projects/${encodeURIComponent(projectData.id)}/milestones/new`}
-                    className="text-sm font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                    className="text-sm font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
                   >
                     Create milestone
                   </Link>
@@ -499,7 +499,7 @@ export function ProjectDetailPage() {
               </div>
               {canManageProject && !isCompleted ? (
                 <>
-                  <Link to={`/projects/${encodeURIComponent(projectData.id)}/milestones/new`} className="text-sm font-semibold text-teal-900 underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800">
+                  <Link to={`/projects/${encodeURIComponent(projectData.id)}/milestones/new`} className="text-sm font-semibold text-ms-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary">
                     Create milestone
                   </Link>
                 </>

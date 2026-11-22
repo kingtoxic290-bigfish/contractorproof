@@ -151,14 +151,14 @@ export function VerificationPage() {
           <ol className="flex flex-wrap items-center gap-2">
             {navigationProjectId ? (
               <li>
-                <Link className="font-medium text-teal-900 underline underline-offset-2" to={`/projects/${encodeURIComponent(navigationProjectId)}`}>
+                <Link className="font-medium text-ms-primary underline underline-offset-2" to={`/projects/${encodeURIComponent(navigationProjectId)}`}>
                   Project
                 </Link>
               </li>
             ) : null}
             {navigationProjectId ? <li aria-hidden="true">/</li> : null}
             <li>
-              <Link className="font-medium text-teal-900 underline underline-offset-2" to={`/milestones/${encodeURIComponent(selectedMilestoneId)}`}>
+              <Link className="font-medium text-ms-primary underline underline-offset-2" to={`/milestones/${encodeURIComponent(selectedMilestoneId)}`}>
                 Milestone
               </Link>
             </li>
@@ -181,7 +181,7 @@ export function VerificationPage() {
           <p className="mt-1 text-sm text-stone-700">{nextAction}</p>
           {selected && hasRole("CLIENT", "ADMIN") && milestoneStatus !== "VERIFIED" ? (
             <Link
-              className="mt-2 inline-flex text-sm font-semibold text-teal-900 underline underline-offset-2"
+              className="mt-2 inline-flex text-sm font-semibold text-ms-primary underline underline-offset-2"
               to={`/milestones/${encodeURIComponent(selectedMilestoneId)}/review`}
             >
               Open Milestone Review
@@ -201,7 +201,7 @@ export function VerificationPage() {
               <label className="block text-sm">
                 <span className="mb-1 block font-medium text-stone-800">Project identifier</span>
                 <input
-                  className="w-full rounded-md border border-stone-300 px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                  className="w-full rounded-md border border-stone-300 px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
                   value={projectInput}
                   onChange={(event) => setProjectInput(event.target.value)}
                   autoComplete="off"
@@ -210,7 +210,7 @@ export function VerificationPage() {
               <label className="block text-sm">
                 <span className="mb-1 block font-medium text-stone-800">Milestone identifier</span>
                 <input
-                  className="w-full rounded-md border border-stone-300 px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                  className="w-full rounded-md border border-stone-300 px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
                   value={milestoneInput}
                   onChange={(event) => setMilestoneInput(event.target.value)}
                   autoComplete="off"
@@ -223,7 +223,7 @@ export function VerificationPage() {
             <p className="mt-3 text-sm text-stone-600">
               Open evidence from the {" "}
               <Link
-                className="font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                className="font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
                 to="/evidence"
               >
                 evidence
@@ -247,8 +247,8 @@ export function VerificationPage() {
                   <li key={record.id}>
                     <Link
                       to={reviewPath(record, projectId)}
-                      className={`block rounded-md border px-3 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800 ${
-                        active ? "border-teal-800 bg-teal-50" : "border-stone-200 bg-white hover:bg-stone-50"
+                      className={`block rounded-md border px-3 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary ${
+                        active ? "border-ms-primary bg-ms-primary-soft" : "border-stone-200 bg-white hover:bg-stone-50"
                       }`}
                     >
                       <p className="text-sm font-medium text-stone-900">{record.fileName}</p>
@@ -325,7 +325,7 @@ export function VerificationPage() {
           {milestoneStatus === "VERIFIED" ? (
             <div className="space-y-4" role="status">
               <div>
-                <p className="text-lg font-semibold text-emerald-800">Milestone Verified ✓</p>
+                <p className="text-lg font-semibold text-ms-primary">Milestone Verified ✓</p>
                 <p className="mt-1 text-sm text-stone-700">
                   This milestone has been approved and recorded as verified.
                 </p>

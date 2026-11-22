@@ -18,7 +18,7 @@ export function ContractorDetailPage() {
       <p>
         <Link
           to="/contractors"
-          className="text-sm font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          className="text-sm font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
         >
           Back to contractors
         </Link>
@@ -42,7 +42,7 @@ export function ContractorDetailPage() {
         <p className="mt-3">
           <Link
             to={`/contractors/${encodeURIComponent(contractorId ?? "")}/passport`}
-            className="text-sm font-semibold text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="text-sm font-semibold text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
           >
             Open Contractor Passport
           </Link>
@@ -50,7 +50,7 @@ export function ContractorDetailPage() {
         <p className="mt-3">
           <Link
             to="/passports"
-            className="text-sm font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="text-sm font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
           >
             View project Passports
           </Link>

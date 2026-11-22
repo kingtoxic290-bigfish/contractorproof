@@ -59,7 +59,7 @@ export function HumanReview({
             {projectId && (
               <Link
                 to={`/corrections?projectId=${encodeURIComponent(projectId)}${milestoneId ? `&milestoneId=${encodeURIComponent(milestoneId)}` : ""}`}
-                className="inline-flex items-center gap-1 text-sm font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                className="inline-flex items-center gap-1 text-sm font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
               >
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 Open corrections page
@@ -82,7 +82,7 @@ export function HumanReview({
             {projectId && (
               <Link
                 to={`/disputes?projectId=${encodeURIComponent(projectId)}${milestoneId ? `&milestoneId=${encodeURIComponent(milestoneId)}` : ""}`}
-                className="inline-flex items-center gap-1 text-sm font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                className="inline-flex items-center gap-1 text-sm font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
               >
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 Open disputes page

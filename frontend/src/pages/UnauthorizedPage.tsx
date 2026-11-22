@@ -18,7 +18,7 @@ export function UnauthorizedPage() {
       <p className="mt-3">
         <Link
           to="/login"
-          className="text-sm font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          className="text-sm font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
         >
           Go to login
         </Link>

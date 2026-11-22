@@ -56,7 +56,7 @@ export function MobileNav({
             type="button"
             onClick={onClose}
             aria-label="Close navigation menu"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-stone-300 bg-white text-stone-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-stone-300 bg-white text-stone-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ms-primary)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>

@@ -70,7 +70,7 @@ export function EvidencePage() {
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-stone-800">Project identifier</span>
             <input
-              className="w-full rounded-md border border-stone-300 px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+              className="w-full rounded-md border border-stone-300 px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
               value={projectInput}
               onChange={(event) => setProjectInput(event.target.value)}
               autoComplete="off"
@@ -79,7 +79,7 @@ export function EvidencePage() {
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-stone-800">Milestone identifier</span>
             <input
-              className="w-full rounded-md border border-stone-300 px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+              className="w-full rounded-md border border-stone-300 px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
               value={milestoneInput}
               onChange={(event) => setMilestoneInput(event.target.value)}
               autoComplete="off"
@@ -93,14 +93,14 @@ export function EvidencePage() {
         <p className="mt-3 text-sm text-stone-600">
           Open evidence from a{" "}
           <Link
-            className="font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
             to="/projects"
           >
             project
           </Link>{" "}
           or{" "}
           <Link
-            className="font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
             to="/milestones"
           >
             milestone

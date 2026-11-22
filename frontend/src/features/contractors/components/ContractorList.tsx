@@ -13,13 +13,13 @@ export function ContractorList({ records }: { records: PublicContractor[] }) {
               <>
                 <Link
                   to={`/contractors/${encodeURIComponent(record.id)}`}
-                  className="text-sm font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                  className="text-sm font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
                 >
                   View contractor
                 </Link>
                 <Link
                   to={`/contractors/${encodeURIComponent(record.id)}/passport`}
-                  className="inline-flex min-h-11 items-center justify-center rounded-md bg-ms-primary px-4 py-2 text-base font-semibold text-white hover:bg-ms-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                  className="inline-flex min-h-11 items-center justify-center rounded-md bg-ms-primary px-4 py-2 text-base font-semibold text-white hover:bg-ms-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
                 >
                   Open Contractor Passport
                 </Link>

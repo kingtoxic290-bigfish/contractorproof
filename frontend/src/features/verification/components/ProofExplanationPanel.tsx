@@ -59,9 +59,9 @@ export function ProofExplanationPanel({
   })();
 
   return (
-    <div className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-3">
+    <div className="rounded-lg border border-ms-primary-soft bg-ms-primary-soft px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm font-semibold text-teal-900">{t("verification.whyThisVerified")}</p>
+        <p className="text-sm font-semibold text-ms-primary">{t("verification.whyThisVerified")}</p>
         <Button variant="secondary" size="sm" onClick={() => setExpanded((current) => !current)}>
           {expanded ? t("verification.hideProofDetails") : t("verification.showProofDetails")}
         </Button>
@@ -108,7 +108,7 @@ export function ProofExplanationPanel({
             </li>
           </ol>
 
-          <p className="rounded-md border border-teal-200 bg-white px-3 py-2 text-stone-700">
+          <p className="rounded-md border border-ms-primary-soft bg-white px-3 py-2 text-stone-700">
             {t("verification.note")}
           </p>
         </div>

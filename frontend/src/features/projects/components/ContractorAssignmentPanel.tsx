@@ -56,7 +56,7 @@ export function ContractorAssignmentPanel({
               setError(null);
             }}
             disabled={contractors.status === "loading" || contractors.records.length === 0 || submitting}
-            className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
           >
             {contractors.records.map((contractor) => (
               <option key={contractor.id} value={contractor.id}>
@@ -74,7 +74,7 @@ export function ContractorAssignmentPanel({
       ) : null}
       {contractors.status === "empty" ? <p className="mt-2 text-sm text-stone-600">No contractors are available to assign.</p> : null}
       {error ? <ErrorState message={error} /> : null}
-      {message ? <p className="mt-3 text-sm font-medium text-emerald-800" role="status">{message}</p> : null}
+      {message ? <p className="mt-3 text-sm font-medium text-ms-primary" role="status">{message}</p> : null}
     </section>
   );
 }

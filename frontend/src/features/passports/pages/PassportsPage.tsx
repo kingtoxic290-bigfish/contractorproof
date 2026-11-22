@@ -41,7 +41,7 @@ export function PassportsPage() {
                   </div>
                   <Link
                     to={`/passports/${encodeURIComponent(project.id)}`}
-                    className="inline-flex shrink-0 items-center gap-2 rounded-md border border-stone-300 px-3 py-2 text-sm font-semibold text-stone-800 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                    className="inline-flex shrink-0 items-center gap-2 rounded-md border border-stone-300 px-3 py-2 text-sm font-semibold text-stone-800 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
                   >
                     Open passport <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>

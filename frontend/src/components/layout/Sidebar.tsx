@@ -6,7 +6,7 @@ export function Sidebar() {
     <aside className="hidden w-72 shrink-0 border-r border-stone-200 bg-stone-50 lg:flex lg:flex-col">
       <div className="border-b border-stone-200 px-5 py-5">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#0f3d3a]/15 bg-[#0f3d3a]/5 text-[#0f3d3a]">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-ms-primary/15 bg-ms-primary/5 text-ms-primary">
             <ShieldCheck className="h-5 w-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">

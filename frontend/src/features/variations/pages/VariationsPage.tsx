@@ -34,14 +34,14 @@ export function VariationsPage() {
   return (
     <div className="p-4">
       <h1 className="text-xl font-semibold">Variations</h1>
-      <button className="mt-2 rounded bg-teal-700 px-3 py-1 text-sm text-white" onClick={() => void create()}>Propose variation</button>
+      <button className="mt-2 rounded bg-ms-primary px-3 py-1 text-sm text-white" onClick={() => void create()}>Propose variation</button>
       {loading ? <p className="mt-2">Loading…</p> : null}
       <ul className="mt-4 space-y-2">
         {items.map((v) => (
           <li key={v.id} className="rounded border p-3">
             <div>{v.id} — {v.status ?? "PROPOSED"}</div>
             <div className="mt-2 space-x-2">
-              <button className="rounded bg-emerald-700 px-2 py-1 text-xs text-white" onClick={() => void review(v.id, "APPROVED")}>Approve</button>
+              <button className="rounded bg-ms-primary px-2 py-1 text-xs text-white" onClick={() => void review(v.id, "APPROVED")}>Approve</button>
               <button className="rounded bg-stone-700 px-2 py-1 text-xs text-white" onClick={() => void review(v.id, "REJECTED")}>Reject</button>
             </div>
           </li>

@@ -69,7 +69,7 @@ export function MilestoneProgressControls({
           id={`progress-reason-${milestone.id}`}
           value={reason}
           onChange={(event) => setReason(event.target.value)}
-          className="min-h-[80px] w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          className="min-h-[80px] w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
         />
       </label>
       {blocked ? (
@@ -98,7 +98,7 @@ export function MilestoneProgressControls({
         {transition.submitting ? "Recording..." : next.label}
       </Button>
       {transition.result ? (
-        <p role="status" className="text-sm font-medium text-emerald-800">
+        <p role="status" className="text-sm font-medium text-ms-primary">
           Recorded {MILESTONE_STATUSES.includes(transition.result.milestone.status as never) ? transition.result.milestone.status : next.status}.
         </p>
       ) : null}

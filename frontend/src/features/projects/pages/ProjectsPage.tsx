@@ -45,7 +45,7 @@ export function ProjectsPage() {
           canCreateProject ? (
             <Link
               to="/projects/new"
-              className="inline-flex items-center justify-center rounded-md bg-ms-primary px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-ms-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+              className="inline-flex items-center justify-center rounded-md bg-ms-primary px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-ms-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
             >
               New project
             </Link>

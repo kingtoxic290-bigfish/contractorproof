@@ -121,7 +121,7 @@ export function AttestationForm({
         <label className="block text-sm">
           <span className="mb-1 block font-medium text-stone-800">Optional comment</span>
           <textarea
-            className="w-full rounded-md border border-stone-300 px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="w-full rounded-md border border-stone-300 px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
             rows={3}
             value={comment}
             onChange={(event) => {

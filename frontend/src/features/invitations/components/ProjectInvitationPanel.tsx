@@ -8,7 +8,7 @@ import type { PublicProjectInvitation } from "../../../types/invitations";
 function InvitationStatusBadge({ status }: { status: string }) {
   const tone = {
     PENDING: "bg-amber-50 text-amber-900 border-amber-200",
-    ACCEPTED: "bg-emerald-50 text-emerald-900 border-emerald-200",
+    ACCEPTED: "bg-ms-primary-soft text-ms-primary border-ms-primary-soft",
     REJECTED: "bg-red-50 text-red-900 border-red-200",
     EXPIRED: "bg-stone-50 text-stone-700 border-stone-200",
     CANCELLED: "bg-stone-50 text-stone-700 border-stone-200",
@@ -174,9 +174,9 @@ export function ProjectInvitationPanel({
             {sending ? "Sending invitation..." : "Invite Contractor"}
           </Button>
         </div>
-        {message ? <p className="mt-3 text-sm font-medium text-emerald-800" role="status">{message}</p> : null}
+        {message ? <p className="mt-3 text-sm font-medium text-ms-primary" role="status">{message}</p> : null}
         {message?.startsWith("Invitation sent") ? (
-          <Link to={`/projects/${encodeURIComponent(projectId)}`} className="mt-2 inline-flex text-sm font-semibold text-teal-900 underline underline-offset-2">
+          <Link to={`/projects/${encodeURIComponent(projectId)}`} className="mt-2 inline-flex text-sm font-semibold text-ms-primary underline underline-offset-2">
             Continue to project
           </Link>
         ) : null}

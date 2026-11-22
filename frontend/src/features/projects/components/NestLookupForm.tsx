@@ -27,7 +27,7 @@ export function NestLookupForm() {
         <label className="block min-w-0 flex-1 text-sm">
           <span className="mb-1 block font-medium text-stone-800">NeST tender or contract reference</span>
           <input
-            className="w-full rounded-md border border-stone-300 px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="w-full rounded-md border border-stone-300 px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
             value={reference}
             onChange={(event) => setReference(event.target.value)}
             autoComplete="off"

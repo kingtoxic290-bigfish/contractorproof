@@ -68,7 +68,7 @@ export function EvidenceReview({
             {displayedMilestoneId ? (
               <Link
                 to={`/evidence?milestoneId=${encodeURIComponent(displayedMilestoneId)}`}
-                className="font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                className="font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
               >
                 {displayedMilestoneId}
               </Link>
@@ -83,7 +83,7 @@ export function EvidenceReview({
             {projectId ? (
               <Link
                 to={`/projects/${encodeURIComponent(projectId)}`}
-                className="font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                className="font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
               >
                 {projectId}
               </Link>

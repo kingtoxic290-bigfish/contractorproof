@@ -151,7 +151,7 @@ export function SelectContractorPanel({
       ) : null}
       {error ? <ErrorState message={error} /> : null}
       {message ? (
-        <p className="text-sm font-medium text-emerald-800" role="status">
+        <p className="text-sm font-medium text-ms-primary" role="status">
           {message}
         </p>
       ) : null}

@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next";
 function InvitationStatusBadge({ status }: { status: string }) {
   const tone = {
     PENDING: "bg-amber-50 text-amber-900 border-amber-200",
-    ACCEPTED: "bg-emerald-50 text-emerald-900 border-emerald-200",
+    ACCEPTED: "bg-ms-primary-soft text-ms-primary border-ms-primary-soft",
     REJECTED: "bg-red-50 text-red-900 border-red-200",
     EXPIRED: "bg-stone-50 text-stone-700 border-stone-200",
     CANCELLED: "bg-stone-50 text-stone-700 border-stone-200",

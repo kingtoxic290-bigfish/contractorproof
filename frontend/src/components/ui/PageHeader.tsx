@@ -21,7 +21,7 @@ export function PageHeader({
   return (
     <header className="mb-5 flex flex-col gap-4 border-b border-stone-200 pb-5 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex min-w-0 items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#0f3d3a]/15 bg-[#0f3d3a]/5 text-[#0f3d3a]">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-ms-primary/15 bg-ms-primary/5 text-ms-primary">
           <Icon className="h-5 w-5" aria-hidden="true" />
         </div>
         <div className="min-w-0">

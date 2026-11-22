@@ -183,7 +183,7 @@ export function EvidenceUpload({
           <span className="mb-1 block font-medium text-stone-800">Project</span>
           <select
             id={projectInputId}
-            className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
             value={projectId}
             onChange={(event) => {
               setProjectId(event.target.value);
@@ -206,7 +206,7 @@ export function EvidenceUpload({
           <span className="mb-1 block font-medium text-stone-800">Milestone</span>
           <select
             id={milestoneInputId}
-            className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
             value={milestoneId}
             onChange={(event) => {
               setMilestoneId(event.target.value);
@@ -249,7 +249,7 @@ export function EvidenceUpload({
               id={fileInputId}
               type="file"
               accept={EVIDENCE_ACCEPT}
-              className="block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-700 file:mr-3 file:rounded-md file:border-0 file:bg-ms-primary file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+              className="block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-700 file:mr-3 file:rounded-md file:border-0 file:bg-ms-primary file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
               onChange={(event) => {
                 setFile(event.target.files?.[0] ?? null);
                 reset();

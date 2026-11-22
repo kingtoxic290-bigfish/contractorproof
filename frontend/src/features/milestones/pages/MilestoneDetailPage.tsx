@@ -132,7 +132,7 @@ export function MilestoneDetailPage() {
 
   const verifiedProjectAction = currentStatus === "VERIFIED" && milestone.data ? (
     <Card title={t("milestones.milestoneVerified")}>
-      <p className="font-semibold text-emerald-800">{t("milestones.milestoneVerified")}</p>
+      <p className="font-semibold text-ms-primary">{t("milestones.milestoneVerified")}</p>
       <div className="mt-3 flex flex-wrap gap-4 text-sm">
         {project.data?.lifecycleStatus === "IN_PROGRESS" && allProjectMilestonesVerified ? (
           <>

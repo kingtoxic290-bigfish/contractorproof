@@ -217,7 +217,7 @@ export function ProjectLifecyclePanel({
               : "This response did not include a lifecycle state, so no project state is claimed."}
           </p>
           {status === "COMPLETED" && completedAt ? (
-            <p className="mt-2 text-sm font-medium text-emerald-800">
+            <p className="mt-2 text-sm font-medium text-ms-primary">
               Completed {formatDateTime(completedAt) ?? completedAt}
             </p>
           ) : null}
@@ -259,7 +259,7 @@ export function ProjectLifecyclePanel({
             </dl>
           ) : null}
           {readiness?.allVerified && status !== "COMPLETED" ? (
-            <p className="mt-3 text-sm font-semibold text-emerald-800">Project ready for completion. All recorded milestones are verified.</p>
+            <p className="mt-3 text-sm font-semibold text-ms-primary">Project ready for completion. All recorded milestones are verified.</p>
           ) : null}
           <details className="mt-3 text-xs text-stone-600">
             <summary className="cursor-pointer font-medium">Lifecycle audit details</summary>
@@ -296,7 +296,7 @@ export function ProjectLifecyclePanel({
               </>
             ) : null}
             {transition.result ? (
-              <p className="mt-3 text-sm font-medium text-emerald-800" role="status">
+              <p className="mt-3 text-sm font-medium text-ms-primary" role="status">
                 Project completed. Recorded state: {projectLifecycleLabel(transition.result.project.lifecycleStatus)}.
               </p>
             ) : null}

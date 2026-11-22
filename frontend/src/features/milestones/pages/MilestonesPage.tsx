@@ -33,7 +33,7 @@ export function MilestonesPage() {
             <span className="mb-1 block font-medium text-stone-800">Project identifier</span>
             <input
               id="milestone-project-id"
-              className="w-full rounded-md border border-stone-300 px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+              className="w-full rounded-md border border-stone-300 px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
               value={projectIdInput}
               onChange={(event) => setProjectIdInput(event.target.value)}
               autoComplete="off"
@@ -44,7 +44,7 @@ export function MilestonesPage() {
         </form>
         <p className="mt-3 text-sm text-stone-600">
           You can also open milestones from a{" "}
-          <Link className="font-medium text-teal-900 underline underline-offset-2" to="/projects">
+          <Link className="font-medium text-ms-primary underline underline-offset-2" to="/projects">
             project
           </Link>{" "}
           when a project identifier is available.

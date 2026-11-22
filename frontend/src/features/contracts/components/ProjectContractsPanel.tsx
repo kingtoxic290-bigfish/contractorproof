@@ -69,7 +69,7 @@ export function ProjectContractsPanel({
           <button
             type="button"
             onClick={() => setIsExpanded((expanded) => !expanded)}
-            className="inline-flex items-center rounded-md border border-stone-300 px-3.5 py-2 text-sm font-semibold text-stone-800 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="inline-flex items-center rounded-md border border-stone-300 px-3.5 py-2 text-sm font-semibold text-stone-800 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
           >
             {isExpanded ? "Hide contracts" : "View contracts"}
           </button>
@@ -77,7 +77,7 @@ export function ProjectContractsPanel({
             type="button"
             onClick={() => void onCreate()}
             disabled={creating}
-            className="inline-flex items-center rounded-md bg-ms-primary px-3.5 py-2 text-sm font-semibold text-white hover:bg-ms-primary-hover disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="inline-flex items-center rounded-md bg-ms-primary px-3.5 py-2 text-sm font-semibold text-white hover:bg-ms-primary-hover disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
           >
             {creating ? "Creating..." : "Create contract"}
           </button>
@@ -132,7 +132,7 @@ export function ProjectContractsPanel({
                     <button
                       type="button"
                       onClick={() => void loadVersions(contract.id)}
-                      className="text-sm font-semibold text-teal-900 underline underline-offset-2"
+                      className="text-sm font-semibold text-ms-primary underline underline-offset-2"
                     >
                       {versions.length ? "Refresh history" : "Load history"}
                     </button>
@@ -162,7 +162,7 @@ export function ProjectContractsPanel({
                     <textarea
                       value={draftContents[contract.id] ?? canonicalContractText}
                       onChange={(event) => setDraftContents((current) => ({ ...current, [contract.id]: event.target.value }))}
-                      className="mt-2 min-h-24 w-full rounded-md border border-stone-300 bg-stone-50 px-3 py-2 text-sm text-stone-900 focus:border-teal-800 focus:outline-none"
+                      className="mt-2 min-h-24 w-full rounded-md border border-stone-300 bg-stone-50 px-3 py-2 text-sm text-stone-900 focus:border-ms-primary focus:outline-none"
                     />
                     {versionError ? <p className="mt-2 text-sm text-red-800">{versionError}</p> : null}
                     <button
@@ -198,7 +198,7 @@ export function ProjectContractsPanel({
         <button
           type="button"
           onClick={() => setIsExpanded(true)}
-          className="text-sm font-semibold text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          className="text-sm font-semibold text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
         >
           View contracts
         </button>

@@ -8,7 +8,7 @@ export function PublicLayout() {
       <header className="border-b border-stone-200 bg-white">
         <PageContainer className="flex max-w-4xl items-center justify-between gap-4 py-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#0f3d3a]/10 bg-[#0f3d3a]/5 text-[#0f3d3a]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-ms-primary/10 bg-ms-primary/5 text-ms-primary">
               <ShieldCheck className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
@@ -20,7 +20,7 @@ export function PublicLayout() {
           </div>
           <Link
             to="/verify"
-            className="text-sm font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="text-sm font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
           >
             Public verification
           </Link>

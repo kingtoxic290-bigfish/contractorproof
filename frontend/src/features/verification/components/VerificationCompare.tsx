@@ -82,7 +82,7 @@ export function VerificationCompare({
           <span className="mb-1 block font-medium text-stone-800">Optional presented file</span>
           <input
             type="file"
-            className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
             onChange={(event) => {
               setFile(event.target.files?.[0] ?? null);
               setPending(null);

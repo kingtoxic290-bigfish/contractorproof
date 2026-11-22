@@ -251,7 +251,7 @@ export function CorrectionsPage() {
                     const proof = entry.proof!;
                     const isSelected = selectedEventId === proof.id;
                     return (
-                      <label key={proof.id} className={`block cursor-pointer rounded-md border p-3 ${isSelected ? "border-teal-800 bg-teal-50" : "border-stone-200 bg-white"}`}>
+                      <label key={proof.id} className={`block cursor-pointer rounded-md border p-3 ${isSelected ? "border-ms-primary bg-ms-primary-soft" : "border-stone-200 bg-white"}`}>
                         <span className="flex items-start gap-3">
                           <input
                             type="radio"
@@ -266,7 +266,7 @@ export function CorrectionsPage() {
                             <span className="mt-1 block text-sm text-stone-700">Result: {entry.verification.status}</span>
                             <span className="block text-sm text-stone-700">Verification status: {entry.verification.status}</span>
                             <span className="block text-sm text-stone-700">Blockchain proof: {proof.confirmed ? "Confirmed" : "Pending"}</span>
-                            <span className="mt-1 block text-sm font-medium text-teal-900">{isSelected ? "Selected" : "Select this record"}</span>
+                            <span className="mt-1 block text-sm font-medium text-ms-primary">{isSelected ? "Selected" : "Select this record"}</span>
                             <details className="mt-2 text-xs text-stone-600" onClick={(event) => event.stopPropagation()}>
                               <summary className="cursor-pointer">Technical details</summary>
                               <p className="mt-1 break-all font-mono">Blockchain event ID: {proof.id}</p>

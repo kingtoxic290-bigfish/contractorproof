@@ -24,7 +24,7 @@ function CopyHash({ label, value }: { label: string; value: string }) {
         <button
           type="button"
           onClick={() => void copy()}
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
           aria-label={copied ? `${label} copied` : `Copy ${label}`}
           title={copied ? "Copied" : `Copy ${label}`}
         >
@@ -83,7 +83,7 @@ function ProofRecord({ proof, title = "Blockchain proof" }: { proof: PassportPro
 function JsonSnapshot({ title, value }: { title: string; value: JsonValue }) {
   return (
     <details className="rounded-lg border border-stone-200 bg-white px-3 py-2">
-      <summary className="cursor-pointer text-sm font-medium text-stone-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800">
+      <summary className="cursor-pointer text-sm font-medium text-stone-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary">
         {title}
       </summary>
       <pre className="mt-2 whitespace-pre-wrap break-all rounded-md bg-stone-50 p-3 font-mono text-xs leading-5 text-stone-700">{JSON.stringify(value, null, 2)}</pre>

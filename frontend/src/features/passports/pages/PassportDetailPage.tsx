@@ -132,7 +132,7 @@ export function PassportDetailPage() {
       />
       <Link
         to="/passports"
-        className="inline-flex items-center gap-2 text-sm font-semibold text-teal-900 underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+        className="inline-flex items-center gap-2 text-sm font-semibold text-ms-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to passports
       </Link>
@@ -188,7 +188,7 @@ export function PassportDetailPage() {
                   <p className="mt-1 text-sm font-semibold text-stone-900">{nextAction}</p>
                   {project.data?.lifecycleStatus === "COMPLETED" || canManageLifecycle || hasRole("CONTRACTOR", "AUDITOR", "PROCUREMENT_OFFICER") ? (
                     <Link
-                      className="mt-2 inline-flex text-sm font-semibold text-teal-900 underline underline-offset-2"
+                      className="mt-2 inline-flex text-sm font-semibold text-ms-primary underline underline-offset-2"
                       to={nextActionHref}
                     >
                       {project.data?.lifecycleStatus === "COMPLETED"

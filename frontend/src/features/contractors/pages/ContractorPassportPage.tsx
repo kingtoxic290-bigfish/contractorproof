@@ -202,7 +202,7 @@ function ProjectCard({ project }: { project: ContractorPassportProject }) {
         </div>
         <Link
           to={`/passports/${encodeURIComponent(project.id)}`}
-          className="shrink-0 inline-flex items-center rounded-md bg-[#0f3d3a] px-4 py-2 text-base font-semibold text-white hover:bg-[#0d3331] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          className="shrink-0 inline-flex items-center rounded-md bg-ms-primary px-4 py-2 text-base font-semibold text-white hover:bg-ms-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
         >
           View project
         </Link>
@@ -352,7 +352,7 @@ export function ContractorPassportPage() {
 
       <Link
         to={own ? "/projects" : "/contractors"}
-        className="inline-flex items-center gap-2 text-sm font-semibold text-teal-900 underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+        className="inline-flex items-center gap-2 text-sm font-semibold text-ms-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         {own ? "Back to my assigned projects" : "Back to contractors"}
