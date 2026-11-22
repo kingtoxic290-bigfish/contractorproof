@@ -309,7 +309,7 @@
  * value below with another `/images/...` path.
  */
 .lp-hero-media {
-  --lp-hero-image: url("/images/hero-construction-site-2000w.webp");
+  --lp-hero-image: url("/images/hero-construction-site.webp");
 
   position: absolute;
   inset: 0;

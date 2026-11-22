@@ -150,15 +150,15 @@ const NAV_LINKS = [
  */
 const SECTION_IMAGES = {
   discovery: {
-    src: "/images/Pasted%20image.png",
+    src: "/images/contractor-discovery.webp",
     alt: "Contractor discovery and site review",
   },
   execution: {
-    src: "/images/Pasted%20image%20(4).png",
+    src: "/images/project-execution.webp",
     alt: "Project execution and site works",
   },
   evidence: {
-    src: "/images/Pasted%20image%20(3).png",
+    src: "/images/site-evidence.webp",
     alt: "Site evidence recorded during inspection",
   },
 } as const;
