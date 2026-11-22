@@ -1,16 +1,17 @@
 import { FormEvent, useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { useAuth } from "../hooks/useAuth";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { BrandLogoSymbol } from "../components/brand";
 import type { Role } from "../types/roles";
 
 const REGISTER_ROLES: Role[] = ["CLIENT", "CONTRACTOR"];
 
 const FIELD_CLASSES =
-  "w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]";
+  "w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary";
 
 /**
  * Public entry point for authentication.
@@ -30,6 +31,8 @@ export function LoginPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const pending = status === "AUTHENTICATING";
+
+  useDocumentTitle(mode === "login" ? "common.pageTitles.signIn" : "common.pageTitles.createAccount");
 
   const errorId = useId();
   const nameErrorId = useId();
@@ -77,9 +80,7 @@ export function LoginPage() {
   return (
     <div className="mx-auto max-w-xl">
       <div className="mb-6 flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#0f3d3a]/15 bg-[#0f3d3a]/5 text-[#0f3d3a]">
-          <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-        </div>
+        <BrandLogoSymbol size="lg" />
         <div>
           <h1 className="font-serif text-2xl leading-tight text-stone-900">
             {mode === "login" ? t("auth.signIn") : t("auth.createAccount")}
@@ -185,7 +186,7 @@ export function LoginPage() {
         </form>
         <button
           type="button"
-          className="mt-4 text-sm font-medium text-stone-700 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
+          className="mt-4 text-sm font-medium text-stone-700 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
           onClick={() => {
             setMode(mode === "login" ? "register" : "login");
             setFormError(null);
@@ -199,7 +200,7 @@ export function LoginPage() {
       <p className="mt-5 text-sm text-stone-600">
         {t("auth.independentCheck")}{" "}
         <Link
-          className="font-semibold text-[#0f3d3a] underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
+          className="font-semibold text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
           to="/verify"
         >
           {t("common.publicVerification")}

@@ -33,9 +33,9 @@ export function RoleAwareNav({
           onClick={onNavigate}
           className={({ isActive }) =>
             cn(
-              "group flex items-center gap-3 rounded-lg border px-3 py-2.5 text-base transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]",
+              "group flex items-center gap-3 rounded-lg border px-3 py-2.5 text-base transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ms-primary)]",
               isActive
-                ? "border-[#0f3d3a] bg-[#0f3d3a] text-white"
+                ? "border-ms-primary bg-ms-primary text-white"
                 : "border-transparent text-stone-700 hover:border-stone-200 hover:bg-stone-100",
             )
           }

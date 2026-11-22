@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { Card } from "../components/ui/Card";
 import { PageHeader } from "../components/ui/PageHeader";
 import { useAuth } from "../hooks/useAuth";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { useTranslation } from "react-i18next";
 
 /**
  * Shown when a URL does not match any route.
@@ -13,35 +15,35 @@ import { useAuth } from "../hooks/useAuth";
  */
 export function NotFoundPage() {
   const { user } = useAuth();
+  const { t } = useTranslation();
+
+  useDocumentTitle("common.pageTitles.pageNotFound");
 
   return (
     <section className="space-y-6">
       <PageHeader
-        title="Page not found"
-        description="The address you requested does not correspond to a page in ContractorProof."
+        title={t("common.pageNotFound")}
+        description={t("common.pageNotFoundDescription")}
         icon={FileQuestion}
       />
       <Card>
         <p className="text-sm leading-6 text-stone-700">
-          Nothing was loaded for this address. If you followed a link to a specific
-          record, return to a list and open the record from there. Record access is
-          enforced by the service, so a record you are not permitted to view is
-          reported as unavailable rather than as a page.
+          {t("common.nothingLoadedForAddress")}
         </p>
         <div className="mt-4 flex flex-wrap gap-4 text-sm">
           {user ? (
             <Link
               to="/dashboard"
-              className="font-semibold text-[#0f3d3a] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
+              className="font-semibold text-ms-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
             >
-              Return to dashboard
+              {t("common.returnToDashboard")}
             </Link>
           ) : null}
           <Link
             to="/verify"
-            className="font-semibold text-[#0f3d3a] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
+            className="font-semibold text-ms-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
           >
-            Public verification
+            {t("common.publicVerification")}
           </Link>
         </div>
       </Card>

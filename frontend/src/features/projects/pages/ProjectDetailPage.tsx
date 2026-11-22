@@ -166,7 +166,7 @@ function MilestoneDetail({
 
       <div className="mt-4 flex flex-wrap gap-3">
         {primaryAction ? (
-          <Link to={primaryAction.href} className="inline-flex items-center rounded-md bg-[#0f3d3a] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0d3331] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800">
+          <Link to={primaryAction.href} className="inline-flex items-center rounded-md bg-ms-primary px-4 py-2 text-sm font-semibold text-white hover:bg-[#0d3331] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800">
             {primaryAction.label}
           </Link>
         ) : null}
@@ -401,14 +401,14 @@ export function ProjectDetailPage() {
                 {currentMilestoneAction ? (
                   <Link
                     to={currentMilestoneAction.href}
-                    className="mt-2 inline-flex items-center rounded-md bg-[#0f3d3a] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0d3331] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                    className="mt-2 inline-flex items-center rounded-md bg-ms-primary px-4 py-2 text-sm font-semibold text-white hover:bg-[#0d3331] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
                   >
                     {currentMilestoneAction.label}
                   </Link>
                 ) : !currentMilestone && nextStep ? (
                   <Link
                     to={nextStep.href}
-                    className="mt-2 inline-flex items-center rounded-md bg-[#0f3d3a] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0d3331] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                    className="mt-2 inline-flex items-center rounded-md bg-ms-primary px-4 py-2 text-sm font-semibold text-white hover:bg-[#0d3331] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
                   >
                     {nextStep.actionLabel}
                   </Link>

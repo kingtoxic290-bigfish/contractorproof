@@ -17,7 +17,7 @@ export function ProjectList({ records }: { records: PublicProject[] }) {
                 <div className="min-w-0">
                   <Link
                     to={`/projects/${encodeURIComponent(id)}`}
-                    className="block font-serif text-2xl font-semibold leading-snug text-stone-900 underline decoration-stone-300 underline-offset-4 hover:text-[#0f3d3a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
+                    className="block font-serif text-2xl font-semibold leading-snug text-stone-900 underline decoration-stone-300 underline-offset-4 hover:text-ms-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ms-primary)]"
                   >
                     {name}
                   </Link>
@@ -34,7 +34,7 @@ export function ProjectList({ records }: { records: PublicProject[] }) {
 
                 <Link
                   to={`/projects/${encodeURIComponent(id)}`}
-                  className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-md bg-[#0f3d3a] px-3 py-2 text-sm font-semibold text-white hover:bg-[#0d3331] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
+                  className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-md bg-ms-primary px-3 py-2 text-sm font-semibold text-white hover:bg-[#0d3331] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ms-primary)]"
                 >
                   View project
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />

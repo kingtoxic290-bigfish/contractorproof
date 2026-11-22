@@ -100,7 +100,7 @@ export function BeneficiaryPage() {
                   <Field label="Bank name">
                     <input
                       required
-                      className="block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder-stone-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
+                      className="block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder-stone-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ms-primary)]"
                       value={registerBank}
                       onChange={(e) => setRegisterBank(e.target.value)}
                     />
@@ -108,7 +108,7 @@ export function BeneficiaryPage() {
                   <Field label="Account number">
                     <input
                       required
-                      className="block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder-stone-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
+                      className="block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder-stone-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ms-primary)]"
                       value={registerAccount}
                       onChange={(e) => setRegisterAccount(e.target.value)}
                     />
@@ -116,7 +116,7 @@ export function BeneficiaryPage() {
                   <Field label="Account holder">
                     <input
                       required
-                      className="block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder-stone-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
+                      className="block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder-stone-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ms-primary)]"
                       value={registerHolder}
                       onChange={(e) => setRegisterHolder(e.target.value)}
                     />

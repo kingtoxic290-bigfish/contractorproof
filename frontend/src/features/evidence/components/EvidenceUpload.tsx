@@ -234,7 +234,7 @@ export function EvidenceUpload({
 
         <div className="rounded-2xl border-2 border-dashed border-stone-300 bg-stone-50 p-4">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#0f3d3a] shadow-sm">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-ms-primary shadow-sm">
               <UploadCloud className="h-5 w-5" aria-hidden="true" />
             </div>
             <div className="flex-1">
@@ -249,7 +249,7 @@ export function EvidenceUpload({
               id={fileInputId}
               type="file"
               accept={EVIDENCE_ACCEPT}
-              className="block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-700 file:mr-3 file:rounded-md file:border-0 file:bg-[#0f3d3a] file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+              className="block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-700 file:mr-3 file:rounded-md file:border-0 file:bg-ms-primary file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
               onChange={(event) => {
                 setFile(event.target.files?.[0] ?? null);
                 reset();
@@ -299,7 +299,7 @@ export function EvidenceUpload({
             </p>
             <Link
               to={`/milestones/${encodeURIComponent(result.milestoneId)}`}
-              className="mt-3 inline-flex min-h-10 items-center rounded-md bg-[#0f3d3a] px-3 py-2 text-sm font-semibold text-white"
+              className="mt-3 inline-flex min-h-10 items-center rounded-md bg-ms-primary px-3 py-2 text-sm font-semibold text-white"
             >
               Return to Milestone
             </Link>

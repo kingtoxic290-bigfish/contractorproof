@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
 import { PageHeader } from "../../../components/ui/PageHeader";
 import { Card } from "../../../components/ui/Card";
 import {
@@ -15,9 +15,7 @@ import {
   listBoqs,
   rejectBoq,
   submitBoqForApproval,
-  updateBoq,
   updateBoqItem,
-  updateBoqSection,
   upsertBoqAdjustments,
 } from "../api/boqApi";
 import { useAuth } from "../../../hooks/useAuth";
@@ -39,10 +37,13 @@ export function BoqPage() {
   const [boq, setBoq] = useState<any>(null);
   const [boqLoading, setBoqLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mutating, setMutating] = useState(false);
   const [createForm, setCreateForm] = useState({ title: "", description: "", assumptions: "", exclusions: "", notes: "" });
-  const [sectionEdit, setSectionEdit] = useState<any>(null);
-  const [itemEdit, setItemEdit] = useState<any>(null);
-  const [boqMetaEdit, setBoqMetaEdit] = useState({ assumptions: "", exclusions: "", notes: "" });
+  const [sectionForm, setSectionForm] = useState({ title: "", sectionNumber: "" });
+  const [itemForm, setItemForm] = useState({ description: "", unit: "", quantity: 1, rateMinor: 0, itemType: "MEASURED", sectionId: "", code: "", itemNumber: "", notes: "" });
+  const [adjustments, setAdjustments] = useState<any[]>([]);
+
+  const isLocked = boq?.status === "APPROVED" || boq?.status === "LOCKED" || boq?.isOfficial;
 
   const load = async () => {
     if (!projectId) return;
@@ -71,11 +72,6 @@ export function BoqPage() {
       const res = await getBoq(boqId);
       const full = (res as any).data?.boq || null;
       setBoq(full);
-      setBoqMetaEdit({
-        assumptions: full?.assumptions || "",
-        exclusions: full?.exclusions || "",
-        notes: full?.notes || "",
-      });
       setAdjustments(
         (full?.BoqAdjustment || []).map((a: any) => ({
           id: a.id,
@@ -101,120 +97,34 @@ export function BoqPage() {
     }
   }, [selectedBoqId]);
 
-  const canManage = hasRole("CLIENT", "ADMIN") || hasRole("CONTRACTOR") || hasRole("CONSULTANT");
-  const saveSection = async () => {
-    if (isLocked || !canManage) return;
+  const canManage = hasRole("CLIENT", "ADMIN") || hasRole("CONTRACTOR") || hasRole("CONSULTANT_ENGINEER");
+
+  const create = async () => {
+    if (!projectId || isLocked) return;
     setMutating(true);
     setError(null);
     try {
-      if (sectionEdit?.id) {
-        await updateBoqSection(sectionEdit.id, sectionEdit);
-      } else if (selectedBoqId) {
-        await createBoqSection(selectedBoqId, sectionEdit);
-      }
-      setSectionEdit(null);
-      if (selectedBoqId) await loadBoq(selectedBoqId);
+      await createBoq({ projectId, ...createForm });
+      setCreateForm({ title: "", description: "", assumptions: "", exclusions: "", notes: "" });
+      await load();
     } catch (e: any) {
-      setError(e?.message || "Failed to save section");
+      setError(e?.message || "Failed to create BOQ");
     } finally {
       setMutating(false);
     }
   };
 
-  const reorderSection = async (section: any, delta: number) => {
-    if (isLocked || !canManage) return;
-    const sorted = [...sections].sort((a,b)=>(a.sortOrder??0)-(b.sortOrder??0));
-    const idx = sorted.findIndex((s:any)=>s.id===section.id);
-    const other = sorted[idx + delta];
-    if (!other) return;
-    setMutating(true);
-    setError(null);
-    try {
-      await updateBoqSection(section.id, { sortOrder: other.sortOrder ?? (idx+delta) });
-      await updateBoqSection(other.id, { sortOrder: section.sortOrder ?? idx });
-      if (selectedBoqId) await loadBoq(selectedBoqId);
-    } catch (e: any) {
-      setError(e?.message || "Failed to reorder section");
-    } finally {
-      setMutating(false);
-    }
-  };
+;
 
-  const saveItem = async () => {
-    if (isLocked || !canManage) return;
-    setMutating(true);
-    setError(null);
-    try {
-      if (itemEdit?.id) {
-        await updateBoqItem(itemEdit.id, {
-          ...itemEdit,
-          quantity: Number(itemEdit.quantity) || 0,
-          rateMinor: Number(itemEdit.rateMinor) || 0,
-          sectionId: itemEdit.sectionId || null,
-        });
-      } else if (selectedBoqId) {
-        await createBoqItem(selectedBoqId, {
-          ...itemEdit,
-          quantity: Number(itemEdit.quantity) || 0,
-          rateMinor: Number(itemEdit.rateMinor) || 0,
-          sectionId: itemEdit.sectionId || null,
-        });
-      }
-      setItemEdit(null);
-      if (selectedBoqId) await loadBoq(selectedBoqId);
-    } catch (e: any) {
-      setError(e?.message || "Failed to save item");
-    } finally {
-      setMutating(false);
-    }
-  };
+;
 
-  const reorderItem = async (item: any, delta: number) => {
-    if (isLocked || !canManage) return;
-    const sorted = [...items].sort((a,b)=>(a.sortOrder??0)-(b.sortOrder??0));
-    const idx = sorted.findIndex((it:any)=>it.id===item.id);
-    const other = sorted[idx + delta];
-    if (!other) return;
-    setMutating(true);
-    setError(null);
-    try {
-      await updateBoqItem(item.id, { sortOrder: other.sortOrder ?? (idx+delta) });
-      await updateBoqItem(other.id, { sortOrder: item.sortOrder ?? idx });
-      if (selectedBoqId) await loadBoq(selectedBoqId);
-    } catch (e: any) {
-      setError(e?.message || "Failed to reorder item");
-    } finally {
-      setMutating(false);
-    }
-  };
+;
 
-  const moveItemToSection = async (item: any, sectionId: string | null) => {
-    if (isLocked || !canManage) return;
-    setMutating(true);
-    setError(null);
-    try {
-      await updateBoqItem(item.id, { sectionId });
-      if (selectedBoqId) await loadBoq(selectedBoqId);
-    } catch (e: any) {
-      setError(e?.message || "Failed to move item");
-    } finally {
-      setMutating(false);
-    }
-  };
+;
 
-  const saveBoqMeta = async () => {
-    if (!selectedBoqId || isLocked || !canManage) return;
-    setMutating(true);
-    setError(null);
-    try {
-      await updateBoq(selectedBoqId, boqMetaEdit);
-      if (selectedBoqId) await loadBoq(selectedBoqId);
-    } catch (e: any) {
-      setError(e?.message || "Failed to save");
-    } finally {
-      setMutating(false);
-    }
-  };
+;
+
+;
 
   const fromTemplate = async (templateId: string) => {
     if (!projectId) return;
@@ -312,7 +222,7 @@ export function BoqPage() {
     setMutating(true);
     setError(null);
     try {
-      const payload = adjustments.map((a, idx) => ({
+      const payload = adjustments.map((a: any, idx: number) => ({
         type: a.type || "OTHER",
         description: a.description || "Adjustment",
         isPercentage: !!a.isPercentage,
@@ -334,7 +244,15 @@ export function BoqPage() {
 
   return (
     <section className="space-y-6">
-      <PageHeader title="BOQ Management" description="Create, edit, calculate and manage Bill of Quantities." />
+      <PageHeader
+        title="BOQ Management"
+        description="Create, edit, calculate and manage Bill of Quantities."
+        actions={
+          <Link className="underline text-sm" to={`/projects/${projectId}/boq/mappings`}>
+            BOQ → Programme Mappings
+          </Link>
+        }
+      />
       {error ? <Card><p className="text-sm text-red-600">{error}</p></Card> : null}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
@@ -342,7 +260,7 @@ export function BoqPage() {
           {loading ? <p>Loading...</p> : boqs.length === 0 ? <p>No BOQs yet.</p> : (
             <ul className="space-y-2">
               {boqs.map((b: any) => (
-                <li key={b.id} className={`rounded border p-3 ${selectedBoqId === b.id ? "border-[#0f3d3a]" : "border-stone-200"}`}>
+                <li key={b.id} className={`rounded border p-3 ${selectedBoqId === b.id ? "border-ms-primary" : "border-stone-200"}`}>
                   <div className="flex items-center justify-between">
                     <button className="text-left" onClick={() => setSelectedBoqId(b.id)}>
                       <p className="font-medium">{b.title} (v{b.version})</p>
@@ -350,8 +268,13 @@ export function BoqPage() {
                       <p className="text-sm text-stone-600">Total: {formatMinor(b.totalMinor, b.currency)}</p>
                     </button>
                     <div className="flex gap-2">
-                      {canManage && b.status === "DRAFT" ? <button className="text-sm underline" onClick={async()=>{setMutating(true); try{await submitBoqForApproval(b.id); await load(); if(selectedBoqId===b.id) await loadBoq(b.id);}catch(e:any){setError(e?.message);} finally{setMutating(false);}}>Submit</button> : null}
-                      {(hasRole("CLIENT","ADMIN")) && b.status === "PENDING_APPROVAL" ? <><button className="text-sm underline" onClick={async()=>{setMutating(true); try{await approveBoq(b.id); await load(); if(selectedBoqId===b.id) await loadBoq(b.id);}catch(e:any){setError(e?.message);} finally{setMutating(false);}}>Approve</button><button className="text-sm underline" onClick={async()=>{setMutating(true); try{await rejectBoq(b.id); await load(); if(selectedBoqId===b.id) await loadBoq(b.id);}catch(e:any){setError(e?.message);} finally{setMutating(false);}}>Reject</button></> : null}
+                      {canManage && b.status === "DRAFT" ? <button className="text-sm underline" onClick={async () => { setMutating(true); try { await submitBoqForApproval(b.id); await load(); if (selectedBoqId === b.id) await loadBoq(b.id); } catch (e: any) { setError(e?.message); } finally { setMutating(false); } }}>Submit</button> : null}
+                      {(hasRole("CLIENT", "ADMIN") && b.status === "PENDING_APPROVAL") ? (
+                        <>
+                          <button className="text-sm underline" onClick={async () => { setMutating(true); try { await approveBoq(b.id); await load(); if (selectedBoqId === b.id) await loadBoq(b.id); } catch (e: any) { setError(e?.message); } finally { setMutating(false); } }}>Approve</button>
+                          <button className="text-sm underline" onClick={async () => { setMutating(true); try { await rejectBoq(b.id); await load(); if (selectedBoqId === b.id) await loadBoq(b.id); } catch (e: any) { setError(e?.message); } finally { setMutating(false); } }}>Reject</button>
+                        </>
+                      ) : null}
                     </div>
                   </div>
                 </li>
@@ -367,7 +290,7 @@ export function BoqPage() {
             <textarea className="w-full rounded border px-2 py-1" placeholder="Assumptions" value={createForm.assumptions} onChange={e=>setCreateForm({...createForm,assumptions:e.target.value})} />
             <textarea className="w-full rounded border px-2 py-1" placeholder="Exclusions" value={createForm.exclusions} onChange={e=>setCreateForm({...createForm,exclusions:e.target.value})} />
             <textarea className="w-full rounded border px-2 py-1" placeholder="Notes" value={createForm.notes} onChange={e=>setCreateForm({...createForm,notes:e.target.value})} />
-            <button disabled={mutating} className="rounded bg-[#0f3d3a] px-3 py-1 text-white disabled:opacity-50" onClick={create}>Create BOQ</button>
+            <button disabled={mutating} className="rounded bg-ms-primary px-3 py-1 text-white disabled:opacity-50" onClick={create}>Create BOQ</button>
           </div>
           <div className="mt-4">
             <h4 className="mb-2 font-medium">From Template</h4>
@@ -441,7 +364,7 @@ export function BoqPage() {
                       <option value="">No section</option>
                       {sections.map((s:any)=><option key={s.id} value={s.id}>{s.sectionNumber ? s.sectionNumber+" - ": ""}{s.title}</option>)}
                     </select>
-                    <button disabled={mutating} className="rounded bg-[#0f3d3a] px-2 py-1 text-white md:col-span-2 disabled:opacity-50" onClick={addItem}>Add item</button>
+                    <button disabled={mutating} className="rounded bg-ms-primary px-2 py-1 text-white md:col-span-2 disabled:opacity-50" onClick={addItem}>Add item</button>
                   </div>
                 ) : null}
                 {items.length === 0 ? <p className="text-sm text-stone-600">No items.</p> : (
@@ -495,7 +418,7 @@ export function BoqPage() {
                 <h4 className="mb-2 font-medium">Fixed & Percentage Adjustments</h4>
                 {!isLocked && canManage ? (
                   <div className="mb-2 space-y-2">
-                    {adjustments.map((a, idx)=>(
+                    {adjustments.map((a: any, idx: number) => (
                       <div key={idx} className="grid gap-2 rounded border border-stone-200 p-2 md:grid-cols-6">
                         <input className="rounded border px-2 py-1 md:col-span-2" placeholder="Description" value={a.description} onChange={e=>{const arr=[...adjustments]; arr[idx]={...arr[idx], description:e.target.value}; setAdjustments(arr);}} />
                         <select className="rounded border px-2 py-1" value={a.isPercentage ? "PCT" : "FIXED"} onChange={e=>{const arr=[...adjustments]; arr[idx]={...arr[idx], isPercentage: e.target.value==="PCT"}; setAdjustments(arr);}}>
@@ -507,12 +430,12 @@ export function BoqPage() {
                         ) : (
                           <input className="rounded border px-2 py-1" type="number" placeholder="Amount (minor)" value={a.amountMinor} onChange={e=>{const arr=[...adjustments]; arr[idx]={...arr[idx], amountMinor:e.target.value}; setAdjustments(arr);}} />
                         )}
-                        <button className="rounded bg-stone-100 px-2 py-1 text-sm" onClick={()=>{setAdjustments(adjustments.filter((_,i)=>i!==idx));}}>Remove</button>
+                        <button className="rounded bg-stone-100 px-2 py-1 text-sm" onClick={()=>{setAdjustments(adjustments.filter((_: any, i: number)=>i!==idx));}}>Remove</button>
                       </div>
                     ))}
                     <div className="flex gap-2">
                       <button className="rounded bg-stone-100 px-2 py-1 text-sm" onClick={()=>setAdjustments([...adjustments, { description: "", isPercentage: false, percentage: "", amountMinor: 0, type: "OTHER" }])}>Add adjustment</button>
-                      <button disabled={mutating} className="rounded bg-[#0f3d3a] px-2 py-1 text-white text-sm disabled:opacity-50" onClick={saveAdjustments}>Save adjustments</button>
+                      <button disabled={mutating} className="rounded bg-ms-primary px-2 py-1 text-white text-sm disabled:opacity-50" onClick={saveAdjustments}>Save adjustments</button>
                     </div>
                   </div>
                 ) : null}

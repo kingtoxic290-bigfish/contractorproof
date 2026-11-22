@@ -9,9 +9,11 @@ import {
 } from "../features/verification/api/publicVerificationApi";
 import { PublicVerificationResultView } from "../features/verification/components/PublicVerificationResult";
 import { validateVerificationTarget } from "../features/verification/validation";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { useTranslation } from "react-i18next";
 
 const FIELD_CLASSES =
-  "mt-1.5 w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-normal text-stone-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]";
+  "mt-1.5 w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-normal text-stone-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary";
 
 /** The four steps a request moves through, shown so the workflow is obvious. */
 const STEPS = [
@@ -22,6 +24,7 @@ const STEPS = [
 ];
 
 export function PublicVerificationPage() {
+  const { t } = useTranslation();
   const [evidenceId, setEvidenceId] = useState("");
   const [evidenceVersionId, setEvidenceVersionId] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -29,6 +32,8 @@ export function PublicVerificationPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const resultHeadingRef = useRef<HTMLDivElement>(null);
+
+  useDocumentTitle("common.pageTitles.publicVerification");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -76,11 +81,11 @@ export function PublicVerificationPage() {
   return (
     <section className="space-y-6">
       <PageHeader
-        title="Public verification"
-        description="Check a file against evidence recorded by ContractorProof. This service is open and requires no account."
+        title={t("common.publicVerification")}
+        description={t("verification.publicVerificationDescription")}
       />
 
-      <Card title="How this works">
+      <Card title={t("verification.howThisWorks")}>
         <ol className="grid gap-3 sm:grid-cols-2">
           {STEPS.map((step, index) => (
             <li key={step} className="flex items-start gap-3 text-sm text-stone-700">
@@ -94,17 +99,17 @@ export function PublicVerificationPage() {
       </Card>
 
       <Card
-        title="ContractorProof Verification"
-        description="Supply the reference for the recorded evidence and the file you want to compare."
+        title={t("verification.verificationTitle")}
+        description={t("verification.verificationDescription")}
       >
         <form className="space-y-5" onSubmit={(event) => void submit(event)} noValidate>
           <p className="text-sm leading-6 text-stone-700">
-            The service performs the comparison and returns its result. This page does not calculate
-            or decide a result of its own.
+            {t("verification.servicePerformsComparison")}
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm font-medium text-stone-800">
-              Evidence ID <span className="font-normal text-stone-500">(optional)</span>
+              {t("verification.evidenceId")}
+              <span className="font-normal text-stone-500"> (optional)</span>
               <input
                 value={evidenceId}
                 onChange={(event) => setEvidenceId(event.target.value)}
@@ -114,7 +119,8 @@ export function PublicVerificationPage() {
               />
             </label>
             <label className="block text-sm font-medium text-stone-800">
-              Evidence version ID <span className="font-normal text-stone-500">(optional)</span>
+              {t("verification.evidenceVersionId")}
+              <span className="font-normal text-stone-500"> (optional)</span>
               <input
                 value={evidenceVersionId}
                 onChange={(event) => setEvidenceVersionId(event.target.value)}
@@ -125,21 +131,21 @@ export function PublicVerificationPage() {
             </label>
           </div>
           <p id="reference-help" className="-mt-2 text-xs leading-5 text-stone-600">
-            Enter at least one UUID reference. If both are supplied, they must refer to the same
-            evidence version.
+            {t("verification.enterAtLeastOneUuid")}
           </p>
           <label className="block text-sm font-medium text-stone-800">
-            Evidence file <span className="text-red-800">(required)</span>
+            {t("verification.evidenceFile")}
+            <span className="text-red-800"> ({t("verification.required")})</span>
             <input
               type="file"
               required
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-              className="mt-1.5 block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-normal text-stone-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
+              className="mt-1.5 block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-normal text-stone-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
             />
           </label>
           {file ? (
             <p className="-mt-3 text-xs text-stone-600">
-              Selected file: <span className="font-medium text-stone-800">{file.name}</span>
+              {t("verification.selectedFile")} <span className="font-medium text-stone-800">{file.name}</span>
             </p>
           ) : null}
           {error ? (
@@ -152,11 +158,11 @@ export function PublicVerificationPage() {
           ) : null}
           <div className="flex flex-wrap gap-3">
             <Button type="submit" disabled={submitting} aria-busy={submitting}>
-              {submitting ? "Verifying evidence…" : "Verify evidence"}
+              {submitting ? t("verification.verifyingEvidence") : t("verification.verifyEvidence")}
             </Button>
             {result || error || evidenceId || evidenceVersionId || file ? (
               <Button type="button" variant="secondary" disabled={submitting} onClick={reset}>
-                New verification
+                {t("verification.newVerification")}
               </Button>
             ) : null}
           </div>
@@ -165,7 +171,7 @@ export function PublicVerificationPage() {
 
       {submitting ? (
         <p className="text-sm font-medium text-stone-700" role="status" aria-live="polite">
-          Comparing the submitted file with the recorded evidence fingerprint…
+          {t("verification.comparingSubmittedFile")}
         </p>
       ) : null}
 

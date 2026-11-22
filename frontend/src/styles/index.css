@@ -20,8 +20,50 @@
   --cp-error-soft: #fee2e2;
   --cp-info: #1d4ed8;
   --cp-info-soft: #dbeafe;
-  color: var(--cp-text);
-  background: var(--cp-bg);
+
+  --ms-bg:      #F3F5F7;
+  --ms-surface: #FFFFFF;
+  --ms-surface-alt: #F3F5F7;
+  --ms-border:  #D0D5DD;
+  --ms-border-strong: #98a2b3;
+  --ms-text:    #1F2933;
+  --ms-text-soft: #52606d;
+  --ms-muted:   #52606D;
+  --ms-mint:    #E8F5EF;
+  /* Brand (mjengosmart-brand-pack tokens/mjengosmart-tokens.css) */
+  --ms-deep:           #0B3B2B; /* headings, footer, dark sections (was navy #142C3B) */
+  --ms-primary:        #087A55; /* links, buttons, small green text: 5.35:1 on white (was teal #168B83) */
+  --ms-primary-bright: #0A8F63; /* logo green: large text, icons, fills */
+  --ms-primary-light:  #14AA72; /* hovers, gradients */
+  --ms-primary-soft: #e6f4f3;
+  --ms-primary-deep: #105C52;
+  --ms-accent:         #F5A912; /* fills and highlights only, never text on white (was gold #D5A84B) */
+  --ms-accent-ink:     #0B3B2B; /* text on accent fills */
+  --ms-gold:           var(--ms-accent); /* alias kept during migration */
+  --ms-gold-soft: #fef3e2;
+  --ms-navy:           var(--ms-deep); /* alias kept during migration */
+  --ms-navy-soft: #e8ecf0;
+  /* Status (unchanged) */
+  --ms-success: #166534;
+  --ms-success-soft: #dcfce7;
+  --ms-warning: #92400E;
+  --ms-warning-soft: #fef3c7;
+  --ms-error:   #991B1B;
+  --ms-error-soft: #fee2e2;
+  --ms-info:    #1D4ED8;
+  --ms-info-soft: #dbeafe;
+  /* Type */
+  --ms-font-heading: "Poppins", "Segoe UI", system-ui, sans-serif;
+  --ms-font-body:    "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  /* Shape */
+  --ms-radius-sm: 6px;
+  --ms-radius-md: 12px;
+  --ms-radius-lg: 20px;
+  /* Focus */
+  --ms-focus: 0 0 0 3px #fff, 0 0 0 5px #087A55;
+
+  color: var(--ms-text);
+  background: var(--ms-bg);
 }
 
 html {
@@ -31,8 +73,8 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--cp-bg);
-  color: var(--cp-text);
+  background: var(--ms-bg);
+  color: var(--ms-text);
   font-family: "Segoe UI", "Source Sans 3", system-ui, -apple-system, sans-serif;
   text-rendering: optimizeLegibility;
   /* Long identifiers and hashes must wrap rather than widen the page. */
@@ -75,12 +117,12 @@ th {
 }
 
 ::selection {
-  background: rgba(15, 61, 58, 0.15);
+  background: rgba(13, 59, 43, 0.15);
 }
 
 /* A single, consistently visible focus treatment across the product. */
 :focus-visible {
-  outline: 2px solid var(--cp-primary);
+  outline: 2px solid var(--ms-primary);
   outline-offset: 2px;
 }
 

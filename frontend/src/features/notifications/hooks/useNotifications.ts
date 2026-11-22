@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { listNotifications, markAllNotificationsAsRead, markNotificationAsRead } from "../api/notificationsApi";
+import { getUnreadCount, listNotifications, markAllNotificationsAsRead, markNotificationAsRead } from "../api/notificationsApi";
 import type { PublicNotification } from "../../../types/notifications";
 
 export function useNotifications() {
@@ -8,13 +8,10 @@ export function useNotifications() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [pagination, setPagination] = useState<{ page: number; limit: number; total: number; totalPages: number } | null>(null);
 
-  const load = useCallback(async (page = 1, limit = 20) => {
+  const load = useCallback(async (opts: { page?: number; limit?: number; read?: "read"|"unread"; category?: string; projectId?: string } = {}) => {
     setLoading(true);
     try {
-      const [list, count] = await Promise.all([
-        listNotifications({ page, limit }),
-        import("../api/notificationsApi").then((m) => m.getUnreadCount()),
-      ]);
+      const [list, count] = await Promise.all([listNotifications(opts), getUnreadCount()]);
       setNotifications(list.notifications);
       setUnreadCount(count);
       setPagination(list.pagination);
@@ -25,9 +22,7 @@ export function useNotifications() {
 
   const markAsRead = useCallback(async (notificationId: string) => {
     await markNotificationAsRead(notificationId);
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === notificationId ? { ...n, readAt: new Date().toISOString() } : n)),
-    );
+    setNotifications((prev) => prev.map((n) => (n.id === notificationId ? { ...n, readAt: new Date().toISOString() } : n)));
     setUnreadCount((prev) => Math.max(0, prev - 1));
   }, []);
 

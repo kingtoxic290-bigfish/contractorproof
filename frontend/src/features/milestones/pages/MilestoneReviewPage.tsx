@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { ErrorState } from "../../../components/feedback/ErrorState";
@@ -31,18 +32,18 @@ function isUnloadedStatus(status: QueryStatus): boolean {
     status === "unauthorized" || status === "notfound";
 }
 
-function verificationMeaning(status: string): string {
+function verificationMeaning(status: string, t: any): string {
   switch (status) {
     case "MATCH":
-      return "The submitted evidence matches the fingerprint recorded for this submission.";
+      return t("milestones.integrityResult.match", "The submitted evidence matches the fingerprint recorded for this submission.");
     case "MISMATCH":
-      return "The submitted evidence does not match the recorded fingerprint.";
+      return t("milestones.integrityResult.mismatch", "The submitted evidence does not match the recorded fingerprint.");
     case "PENDING":
-      return "The evidence is awaiting technical verification.";
+      return t("milestones.integrityResult.pending", "The evidence is awaiting technical verification.");
     case "UNAVAILABLE":
-      return "The technical verification result is currently unavailable.";
+      return t("milestones.integrityResult.unavailable", "The technical verification result is currently unavailable.");
     default:
-      return "The technical verification result is currently unavailable.";
+      return t("milestones.integrityResult.unavailable", "The technical verification result is currently unavailable.");
   }
 }
 
@@ -51,35 +52,37 @@ function ProjectNextActions({
   contractorId,
   lifecycleStatus,
   allMilestonesVerified,
+  t,
 }: {
   projectId: string;
   contractorId?: string;
   lifecycleStatus?: string;
   allMilestonesVerified: boolean;
+  t: any;
 }) {
   if (lifecycleStatus === "COMPLETED") {
     return (
       <div>
-        <p>This project&apos;s verified history is part of the contractor&apos;s project history.</p>
-        {contractorId ? <Link className="font-semibold text-teal-900 underline" to={`/contractors/${encodeURIComponent(contractorId)}/passport`}>View contractor passport</Link> : null}
+        <p>{t("milestones.milestoneApprovedAndAdded")}</p>
+        {contractorId ? <Link className="font-semibold text-ms-primary underline" to={`/contractors/${encodeURIComponent(contractorId)}/passport`}>{t("common.viewContractorPassport")}</Link> : null}
       </div>
     );
   }
   if (lifecycleStatus === "IN_PROGRESS" && allMilestonesVerified) {
     return (
       <div className="flex flex-wrap gap-4">
-        <Link className="font-semibold text-teal-900 underline" to={`/projects/${encodeURIComponent(projectId)}/milestones/new`}>Create Next Milestone</Link>
-        <Link className="font-semibold text-teal-900 underline" to={`/projects/${encodeURIComponent(projectId)}#project-lifecycle`}>Finish Execution</Link>
+        <Link className="font-semibold text-ms-primary underline" to={`/projects/${encodeURIComponent(projectId)}/milestones/new`}>{t("milestones.createNextMilestone")}</Link>
+        <Link className="font-semibold text-ms-primary underline" to={`/projects/${encodeURIComponent(projectId)}#project-lifecycle`}>{t("milestones.finishExecution")}</Link>
       </div>
     );
   }
   if (lifecycleStatus === "EXECUTION_COMPLETE") {
-    return <Link className="font-semibold text-teal-900 underline" to={`/projects/${encodeURIComponent(projectId)}#project-lifecycle`}>Submit for final review</Link>;
+    return <Link className="font-semibold text-ms-primary underline" to={`/projects/${encodeURIComponent(projectId)}#project-lifecycle`}>{t("milestones.submitForFinalReview")}</Link>;
   }
   if (lifecycleStatus === "UNDER_FINAL_REVIEW") {
-    return <Link className="font-semibold text-teal-900 underline" to={`/projects/${encodeURIComponent(projectId)}#project-lifecycle`}>Complete project</Link>;
+    return <Link className="font-semibold text-ms-primary underline" to={`/projects/${encodeURIComponent(projectId)}#project-lifecycle`}>{t("milestones.completeProject")}</Link>;
   }
-  return <Link className="font-semibold text-teal-900 underline" to={`/projects/${encodeURIComponent(projectId)}`}>Open Project</Link>;
+  return <Link className="font-semibold text-ms-primary underline" to={`/projects/${encodeURIComponent(projectId)}`}>{t("milestones.openProject")}</Link>;
 }
 
 /**
@@ -95,6 +98,7 @@ function ProjectNextActions({
  *   - dispute                -> the existing disputes workflow
  */
 export function MilestoneReviewPage() {
+  const { t } = useTranslation();
   const { milestoneId } = useParams();
   const { hasRole } = useAuth();
   const milestone = useMilestone(milestoneId);
@@ -217,8 +221,8 @@ export function MilestoneReviewPage() {
   if (!canReview) {
     return (
       <section className="space-y-4">
-        <PageHeader title="Review submission" />
-        <ErrorState message="Milestone review is available to the owning client and administrators." />
+        <PageHeader title={t("milestones.reviewSubmission")} />
+        <ErrorState message={t("milestones.factualStatusAndRecordedReviewEvents")} />
       </section>
     );
   }
@@ -250,95 +254,95 @@ export function MilestoneReviewPage() {
   return (
     <section className="space-y-6">
       <PageHeader
-        title="Milestone Verification"
-        description="Review the contractor's evidence, check its integrity result, and decide what should happen next."
+        title={t("milestones.verification")}
+        description={t("milestones.reviewEvidenceAndSystemResult")}
       />
 
       <QueryPanel
         status={milestone.status}
         error={milestone.error}
         onRetry={() => void milestone.retry()}
-        loadingMessage="Loading milestone information..."
+        loadingMessage={t("milestones.loadingMilestoneInformation")}
       >
-        {milestone.data ? (
-          <div className="space-y-5">
-            <nav aria-label="Milestone context" className="text-sm text-stone-600">
-              <ol className="flex flex-wrap items-center gap-2">
-                <li>
-                  <Link
-                    className="font-medium text-teal-900 underline underline-offset-2"
-                    to={`/projects/${encodeURIComponent(milestone.data.projectId)}`}
-                  >
-                    {project.data?.name ?? "Project"}
-                  </Link>
-                </li>
-                <li aria-hidden="true">/</li>
-                <li>
-                  <Link
-                    className="font-medium text-teal-900 underline underline-offset-2"
-                    to={`/milestones/${encodeURIComponent(milestone.data.id)}`}
-                  >
-                    {milestone.data.name}
-                  </Link>
-                </li>
-                <li aria-hidden="true">/</li>
-                <li aria-current="page" className="font-semibold text-stone-900">Verification</li>
-              </ol>
-            </nav>
+{milestone.data ? (
+            <div className="space-y-5">
+              <nav aria-label={t("common.milestoneContext", "Milestone context")} className="text-sm text-stone-600">
+                <ol className="flex flex-wrap items-center gap-2">
+                  <li>
+                    <Link
+                      className="font-medium text-ms-primary underline underline-offset-2"
+                      to={`/projects/${encodeURIComponent(milestone.data.projectId)}`}
+                    >
+                      {project.data?.name ?? t("common.project")}
+                    </Link>
+                  </li>
+                  <li aria-hidden="true">/</li>
+                  <li>
+                    <Link
+                      className="font-medium text-ms-primary underline underline-offset-2"
+                      to={`/milestones/${encodeURIComponent(milestone.data.id)}`}
+                    >
+                      {milestone.data.name}
+                    </Link>
+                  </li>
+                  <li aria-hidden="true">/</li>
+                  <li aria-current="page" className="font-semibold text-stone-900">{t("milestones.verification")}</li>
+                </ol>
+              </nav>
 
-            <dl className="grid gap-3 border-b border-stone-200 pb-4 text-sm sm:grid-cols-2">
-              <div>
-                <dt className="text-stone-500">Project</dt>
-                <dd className="font-semibold text-stone-900">{project.data?.name ?? "Project"}</dd>
-              </div>
-              <div>
-                <dt className="text-stone-500">Milestone</dt>
-                <dd className="font-semibold text-stone-900">{milestone.data.name}</dd>
-              </div>
-            </dl>
+              <dl className="grid gap-3 border-b border-stone-200 pb-4 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-stone-500">{t("milestones.project")}</dt>
+                  <dd className="font-semibold text-stone-900">{project.data?.name ?? t("common.project")}</dd>
+                </div>
+                <div>
+                  <dt className="text-stone-500">{t("milestones.milestone")}</dt>
+                  <dd className="font-semibold text-stone-900">{milestone.data.name}</dd>
+                </div>
+              </dl>
 
             {project.data?.lifecycleStatus && readiness ? (
               <ProjectJourney steps={projectJourneySteps(project.data.lifecycleStatus, readiness)} />
             ) : null}
 
-            <section aria-label="Current position" className="border-b border-stone-200 pb-4">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Current position</h2>
+            <section aria-label={t("milestones.currentPosition", "Current position")} className="border-b border-stone-200 pb-4">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">{t("milestones.currentPosition")}</h2>
               {!selectedEvidence ? (
-                <p className="mt-2 text-sm text-stone-800">Waiting for contractor evidence.</p>
+                <p className="mt-2 text-sm text-stone-800">{t("milestones.waitingForContractorEvidence")}</p>
               ) : (
                 <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
-                  <div><dt className="text-stone-500">Evidence</dt><dd className="font-medium text-stone-800">Evidence submitted</dd></div>
-                  <div><dt className="text-stone-500">Integrity check</dt><dd className="font-medium text-stone-800">{verificationStatus}</dd></div>
-                  <div><dt className="text-stone-500">Blockchain proof</dt><dd className="font-medium text-stone-800">{blockchainProofStatus}</dd></div>
-                  <div><dt className="text-stone-500">Client decision</dt><dd className="font-medium text-stone-800">{decisionRecorded ? "Recorded" : "Awaiting decision"}</dd></div>
+                  <div><dt className="text-stone-500">{t("milestones.evidenceSubmittedLabel")}</dt><dd className="font-medium text-stone-800">{t("milestones.evidenceSubmitted")}</dd></div>
+                  <div><dt className="text-stone-500">{t("milestones.integrityCheck")}</dt><dd className="font-medium text-stone-800">{verificationStatus}</dd></div>
+                  <div><dt className="text-stone-500">{t("milestones.blockchainProof")}</dt><dd className="font-medium text-stone-800">{blockchainProofStatus}</dd></div>
+                  <div><dt className="text-stone-500">{t("milestones.clientDecision")}</dt><dd className="font-medium text-stone-800">{decisionRecorded ? t("milestones.recorded") : t("milestones.awaitingDecision")}</dd></div>
                 </dl>
               )}
-              <p className="mt-3 text-sm font-medium text-stone-900">Next action</p>
+              <p className="mt-3 text-sm font-medium text-stone-900">{t("milestones.nextAction")}</p>
               <p className="mt-1 text-sm text-stone-700">
                 {milestoneVerified
-                  ? "Continue to the next project step."
+                  ? t("milestones.continueToNextStep")
                   : approvalRecorded
-                    ? "Complete milestone verification."
+                    ? t("milestones.completeMilestoneVerification")
                     : !selectedEvidence
-                      ? "The contractor needs to submit evidence before review can begin."
+                      ? t("milestones.contractorNeedsToSubmitEvidence")
                       : verificationStatus === "MATCH" && proofConfirmed
-                        ? "Review the integrity result and make your decision."
-                        : "Review the integrity result; approval is available only after a MATCH with confirmed proof."}
+                        ? t("milestones.reviewIntegrityResultAndDecide")
+                        : t("milestones.reviewIntegrityResultApprovalAfterMatch")}
               </p>
             </section>
 
             <Card
-              title="Review submitted evidence"
-              description="Review the contractor's submitted evidence before making your decision."
+              title={t("milestones.reviewSubmittedEvidence")}
+              description={t("milestones.reviewContractorEvidenceBeforeDecision")}
             >
               {records.length > 1 ? (
                 <label className="mb-4 block max-w-xl text-sm">
-                  <span className="mb-1 block font-medium text-stone-800">Evidence submission</span>
+                  <span className="mb-1 block font-medium text-stone-800">{t("milestones.evidenceSubmission")}</span>
                   <select
                     id="review-evidence"
                     value={evidenceId}
                     onChange={(event) => setSelectedEvidenceId(event.target.value)}
-                    className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                    className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
                   >
                     {records.map((record) => (
                       <option key={record.id} value={record.id}>{record.fileName}</option>
@@ -353,46 +357,46 @@ export function MilestoneReviewPage() {
                     <h2 className="break-words text-lg font-semibold text-stone-900">{selectedEvidence.fileName}</h2>
                     <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
                       <div>
-                        <dt className="text-stone-500">File type</dt>
+                        <dt className="text-stone-500">{t("milestones.fileType")}</dt>
                         <dd className="text-stone-800">{selectedEvidence.mimeType}</dd>
                       </div>
                       <div>
-                        <dt className="text-stone-500">File size</dt>
+                        <dt className="text-stone-500">{t("milestones.fileSize")}</dt>
                         <dd className="text-stone-800">{formatFileSize(selectedEvidence.sizeBytes)}</dd>
                       </div>
                       <div>
-                        <dt className="text-stone-500">Submission</dt>
+                        <dt className="text-stone-500">{t("milestones.submission")}</dt>
                         <dd className="text-stone-800">
-                          Version {selectedEvidence.currentVersion?.versionNumber ?? 1}
+                          {t("milestones.version")} {selectedEvidence.currentVersion?.versionNumber ?? 1}
                         </dd>
                       </div>
                     </dl>
                     <p className="mt-2 text-sm text-stone-600">
-                      Submitted by {project.data?.contractorName ?? "the contractor"}.
+                      {t("milestones.submittedBy")} {project.data?.contractorName ?? t("common.theContractor")}.
                     </p>
                   </div>
                   <EvidenceFileActions evidenceId={selectedEvidence.id} fileName={selectedEvidence.fileName} />
                 </div>
               ) : (
                 <p className="text-sm text-stone-600">
-                  No evidence has been submitted for this milestone yet.
+                  {t("milestones.noEvidenceSubmittedYet")}
                 </p>
               )}
             </Card>
 
-            <Card title="System integrity check">
+            <Card title={t("milestones.systemIntegrityCheck")}>
               <div className="grid gap-5 sm:grid-cols-2">
                 <div>
-                  <p className="text-sm font-medium text-stone-700">Integrity result</p>
+                  <p className="text-sm font-medium text-stone-700">{t("milestones.integrityResultLabel")}</p>
                   <div className="mt-2">
                     <VerificationStatus status={verificationStatus} />
                   </div>
                   <p className="mt-3 text-sm leading-6 text-stone-700">
-                    {verificationMeaning(verificationStatus)}
+                    {verificationMeaning(verificationStatus, t)}
                   </p>
                 </div>
                 <div className="rounded-md border border-stone-200 bg-stone-50 p-4">
-                  <p className="text-sm font-medium text-stone-800">Blockchain proof</p>
+                  <p className="text-sm font-medium text-stone-800">{t("milestones.blockchainProofLabel")}</p>
                   <p
                     className={`mt-2 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold ${
                       proofConfirmed
@@ -407,23 +411,23 @@ export function MilestoneReviewPage() {
                   </p>
                   <p className="mt-3 text-sm leading-6 text-stone-600">
                     {proofConfirmed
-                      ? "ContractorProof recorded the verified evidence fingerprint on the blockchain. This provides a tamper-evident integrity record."
+                      ? t("milestones.blockchainConfirmed")
                       : blockchainProofStatus === "Pending"
-                        ? "The blockchain proof is awaiting confirmation."
-                        : "A blockchain proof is not currently available for this verification."}
+                        ? t("milestones.blockchainPending")
+                        : t("milestones.blockchainNotAvailable")}
                   </p>
                 </div>
               </div>
               {automaticVerification.error ? (
                 <p role="alert" className="mt-4 text-sm text-red-800">
-                  The technical verification result is currently unavailable.
+                  {t("milestones.verificationUnavailable")}
                 </p>
               ) : null}
             </Card>
 
             <Card
-              title="Your review"
-              description="Review the evidence and system verification result, then choose what should happen next."
+              title={t("milestones.yourReview")}
+              description={t("milestones.reviewEvidenceAndSystemResult")}
             >
               {!decisionRecorded && !milestoneVerified ? (
                 <div className="flex flex-wrap items-center gap-3">
@@ -436,64 +440,65 @@ export function MilestoneReviewPage() {
                       onClick={() => void record("APPROVED")}
                     >
                       <Check className="h-5 w-5" aria-hidden="true" />
-                      Approve Milestone
+                      {t("milestones.approveMilestone")}
                     </Button>
                   ) : null}
                   <Link
                     to={correctionHref}
-                    className="inline-flex items-center rounded-md border border-stone-300 px-4 py-2.5 text-base font-medium text-stone-800 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                    className="inline-flex items-center rounded-md border border-stone-300 px-4 py-2.5 text-base font-medium text-stone-800 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
                   >
-                    Request Correction
+                    {t("milestones.requestCorrection")}
                   </Link>
                   <Link
                     to={disputeHref}
-                    className="inline-flex items-center rounded-md border border-stone-300 px-4 py-2.5 text-base font-medium text-stone-800 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                    className="inline-flex items-center rounded-md border border-stone-300 px-4 py-2.5 text-base font-medium text-stone-800 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
                   >
-                    Raise Dispute
+                    {t("milestones.raiseDispute")}
                   </Link>
                 </div>
               ) : null}
               {!decisionRecorded && !milestoneVerified && attestations.status === "loading" ? (
-                <p className="mb-3 text-sm text-stone-600">Approval availability is being checked. Correction and dispute requests are available through their existing workflows.</p>
+                <p className="mb-3 text-sm text-stone-600">{t("milestones.checkingApprovalAvailability")}</p>
               ) : null}
               {!decisionRecorded && !milestoneVerified && verificationStatus !== "MATCH" ? (
                 <p className="mt-3 text-sm text-stone-600">
-                  Approval is available when the integrity result is MATCH and the proof is confirmed.
+                  {t("milestones.approvalRequiresMatchAndProof")}
                 </p>
               ) : null}
               {attestation.error ? <ErrorState message={attestation.error} /> : null}
               {approvalRecorded && !milestoneVerified && currentVersionId ? (
                 <div className="mt-4 border-t border-stone-200 pt-4" role="status">
-                  <p className="font-semibold text-emerald-800">Your approval is recorded.</p>
+                  <p className="font-semibold text-emerald-800">{t("milestones.approvalRecorded")}</p>
                   <p className="mt-1 text-sm text-stone-700">
-                    Continue to complete the existing milestone verification step.
+                    {t("milestones.continueToCompleteVerification")}
                   </p>
                   <Link
-                    className="mt-3 inline-flex items-center font-semibold text-teal-900 underline underline-offset-2"
+                    className="mt-3 inline-flex items-center font-semibold text-ms-primary underline underline-offset-2"
                     to={`/verification?evidenceId=${encodeURIComponent(evidenceId)}&evidenceVersionId=${encodeURIComponent(currentVersionId)}&milestoneId=${encodeURIComponent(milestone.data.id)}&projectId=${encodeURIComponent(milestone.data.projectId)}`}
                   >
-                    Mark Milestone VERIFIED
+                    {t("milestones.markMilestoneVerified")}
                   </Link>
                 </div>
               ) : null}
               {decisionRecorded && !approvalRecorded && !milestoneVerified ? (
-                <p className="text-sm text-stone-700">A review decision has already been recorded for this evidence.</p>
+                <p className="text-sm text-stone-700">{t("milestones.decisionAlreadyRecorded")}</p>
               ) : null}
               {milestoneVerified ? (
                 <div className="mt-4 border-t border-stone-200 pt-4" role="status">
                   <p className="flex items-center gap-2 text-lg font-semibold text-emerald-800">
                     <Check className="h-5 w-5" aria-hidden="true" />
-                    Milestone VERIFIED
+                    {t("milestones.milestoneVerifiedLabel")}
                   </p>
                   <p className="mt-1 text-sm text-stone-700">
-                    This milestone has been approved and added to the project's verified history.
+                    {t("milestones.milestoneApprovedAndAdded")}
                   </p>
-                  <div className="mt-3">
+<div className="mt-3">
                     <ProjectNextActions
                       projectId={milestone.data.projectId}
                       contractorId={project.data?.contractorId}
                       lifecycleStatus={project.data?.lifecycleStatus}
                       allMilestonesVerified={readiness?.allVerified === true}
+                      t={t}
                     />
                   </div>
                 </div>
@@ -501,43 +506,43 @@ export function MilestoneReviewPage() {
               {transition.error ? <ErrorState message={transition.error} /> : null}
             </Card>
 
-            <details className="rounded-md border border-stone-200 bg-white px-4 py-3">
+<details className="rounded-md border border-stone-200 bg-white px-4 py-3">
               <summary className="cursor-pointer font-semibold text-stone-800">
-                Technical details &amp; audit history
+                {t("milestones.technicalDetailsAuditHistory")}
               </summary>
               <div className="mt-5 space-y-6 text-sm">
                 <section aria-labelledby="verification-current-audit">
-                  <h2 id="verification-current-audit" className="font-semibold text-stone-900">Current record</h2>
+                  <h2 id="verification-current-audit" className="font-semibold text-stone-900">{t("milestones.currentRecord")}</h2>
                   <dl className="mt-3 grid gap-3 sm:grid-cols-2">
-                    <div><dt className="text-stone-500">Project identifier</dt><dd className="break-all font-mono text-xs text-stone-800">{milestone.data.projectId}</dd></div>
-                    <div><dt className="text-stone-500">Milestone identifier</dt><dd className="break-all font-mono text-xs text-stone-800">{milestone.data.id}</dd></div>
-                    <div><dt className="text-stone-500">Evidence ID</dt><dd className="break-all font-mono text-xs text-stone-800">{selectedEvidence?.id ?? "Not available"}</dd></div>
-                    <div><dt className="text-stone-500">Evidence version ID</dt><dd className="break-all font-mono text-xs text-stone-800">{currentVersionId ?? "Not available"}</dd></div>
-                    <div className="sm:col-span-2"><dt className="text-stone-500">SHA-256 fingerprint</dt><dd className="break-all font-mono text-xs text-stone-800">{selectedEvidence?.sha256 ?? "Not available"}</dd></div>
-                    <div><dt className="text-stone-500">Verification ID</dt><dd className="break-all font-mono text-xs text-stone-800">{currentVerificationId}</dd></div>
-                    <div><dt className="text-stone-500">Verification source</dt><dd className="text-stone-800">{currentVerificationSource}</dd></div>
-                    <div><dt className="text-stone-500">Verification status</dt><dd className="text-stone-800">{verificationStatus}</dd></div>
-                    <div><dt className="text-stone-500">Blockchain proof status</dt><dd className="text-stone-800">{blockchainProofStatus}</dd></div>
-                    <div><dt className="text-stone-500">Blockchain event ID</dt><dd className="break-all font-mono text-xs text-stone-800">{proofRecord?.id ?? "Not recorded"}</dd></div>
-                    <div><dt className="text-stone-500">Transaction hash</dt><dd className="break-all font-mono text-xs text-stone-800">{proofRecord?.txHash ?? "Not recorded"}</dd></div>
-                    <div><dt className="text-stone-500">Block number</dt><dd className="text-stone-800">{proofRecord?.blockNumber ?? "Not recorded"}</dd></div>
+                    <div><dt className="text-stone-500">{t("milestones.projectIdentifier")}</dt><dd className="break-all font-mono text-xs text-stone-800">{milestone.data.projectId}</dd></div>
+                    <div><dt className="text-stone-500">{t("milestones.milestoneIdentifier")}</dt><dd className="break-all font-mono text-xs text-stone-800">{milestone.data.id}</dd></div>
+                    <div><dt className="text-stone-500">{t("milestones.evidenceId")}</dt><dd className="break-all font-mono text-xs text-stone-800">{selectedEvidence?.id ?? t("common.notAvailable")}</dd></div>
+                    <div><dt className="text-stone-500">{t("milestones.evidenceVersionId")}</dt><dd className="break-all font-mono text-xs text-stone-800">{currentVersionId ?? t("common.notAvailable")}</dd></div>
+                    <div className="sm:col-span-2"><dt className="text-stone-500">{t("milestones.sha256Fingerprint")}</dt><dd className="break-all font-mono text-xs text-stone-800">{selectedEvidence?.sha256 ?? t("common.notAvailable")}</dd></div>
+                    <div><dt className="text-stone-500">{t("milestones.verificationId")}</dt><dd className="break-all font-mono text-xs text-stone-800">{currentVerificationId}</dd></div>
+                    <div><dt className="text-stone-500">{t("milestones.verificationSource")}</dt><dd className="text-stone-800">{currentVerificationSource}</dd></div>
+                    <div><dt className="text-stone-500">{t("milestones.verificationStatus")}</dt><dd className="text-stone-800">{verificationStatus}</dd></div>
+                    <div><dt className="text-stone-500">{t("milestones.blockchainProofStatus")}</dt><dd className="text-stone-800">{blockchainProofStatus}</dd></div>
+                    <div><dt className="text-stone-500">{t("milestones.blockchainEventId")}</dt><dd className="break-all font-mono text-xs text-stone-800">{proofRecord?.id ?? t("common.notRecorded")}</dd></div>
+                    <div><dt className="text-stone-500">{t("milestones.transactionHash")}</dt><dd className="break-all font-mono text-xs text-stone-800">{proofRecord?.txHash ?? t("common.notRecorded")}</dd></div>
+                    <div><dt className="text-stone-500">{t("milestones.blockNumber")}</dt><dd className="text-stone-800">{proofRecord?.blockNumber ?? t("common.notRecorded")}</dd></div>
                   </dl>
                   {automaticVerification.error ? (
-                    <p className="mt-3 break-words text-xs text-stone-600">Verification detail: {automaticVerification.error}</p>
+                    <p className="mt-3 break-words text-xs text-stone-600">{t("milestones.verificationDetail")}: {automaticVerification.error}</p>
                   ) : null}
                   {transition.result ? (
-                    <p className="mt-3 text-xs text-stone-600">Recorded milestone state: {transition.result.milestone.status}</p>
+                    <p className="mt-3 text-xs text-stone-600">{t("milestones.recordedMilestoneState")}: {transition.result.milestone.status}</p>
                   ) : null}
                 </section>
 
                 <section aria-labelledby="verification-history-heading" className="border-t border-stone-200 pt-4">
-                  <h2 id="verification-history-heading" className="font-semibold text-stone-900">Historical verification records</h2>
+                  <h2 id="verification-history-heading" className="font-semibold text-stone-900">{t("milestones.historicalVerificationRecords")}</h2>
                   {verificationHistoryStatus === "loading" ? (
-                    <p className="mt-2 text-stone-600">Loading verification history...</p>
+                    <p className="mt-2 text-stone-600">{t("milestones.loadingVerificationHistory")}</p>
                   ) : isUnloadedStatus(verificationHistoryStatus) ? (
-                    <p className="mt-2 text-stone-600">Verification history is not available.</p>
+                    <p className="mt-2 text-stone-600">{t("milestones.verificationHistoryNotAvailable")}</p>
                   ) : verificationHistory.records.length === 0 ? (
-                    <p className="mt-2 text-stone-600">No earlier verification records were returned for this evidence.</p>
+                    <p className="mt-2 text-stone-600">{t("milestones.noEarlierVerificationRecords")}</p>
                   ) : (
                     <ol className="mt-3 space-y-4">
                       {verificationHistory.records.map((entry) => (
@@ -547,15 +552,15 @@ export function MilestoneReviewPage() {
                             <time className="text-xs text-stone-500" dateTime={entry.verification.createdAt}>{entry.verification.createdAt}</time>
                           </div>
                           <dl className="mt-2 grid gap-2 sm:grid-cols-2">
-                            <div><dt className="text-stone-500">Verification ID</dt><dd className="break-all font-mono text-xs text-stone-800">{entry.verification.id}</dd></div>
-                            <div><dt className="text-stone-500">Source</dt><dd className="text-stone-800">{entry.verification.source}</dd></div>
-                            <div><dt className="text-stone-500">Evidence / version</dt><dd className="break-all font-mono text-xs text-stone-800">{entry.evidenceId} / {entry.evidenceVersionId} (version {entry.versionNumber})</dd></div>
-                            <div><dt className="text-stone-500">SHA-256 fingerprint</dt><dd className="break-all font-mono text-xs text-stone-800">{entry.sha256}</dd></div>
-                            <div><dt className="text-stone-500">Blockchain proof</dt><dd className="text-stone-800">{entry.proof?.confirmed ? "Confirmed" : entry.proof ? "Pending" : "Unavailable"}</dd></div>
+                            <div><dt className="text-stone-500">{t("milestones.verificationIdLabel")}</dt><dd className="break-all font-mono text-xs text-stone-800">{entry.verification.id}</dd></div>
+                            <div><dt className="text-stone-500">{t("milestones.sourceLabel")}</dt><dd className="text-stone-800">{entry.verification.source}</dd></div>
+                            <div><dt className="text-stone-500">{t("milestones.evidenceVersionLabel")}</dt><dd className="break-all font-mono text-xs text-stone-800">{entry.evidenceId} / {entry.evidenceVersionId} (version {entry.versionNumber})</dd></div>
+                            <div><dt className="text-stone-500">{t("milestones.sha256FingerprintLabel")}</dt><dd className="break-all font-mono text-xs text-stone-800">{entry.sha256}</dd></div>
+                            <div><dt className="text-stone-500">{t("milestones.blockchainProofLabel2")}</dt><dd className="text-stone-800">{entry.proof?.confirmed ? t("verification.blockchainConfirmed") : entry.proof ? t("verification.blockchainPending") : t("verification.blockchainNotRecorded")}</dd></div>
                             {entry.proof ? (
                               <>
-                                <div><dt className="text-stone-500">Transaction hash</dt><dd className="break-all font-mono text-xs text-stone-800">{entry.proof.txHash ?? "Not recorded"}</dd></div>
-                                <div><dt className="text-stone-500">Block number</dt><dd className="text-stone-800">{entry.proof.blockNumber ?? "Not recorded"}</dd></div>
+                                <div><dt className="text-stone-500">{t("milestones.transactionHashLabel")}</dt><dd className="break-all font-mono text-xs text-stone-800">{entry.proof.txHash ?? t("common.notRecorded")}</dd></div>
+                                <div><dt className="text-stone-500">{t("milestones.blockNumberLabel")}</dt><dd className="text-stone-800">{entry.proof.blockNumber ?? t("common.notRecorded")}</dd></div>
                               </>
                             ) : null}
                           </dl>
@@ -566,14 +571,14 @@ export function MilestoneReviewPage() {
                 </section>
 
                 <section aria-labelledby="milestone-history-heading" className="border-t border-stone-200 pt-4">
-                  <h2 id="milestone-history-heading" className="font-semibold text-stone-900">Milestone status history</h2>
+                  <h2 id="milestone-history-heading" className="font-semibold text-stone-900">{t("milestones.milestoneStatusHistory")}</h2>
                   {history.status === "loading" ? (
-                    <p className="mt-2 text-stone-600">Loading status history...</p>
+                    <p className="mt-2 text-stone-600">{t("milestones.loadingStatusHistory")}</p>
                   ) : isUnloadedStatus(history.status) ? (
                     <p className="mt-2 text-stone-600">
                       {history.status === "forbidden" || history.status === "unauthorized"
-                        ? "Status history is not available to you."
-                        : "Status history could not be loaded. This does not mean it is absent."}
+                        ? t("milestones.statusHistoryNotAvailableToYou")
+                        : t("milestones.statusHistoryCouldNotBeLoaded")}
                     </p>
                   ) : (
                     <div className="mt-3">
@@ -582,13 +587,13 @@ export function MilestoneReviewPage() {
                   )}
                   {attestations.data?.length ? (
                     <div className="mt-4">
-                      <h3 className="font-medium text-stone-800">Recorded client decisions</h3>
+                      <h3 className="font-medium text-stone-800">{t("milestones.recordedClientDecisions")}</h3>
                       <ul className="mt-2 space-y-2">
                         {attestations.data.map((entry) => (
                           <li key={entry.id} className="border-l-2 border-stone-200 pl-3 text-stone-700">
                             {entry.decision} · {entry.verifierRole} · {entry.createdAt}
                             {entry.comment ? <p className="mt-1 whitespace-pre-wrap">{entry.comment}</p> : null}
-                            <p className="break-all font-mono text-xs text-stone-500">Decision ID: {entry.id}</p>
+                            <p className="break-all font-mono text-xs text-stone-500">{t("milestones.decisionId")}: {entry.id}</p>
                           </li>
                         ))}
                       </ul>

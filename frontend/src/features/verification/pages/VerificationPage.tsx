@@ -348,7 +348,7 @@ export function VerificationPage() {
               </dl>
               {navigationProjectId ? (
                 <Link
-                  className="inline-flex items-center rounded-md bg-[#0f3d3a] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0d3331]"
+                  className="inline-flex items-center rounded-md bg-ms-primary px-4 py-2 text-sm font-semibold text-white hover:bg-[#0d3331]"
                   to={`/projects/${encodeURIComponent(navigationProjectId)}`}
                 >
                   Continue to project next step

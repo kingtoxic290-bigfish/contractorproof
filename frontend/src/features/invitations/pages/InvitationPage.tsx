@@ -5,6 +5,8 @@ import { PageHeader } from "../../../components/ui/PageHeader";
 import { Button } from "../../../components/ui/Button";
 import { resolveInvitation, acceptInvitation, rejectInvitation, createAccountFromInvitation } from "../api/invitationsApi";
 import type { InvitationResolution, PublicProjectInvitation } from "../../../types/invitations";
+import { useDocumentTitle } from "../../../hooks/useDocumentTitle";
+import { useTranslation } from "react-i18next";
 
 function InvitationStatusBadge({ status }: { status: string }) {
   const tone = {
@@ -23,6 +25,7 @@ function InvitationStatusBadge({ status }: { status: string }) {
 }
 
 export function InvitationPage() {
+  const { t } = useTranslation();
   const { token } = useParams<{ token: string }>();
   const [resolution, setResolution] = useState<InvitationResolution | null>(null);
   const [loading, setLoading] = useState(true);
@@ -31,9 +34,11 @@ export function InvitationPage() {
   const [showAccountCreation, setShowAccountCreation] = useState(false);
   const [currentInvitation, setCurrentInvitation] = useState<PublicProjectInvitation | null>(null);
 
+  useDocumentTitle("common.pageTitles.signIn");
+
   useEffect(() => {
     if (!token) {
-      setError("Invalid invitation link.");
+      setError(t("invitations.invalidInvitationLink"));
       setLoading(false);
       return;
     }
@@ -44,7 +49,7 @@ export function InvitationPage() {
         setCurrentInvitation(result.invitation);
       })
       .catch((cause) => {
-        setError(cause instanceof Error ? cause.message : "The invitation could not be loaded.");
+        setError(cause instanceof Error ? cause.message : t("invitations.invitationCouldNotBeLoaded"));
       })
       .finally(() => setLoading(false));
   }, [token]);
@@ -70,7 +75,7 @@ export function InvitationPage() {
         setShowAccountCreation(true);
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The invitation could not be accepted.");
+      setError(cause instanceof Error ? cause.message : t("invitations.invitationCouldNotBeAccepted"));
     } finally {
       setActionLoading(false);
     }
@@ -94,7 +99,7 @@ export function InvitationPage() {
       });
       setCurrentInvitation(result.invitation);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The invitation could not be rejected.");
+      setError(cause instanceof Error ? cause.message : t("invitations.invitationCouldNotBeRejected"));
     } finally {
       setActionLoading(false);
     }
@@ -109,7 +114,7 @@ export function InvitationPage() {
       localStorage.setItem("sessionToken", result.token);
       window.location.href = "/dashboard";
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Account creation failed.");
+      setError(cause instanceof Error ? cause.message : t("invitations.accountCreationFailed"));
     } finally {
       setActionLoading(false);
     }
@@ -118,7 +123,7 @@ export function InvitationPage() {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <p className="text-sm text-stone-600">Loading invitation...</p>
+        <p className="text-sm text-stone-600">{t("invitations.loadingInvitation")}</p>
       </div>
     );
   }
@@ -127,12 +132,12 @@ export function InvitationPage() {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <Card className="max-w-md">
-          <PageHeader title="Invitation" description="The invitation could not be loaded." />
+          <PageHeader title={t("invitations.invitation")} description={t("invitations.invitationCouldNotBeLoaded")} />
           <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
             {error}
           </div>
-          <Link to="/" className="mt-4 inline-flex items-center text-sm font-medium text-teal-900 underline underline-offset-2">
-            Go to ContractorProof
+          <Link to="/" className="mt-4 inline-flex items-center text-sm font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary">
+            {t("invitations.goToMjengoSmart")}
           </Link>
         </Card>
       </div>
@@ -149,12 +154,12 @@ export function InvitationPage() {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <Card className="max-w-md">
-          <PageHeader title="Invitation" description="This invitation link is not valid." />
+          <PageHeader title={t("invitations.invitation")} description={t("invitations.invitationLinkNotValid")} />
           <p className="text-sm text-stone-600">
-            The invitation link you used is invalid or has already been used. Please contact the client who sent the invitation.
+            {t("invitations.invalidOrAlreadyUsed")}
           </p>
-          <Link to="/" className="mt-4 inline-flex items-center text-sm font-medium text-teal-900 underline underline-offset-2">
-            Go to ContractorProof
+          <Link to="/" className="mt-4 inline-flex items-center text-sm font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary">
+            {t("invitations.goToMjengoSmart")}
           </Link>
         </Card>
       </div>
@@ -165,16 +170,16 @@ export function InvitationPage() {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <Card className="max-w-md">
-          <PageHeader title="Invitation Expired" description="This invitation has expired." />
+          <PageHeader title={t("invitations.invitationExpired")} description={t("invitations.thisInvitationHasExpired")} />
           <p className="text-sm text-stone-600">
-            The invitation to <strong>{invitation.projectName}</strong> expired on{" "}
+            {t("invitations.invitationTo")} <strong>{invitation.projectName}</strong> {t("invitations.expiredOn")} {" "}
             {new Date(invitation.expiresAt).toLocaleDateString()}.
           </p>
           <p className="mt-2 text-sm text-stone-600">
-            Please contact the client to request a new invitation.
+            {t("invitations.contactClientForNewInvitation")}
           </p>
-          <Link to="/" className="mt-4 inline-flex items-center text-sm font-medium text-teal-900 underline underline-offset-2">
-            Go to ContractorProof
+          <Link to="/" className="mt-4 inline-flex items-center text-sm font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary">
+            {t("invitations.goToMjengoSmart")}
           </Link>
         </Card>
       </div>
@@ -185,20 +190,20 @@ export function InvitationPage() {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <Card className="max-w-md">
-          <PageHeader title="Invitation Accepted" description="This invitation has already been accepted." />
+          <PageHeader title={t("invitations.invitationAccepted")} description={t("invitations.thisInvitationAlreadyAccepted")} />
           <p className="text-sm text-stone-600">
-            The invitation to <strong>{invitation.projectName}</strong> has already been accepted.
+            {t("invitations.invitationTo")} <strong>{invitation.projectName}</strong> {t("invitations.hasAlreadyBeenAccepted")}.
           </p>
           {invitation.projectId ? (
             <Link
               to={`/projects/${encodeURIComponent(invitation.projectId)}`}
-              className="mt-4 inline-flex items-center rounded-md bg-[#0f3d3a] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0d3331] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+              className="mt-4 inline-flex items-center rounded-md bg-ms-primary px-4 py-2 text-sm font-semibold text-white hover:bg-ms-primary-deep focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
             >
-              Continue to project
+              {t("invitations.continueToProject")}
             </Link>
           ) : null}
-          <Link to="/" className="mt-4 inline-flex items-center text-sm font-medium text-teal-900 underline underline-offset-2">
-            Go to ContractorProof
+          <Link to="/" className="mt-4 inline-flex items-center text-sm font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary">
+            {t("invitations.goToMjengoSmart")}
           </Link>
         </Card>
       </div>
@@ -209,12 +214,12 @@ export function InvitationPage() {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <Card className="max-w-md">
-          <PageHeader title="Invitation Rejected" description="This invitation has been rejected." />
+          <PageHeader title={t("invitations.invitationRejected")} description={t("invitations.thisInvitationHasBeenRejected")} />
           <p className="text-sm text-stone-600">
-            The invitation to <strong>{invitation.projectName}</strong> has been rejected.
+            {t("invitations.invitationTo")} <strong>{invitation.projectName}</strong> {t("invitations.hasBeenRejected")}.
           </p>
-          <Link to="/" className="mt-4 inline-flex items-center text-sm font-medium text-teal-900 underline underline-offset-2">
-            Go to ContractorProof
+          <Link to="/" className="mt-4 inline-flex items-center text-sm font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary">
+            {t("invitations.goToMjengoSmart")}
           </Link>
         </Card>
       </div>
@@ -225,12 +230,12 @@ export function InvitationPage() {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <Card className="max-w-md">
-          <PageHeader title="Invitation Cancelled" description="This invitation has been cancelled." />
+          <PageHeader title={t("invitations.invitationCancelled")} description={t("invitations.thisInvitationHasBeenCancelled")} />
           <p className="text-sm text-stone-600">
-            The invitation to <strong>{invitation.projectName}</strong> has been cancelled.
+            {t("invitations.invitationTo")} <strong>{invitation.projectName}</strong> {t("invitations.hasBeenCancelled")}.
           </p>
-          <Link to="/" className="mt-4 inline-flex items-center text-sm font-medium text-teal-900 underline underline-offset-2">
-            Go to ContractorProof
+          <Link to="/" className="mt-4 inline-flex items-center text-sm font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary">
+            {t("invitations.goToMjengoSmart")}
           </Link>
         </Card>
       </div>
@@ -241,14 +246,14 @@ export function InvitationPage() {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <Card className="max-w-md">
-          <PageHeader title="Create ContractorProof Account" description="Accept the invitation by creating an account." />
+          <PageHeader title={t("invitations.createAccountTitle")} description={t("invitations.createAccountDescription")} />
           <p className="mb-4 text-sm text-stone-600">
-            You have been invited to <strong>{invitation.projectName}</strong> by <strong>{invitation.invitedByName}</strong>.
+            {t("invitations.youHaveBeenInvitedTo")} <strong>{invitation.projectName}</strong> {t("invitations.by")} <strong>{invitation.invitedByName}</strong>.
           </p>
           <p className="mb-4 text-sm text-stone-600">
-            Create an account to accept the invitation. Your email will be linked to this invitation.
+            {t("invitations.createAccountToAccept")}
           </p>
-          <CreateAccountForm email={invitation.email} onSubmit={handleCreateAccount} loading={actionLoading} error={error} />
+          <CreateAccountForm email={invitation.email} onSubmit={handleCreateAccount} loading={actionLoading} error={error} t={t} />
         </Card>
       </div>
     );
@@ -257,25 +262,25 @@ export function InvitationPage() {
   return (
     <div className="flex min-h-screen items-center justify-center">
       <Card className="max-w-md">
-        <PageHeader title="Project Invitation" description="You have been invited to a project." />
+        <PageHeader title={t("invitations.projectInvitation")} description={t("invitations.youHaveBeenInvitedToProject")} />
         <div className="space-y-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">Project</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">{t("invitations.project")}</p>
             <p className="text-lg font-medium text-stone-900">{invitation.projectName}</p>
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">Client</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">{t("invitations.client")}</p>
             <p className="text-lg font-medium text-stone-900">{invitation.invitedByName}</p>
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">Contractor</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">{t("invitations.contractor")}</p>
             <p className="text-lg font-medium text-stone-900">{invitation.contractorLegalName}</p>
             {invitation.contractorCrbRegistrationNumber ? (
               <p className="font-mono text-sm text-stone-700">CRB {invitation.contractorCrbRegistrationNumber}</p>
             ) : null}
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">Invitation</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">{t("invitations.invitation")}</p>
             <InvitationStatusBadge status={invitation.status} />
           </div>
           {error ? (
@@ -285,10 +290,10 @@ export function InvitationPage() {
           ) : null}
           <div className="flex gap-3">
             <Button onClick={handleAccept} disabled={actionLoading || !resolution.canAccept}>
-              {actionLoading ? "Processing..." : "Accept Invitation"}
+              {actionLoading ? t("invitations.processing") : t("invitations.acceptInvitation")}
             </Button>
             <Button variant="secondary" onClick={handleReject} disabled={actionLoading || !resolution.canReject}>
-              {actionLoading ? "Processing..." : "Reject Invitation"}
+              {actionLoading ? t("invitations.processing") : t("invitations.rejectInvitation")}
             </Button>
           </div>
         </div>
@@ -302,11 +307,13 @@ function CreateAccountForm({
   onSubmit,
   loading,
   error,
+  t,
 }: {
   email: string;
   onSubmit: (password: string) => void;
   loading: boolean;
   error: string | null;
+  t: (key: string) => string;
 }) {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -322,39 +329,39 @@ function CreateAccountForm({
   return (
     <form className="space-y-4" onSubmit={handleSubmit} noValidate>
       <div>
-        <label className="mb-1 block text-sm font-medium text-stone-800">Email</label>
+        <label className="mb-1 block text-sm font-medium text-stone-800">{t("invitations.email")}</label>
         <input type="email" value={email} readOnly className="w-full rounded-md border border-stone-300 bg-stone-50 px-3 py-2 text-sm text-stone-700" />
       </div>
       <div>
         <label className="mb-1 block text-sm font-medium text-stone-800" htmlFor="invitation-password">
-          Password
+          {t("invitations.password")}
         </label>
         <input
           id="invitation-password"
           type="password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
           minLength={8}
           required
         />
       </div>
       <div>
         <label className="mb-1 block text-sm font-medium text-stone-800" htmlFor="invitation-confirm-password">
-          Confirm Password
+          {t("invitations.confirmPassword")}
         </label>
         <input
           id="invitation-confirm-password"
           type="password"
           value={confirmPassword}
           onChange={(event) => setConfirmPassword(event.target.value)}
-          className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
           minLength={8}
           required
         />
       </div>
       {password !== confirmPassword && confirmPassword ? (
-        <p className="text-sm text-red-700">Passwords do not match.</p>
+        <p className="text-sm text-red-700">{t("invitations.passwordsDoNotMatch")}</p>
       ) : null}
       {error ? (
         <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -362,7 +369,7 @@ function CreateAccountForm({
         </div>
       ) : null}
       <Button type="submit" disabled={loading || password !== confirmPassword || password.length < 8}>
-        {loading ? "Creating Account..." : "Create Account"}
+        {loading ? t("invitations.creatingAccount") : t("invitations.createAccount")}
       </Button>
     </form>
   );

@@ -52,7 +52,7 @@ export function RecordChain({ className }: { className?: string }) {
                 className={cn(
                   "rounded px-1 py-0.5",
                   isActive
-                    ? "bg-[#0f3d3a] text-white"
+                    ? "bg-ms-primary text-white"
                     : isPast
                       ? "text-stone-600"
                       : "text-stone-400",

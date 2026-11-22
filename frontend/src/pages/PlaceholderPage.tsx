@@ -1,6 +1,7 @@
 import { Construction } from "lucide-react";
 import { EmptyState } from "../components/feedback/EmptyState";
 import { PageHeader } from "../components/ui/PageHeader";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 
 /**
  * Screen for a module the service does not expose yet.
@@ -12,10 +13,16 @@ import { PageHeader } from "../components/ui/PageHeader";
 export function PlaceholderPage({
   title,
   description,
+  pageTitleKey,
 }: {
   title: string;
   description?: string;
+  pageTitleKey?: string;
 }) {
+  if (pageTitleKey) {
+    useDocumentTitle(pageTitleKey);
+  }
+
   return (
     <section>
       <PageHeader title={title} description={description} icon={Construction} />

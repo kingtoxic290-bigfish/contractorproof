@@ -86,7 +86,7 @@ export function EvidenceCard({
           {hasRole("CLIENT", "ADMIN") && record.status === "PENDING_VERIFICATION" ? (
             <Link
               to={`/milestones/${encodeURIComponent(record.milestoneId)}/review`}
-              className="inline-flex min-h-10 items-center rounded-md bg-[#0f3d3a] px-3 py-2 text-sm font-semibold text-white"
+              className="inline-flex min-h-10 items-center rounded-md bg-ms-primary px-3 py-2 text-sm font-semibold text-white"
             >
               Review Evidence
             </Link>
@@ -167,14 +167,14 @@ export function EvidenceCard({
         <nav aria-label="Evidence audit links" className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
           <Link
             to={`/verification?${reviewParams.toString()}`}
-            className="inline-flex items-center gap-1.5 font-semibold text-[#0f3d3a] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
+            className="inline-flex items-center gap-1.5 font-semibold text-ms-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ms-primary)]"
           >
             <ShieldCheck className="h-4 w-4" aria-hidden="true" />
             Open Technical Audit
           </Link>
           <Link
             to={`/evidence?milestoneId=${encodeURIComponent(record.milestoneId)}`}
-            className="inline-flex items-center gap-1.5 font-semibold text-[#0f3d3a] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
+            className="inline-flex items-center gap-1.5 font-semibold text-ms-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ms-primary)]"
           >
             <FileCheck2 className="h-4 w-4" aria-hidden="true" />
             All evidence for this milestone

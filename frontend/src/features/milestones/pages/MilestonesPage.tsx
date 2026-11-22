@@ -6,11 +6,14 @@ import { PageHeader } from "../../../components/ui/PageHeader";
 import { QueryPanel } from "../../shared/QueryPanel";
 import { MilestoneList } from "../components/MilestoneList";
 import { useProjectMilestones } from "../hooks/useProjectMilestones";
+import { useDocumentTitle } from "../../../hooks/useDocumentTitle";
 
 export function MilestonesPage() {
   const [projectIdInput, setProjectIdInput] = useState("");
   const [projectId, setProjectId] = useState<string | undefined>(undefined);
   const { status, records, error, retry } = useProjectMilestones(projectId);
+
+  useDocumentTitle("common.pageTitles.projects");
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();

@@ -9,9 +9,11 @@ import {
   Hash,
   Menu,
   Search,
-  ShieldCheck,
   X,
 } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { BrandLogoHorizontal } from "../components/brand";
 import "./landing-page.css";
 
 /**
@@ -35,23 +37,23 @@ import "./landing-page.css";
 const CLIENT_STEPS = [
   {
     number: "01",
-    title: "Find",
-    text: "Enter the contractor's CRB Registration Number.",
+    title: "landing.find",
+    text: "landing.enterCrbNumber",
   },
   {
     number: "02",
-    title: "Review",
-    text: "Open the Contractor Passport and review the recorded contractor and project history.",
+    title: "landing.reviewPassport",
+    text: "landing.reviewPassport",
   },
   {
     number: "03",
-    title: "Assign",
-    text: "The Client selects the contractor and creates the project.",
+    title: "landing.assignProject",
+    text: "landing.assignProject",
   },
   {
     number: "04",
-    title: "Verify",
-    text: "Milestones, evidence and verification events are recorded throughout project execution.",
+    title: "landing.verifyExecution",
+    text: "landing.verifyExecution",
   },
 ];
 
@@ -62,15 +64,15 @@ const CLIENT_STEPS = [
  * after a correction or a dispute is resolved.
  */
 const EXECUTION_STAGES = [
-  { label: "Project created", note: "The client creates the project and assigns the contractor." },
-  { label: "Milestone", note: "The agreed stages of work are recorded against the project." },
-  { label: "Evidence", note: "The assigned contractor documents the work with evidence." },
-  { label: "Inspection / review", note: "An authorised reviewer compares the evidence." },
-  { label: "Approval", note: "The client records the review decision." },
-  { label: "Correction / dispute", note: "A disagreement is raised rather than overwritten." },
-  { label: "Resolution", note: "The outcome is recorded against the original entry." },
-  { label: "Completion", note: "Execution is closed once the recorded stages are complete." },
-  { label: "Historical record", note: "The project Passport keeps the full sequence." },
+  { label: "landing.projectCreated", note: "landing.clientCreatesProject" },
+  { label: "landing.milestone", note: "landing.agreedStagesRecorded" },
+  { label: "landing.evidence", note: "landing.contractorDocumentsWork" },
+  { label: "landing.inspectionReview", note: "landing.authorisedReviewerCompares" },
+  { label: "landing.approval", note: "landing.clientRecordsDecision" },
+  { label: "landing.correctionDispute", note: "landing.disagreementRaised" },
+  { label: "landing.resolution", note: "landing.outcomeRecorded" },
+  { label: "landing.completion", note: "landing.executionClosed" },
+  { label: "landing.historicalRecord", note: "landing.projectPassportKeeps" },
 ];
 
 /**
@@ -78,60 +80,60 @@ const EXECUTION_STAGES = [
  * those documents are anchored.
  */
 const PROOF_STAGES = [
-  "Evidence",
-  "SHA-256 hash",
-  "Authorised verification",
-  "Blockchain proof",
-  "Verification",
+  "landing.evidence",
+  "landing.sha256Hash",
+  "landing.authorisedVerification",
+  "landing.blockchainProof",
+  "landing.verification",
 ];
 
 const VERIFICATION_STATES = [
   {
     name: "MATCH",
-    detail: "Evidence matches the recorded cryptographic proof.",
+    detail: "verification.status.MATCH",
     tone: "positive",
   },
   {
     name: "MISMATCH",
-    detail: "Evidence does not match the recorded proof.",
+    detail: "verification.status.MISMATCH",
     tone: "negative",
   },
   {
     name: "PENDING",
-    detail: "Verification has not yet been completed.",
+    detail: "verification.status.PENDING",
     tone: "neutral",
   },
   {
     name: "UNAVAILABLE",
-    detail: "The proof cannot currently be checked.",
+    detail: "verification.status.UNAVAILABLE",
     tone: "neutral",
   },
 ];
 
 const CLIENT_ACTIONS = [
-  { title: "Discover", text: "Find a contractor using the CRB Registration Number." },
-  { title: "Review", text: "View the Contractor Passport before assignment." },
-  { title: "Assign", text: "Create and assign projects to contractors." },
-  { title: "Verify", text: "Track milestones, evidence and verification throughout execution." },
+  { title: "landing.discover", text: "landing.findContractorCrb" },
+  { title: "landing.review", text: "landing.viewContractorPassport" },
+  { title: "landing.assign", text: "landing.createAssignProjects" },
+  { title: "landing.verify", text: "landing.trackMilestonesEvidence" },
 ];
 
 const CONTRACTOR_ACTIONS = [
-  "Assigned projects",
-  "Milestone evidence",
-  "Verification history",
-  "Project passport",
+  "landing.assignedProjects",
+  "landing.milestoneEvidence",
+  "landing.verificationHistory",
+  "landing.projectPassport",
 ];
 
 const PASSPORT_SAMPLE_PROJECTS = [
-  "Road Rehabilitation Project",
-  "Building Construction Project",
-  "Water Infrastructure Project",
+  "landing.roadRehabilitation",
+  "landing.buildingConstruction",
+  "landing.waterInfrastructure",
 ];
 
 const NAV_LINKS = [
-  { href: "#passport", label: "Contractor Passport" },
-  { href: "#how-it-works", label: "How It Works" },
-  { href: "#verification", label: "Verification" },
+  { href: "#passport", label: "landing.contractorPassport" },
+  { href: "#how-it-works", label: "landing.howItWorks" },
+  { href: "#verification", label: "landing.verification" },
 ];
 
 /**
@@ -307,23 +309,23 @@ function PassportPreview() {
 }
 
 export function LandingPage() {
+  const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
   const closeMenu = () => setMenuOpen(false);
 
+  useDocumentTitle("common.pageTitles.home");
+
   return (
     <div className="lp-root">
       <a className="lp-skip" href="#main-content">
-        Skip to main content
+        {t("common.skipToContent")}
       </a>
 
       <header className="lp-header">
         <div className="lp-shell lp-header-inner">
           <a className="lp-brand" href="#top" onClick={closeMenu}>
-            <span className="lp-brand-mark" aria-hidden="true">
-              <ShieldCheck />
-            </span>
-            <span>ContractorProof</span>
+            <BrandLogoHorizontal variant="horizontal" size="sm" showTagline={false} />
           </a>
 
           <button
@@ -344,11 +346,11 @@ export function LandingPage() {
           >
             {NAV_LINKS.map((link) => (
               <a key={link.href} href={link.href} onClick={closeMenu}>
-                {link.label}
+                {t(link.label)}
               </a>
             ))}
             <Link className="lp-nav-signin" to="/login" onClick={closeMenu}>
-              Sign In
+              {t("common.signIn")}
             </Link>
           </nav>
         </div>
@@ -362,25 +364,24 @@ export function LandingPage() {
           <div className="lp-shell lp-hero-inner">
             <p className="lp-hero-eyebrow">
               <Construction aria-hidden="true" />
-              Contractor records and project verification
+              {t("landing.eyebrow")}
             </p>
             <h1 className="lp-hero-title">
-              Verify Contractor Performance With Trusted Project History.
+              {t("landing.heroTitle")}
             </h1>
             <p className="lp-hero-lede">
-              Find a contractor by name or CRB Registration Number, review their Contractor Passport,
-              and follow their project history from milestone evidence to recorded proof.
+              {t("landing.heroLede")}
             </p>
             <div className="lp-hero-actions">
               <a className="lp-btn lp-btn-primary" href="#find">
-                Search Contractor
+                {t("landing.searchContractor")}
               </a>
               <Link className="lp-btn lp-btn-ghost-light" to="/login">
-                Sign In
+                {t("common.signIn")}
               </Link>
             </div>
             <p className="lp-hero-note">
-              ContractorProof records history. It does not rate, score or rank contractors.
+              {t("landing.recordsHistoryNoRating")}
             </p>
           </div>
         </section>
@@ -388,8 +389,8 @@ export function LandingPage() {
         {/* The client's first action. */}
         <section className="lp-section" id="find">
           <div className="lp-shell">
-            <SectionHeading eyebrow="Start here" title="Find a Contractor">
-              Search existing ContractorProof records by contractor name or CRB Registration Number.
+            <SectionHeading eyebrow={t("landing.startHere")} title={t("landing.findContractor")}>
+              {t("landing.searchExistingRecords")}
             </SectionHeading>
 
             <div className="lp-find">
@@ -405,7 +406,7 @@ export function LandingPage() {
                 }}
               >
                 <label className="lp-field" htmlFor="contractor-search">
-                  <span>Contractor name or CRB Registration Number</span>
+                  <span>{t("landing.contractorNameOrCrb")}</span>
                   <span className="lp-input-row">
                     <span className="lp-input-prefix" aria-hidden="true">
                       <Hash />
@@ -416,19 +417,19 @@ export function LandingPage() {
                       type="text"
                       inputMode="text"
                       autoComplete="off"
-                      placeholder="Name or CRB Registration Number"
+                      placeholder={t("landing.findPlaceholder")}
                       required
                     />
                     <button type="submit" className="lp-btn lp-btn-primary lp-btn-submit">
                       <Search aria-hidden="true" />
-                      Search Contractor
+                      {t("landing.searchContractor")}
                     </button>
                   </span>
                 </label>
               </form>
 
               <ol className="lp-find-path">
-                {["Name or CRB Number", "Contractor Passport", "Invite Contractor", "Project Workflow"].map(
+                {[t("landing.nameOrCrbNumber"), t("landing.contractorPassport"), t("landing.inviteContractor"), t("landing.projectWorkflow")].map(
                   (stage, index) => (
                     <li key={stage}>
                       <span className="lp-find-index">{index + 1}</span>
@@ -439,8 +440,7 @@ export function LandingPage() {
               </ol>
 
               <p className="lp-find-note">
-                Contractor discovery runs inside ContractorProof. Sign in as a client or
-                administrator to search contractor records and open a Contractor Passport.
+                {t("landing.discoveryRunsInside")}
               </p>
             </div>
 
@@ -450,41 +450,38 @@ export function LandingPage() {
 
         <section className="lp-section lp-section-alt" id="passport">
           <div className="lp-shell">
-            <SectionHeading eyebrow="Before you assign" title="Contractor Passport">
-              A single, evolving record of a contractor&apos;s verified project history.
+            <SectionHeading eyebrow={t("landing.beforeYouAssign")} title={t("landing.contractorPassport")}>
+              {t("landing.singleEvolvingRecord")}
             </SectionHeading>
 
             <div className="lp-split">
               <div className="lp-split-copy">
                 <p>
-                  The Passport is what a client reads before deciding. It holds the
-                  contractor&apos;s registration record, the projects they were assigned, and the
-                  milestones, evidence and verification events recorded against each one.
+                  {t("landing.passportWhatClientReads")}
                 </p>
                 <ul className="lp-checks">
                   <li>
                     <Check aria-hidden="true" />
-                    Recorded CRB registration and check history
+                    {t("landing.recordedCrbRegistration")}
                   </li>
                   <li>
                     <Check aria-hidden="true" />
-                    Project and milestone status counts
+                    {t("landing.projectMilestoneStatusCounts")}
                   </li>
                   <li>
                     <Check aria-hidden="true" />
-                    Evidence, corrections and dispute records
+                    {t("landing.evidenceCorrectionsDisputes")}
                   </li>
                   <li>
                     <Check aria-hidden="true" />
-                    Blockchain proof counts
+                    {t("landing.blockchainProofCounts")}
                   </li>
                 </ul>
                 <p className="lp-split-note">
-                  ContractorProof records history. It does not decide which contractor is
-                  &ldquo;best&rdquo;.
+                  {t("landing.recordsHistoryNoBest")}
                 </p>
                 <Link className="lp-btn lp-btn-outline" to="/contractors">
-                  View Contractor Passport
+                  {t("landing.viewContractorPassport")}
                   <ArrowRight aria-hidden="true" />
                 </Link>
               </div>
@@ -495,16 +492,16 @@ export function LandingPage() {
 
         <section className="lp-section" id="how-it-works">
           <div className="lp-shell">
-            <SectionHeading eyebrow="The client workflow" title="From Contractor Discovery to Project History">
-              Four steps, in the order a client actually performs them.
+            <SectionHeading eyebrow={t("landing.clientWorkflow")} title={t("landing.fromDiscoveryToHistory")}>
+              {t("landing.fourStepsOrder")}
             </SectionHeading>
 
             <ol className="lp-steps">
               {CLIENT_STEPS.map((step) => (
                 <li key={step.number} className="lp-step">
                   <span className="lp-step-number">{step.number}</span>
-                  <h3 className="lp-step-title">{step.title}</h3>
-                  <p className="lp-step-text">{step.text}</p>
+                  <h3 className="lp-step-title">{t(step.title)}</h3>
+                  <p className="lp-step-text">{t(step.text)}</p>
                 </li>
               ))}
             </ol>
@@ -513,9 +510,8 @@ export function LandingPage() {
 
         <section className="lp-section lp-section-alt" id="execution">
           <div className="lp-shell">
-            <SectionHeading eyebrow="During execution" title="Follow the Project From Start to Finish">
-              Project history evolves without silently replacing what happened before.
-              Corrections, variations and disputes remain part of the record.
+            <SectionHeading eyebrow={t("landing.duringExecution")} title={t("landing.followProjectStartToFinish")}>
+              {t("landing.historyEvolvesWithoutReplacing")}
             </SectionHeading>
 
             <SectionImage image={SECTION_IMAGES.execution} />
@@ -524,7 +520,7 @@ export function LandingPage() {
               {EXECUTION_STAGES.map((stage) => (
                 <li key={stage.label} className="lp-rail-item">
                   <span className="lp-rail-dot" aria-hidden="true" />
-                  <span className="lp-rail-label">{stage.label}</span>
+                  <span className="lp-rail-label">{t(stage.label)}</span>
                   <span className="lp-rail-note">{stage.note}</span>
                 </li>
               ))}
@@ -536,23 +532,20 @@ export function LandingPage() {
           <div className="lp-shell">
             <div className="lp-split lp-split-proof">
               <div className="lp-split-copy">
-                <SectionHeading eyebrow="Integrity layer" title="Blockchain Provides the Proof Layer">
-                  Project documents remain in controlled storage. ContractorProof creates
-                  cryptographic proofs of recorded evidence and uses blockchain to preserve the
-                  integrity of those proofs.
+                <SectionHeading eyebrow={t("landing.integrityLayer")} title={t("landing.blockchainProvidesProofLayer")}>
+                  {t("landing.documentsRemainControlled")}
                 </SectionHeading>
                 <p className="lp-principle">
-                  Blockchain proves that the recorded evidence matches the anchored cryptographic
-                  proof. It does not independently prove that the construction work was truthful.
+                  {t("landing.blockchainProvesRecordedEvidence")}
                 </p>
               </div>
 
               <figure className="lp-card lp-pipeline">
                 <SampleTag />
-                <p className="lp-subhead">Proof pipeline</p>
+                <p className="lp-subhead">{t("landing.proofPipeline")}</p>
                 <ol className="lp-flow">
                   {PROOF_STAGES.map((stage) => (
-                    <li key={stage}>{stage}</li>
+                    <li key={stage}>{t(stage)}</li>
                   ))}
                 </ol>
 
@@ -568,11 +561,11 @@ export function LandingPage() {
                     </div>
                     <div>
                       <dt>Verification</dt>
-                      <dd className="lp-state lp-state-positive">Match</dd>
+                      <dd className="lp-state lp-state-positive">{t("verification.status.MATCH")}</dd>
                     </div>
                     <div>
                       <dt>Blockchain</dt>
-                      <dd>Confirmed</dd>
+                      <dd>{t("landing.confirmed")}</dd>
                     </div>
                   </dl>
                 </div>
@@ -585,37 +578,36 @@ export function LandingPage() {
 
         <section className="lp-section lp-section-alt" id="verification">
           <div className="lp-shell">
-            <SectionHeading eyebrow="What a result means" title="Verification Should Answer a Factual Question">
-              Does the evidence presented now match the evidence previously recorded?
+            <SectionHeading eyebrow={t("landing.whatResultMeans")} title={t("landing.verificationAnswersFactualQuestion")}>
+              {t("landing.doesEvidenceMatchPreviouslyRecorded")}
             </SectionHeading>
 
             <ul className="lp-states">
               {VERIFICATION_STATES.map((state) => (
                 <li key={state.name} className={`lp-state-row lp-tone-${state.tone}`}>
                   <span className="lp-state-name">{state.name}</span>
-                  <span className="lp-state-detail">{state.detail}</span>
+                  <span className="lp-state-detail">{t(state.detail)}</span>
                 </li>
               ))}
             </ul>
 
             <p className="lp-find-note">
-              These results describe a comparison of recorded evidence. They are not a judgement
-              about a contractor.
+              {t("landing.resultsDescribeComparison")}
             </p>
           </div>
         </section>
 
         <section className="lp-section" id="clients">
           <div className="lp-shell">
-            <SectionHeading eyebrow="Who does what" title="Built for Clients Managing Real Projects">
-              The client owns project creation and assignment.
+            <SectionHeading eyebrow={t("landing.whoDoesWhat")} title={t("landing.builtForClientsManagingRealProjects")}>
+              {t("landing.clientOwnsProjectCreation")}
             </SectionHeading>
 
             <dl className="lp-actions">
               {CLIENT_ACTIONS.map((action) => (
                 <div key={action.title} className="lp-action">
-                  <dt>{action.title}</dt>
-                  <dd>{action.text}</dd>
+                  <dt>{t(action.title)}</dt>
+                  <dd>{t(action.text)}</dd>
                 </div>
               ))}
             </dl>
@@ -626,18 +618,17 @@ export function LandingPage() {
           <div className="lp-shell">
             <div className="lp-split">
               <div className="lp-split-copy">
-                <SectionHeading eyebrow="For contractors" title="Give Completed Work a Verifiable History">
-                  Contractors receive assigned projects, document project execution and build a
-                  verifiable history of completed work.
+                <SectionHeading eyebrow={t("landing.forContractors")} title={t("landing.giveCompletedWorkVerifiableHistory")}>
+                  {t("landing.contractorsReceiveAssignedProjects")}
                 </SectionHeading>
                 <ul className="lp-checks">
                   <li>
                     <Flag aria-hidden="true" />
-                    Work arrives as an assigned project, not an invitation to create one
+                    {t("landing.workArrivesAsAssignedProject")}
                   </li>
                   <li>
                     <Check aria-hidden="true" />
-                    Evidence is recorded against the milestone it belongs to
+                    {t("landing.evidenceRecordedAgainstMilestone")}
                   </li>
                 </ul>
               </div>
@@ -646,7 +637,7 @@ export function LandingPage() {
                 {CONTRACTOR_ACTIONS.map((item) => (
                   <li key={item}>
                     <Check aria-hidden="true" />
-                    {item}
+                    {t(item)}
                   </li>
                 ))}
               </ul>
@@ -661,34 +652,33 @@ export function LandingPage() {
                 <SampleTag />
                 <dl>
                   <div>
-                    <dt>Verification reference</dt>
+                    <dt>{t("landing.verificationReference")}</dt>
                     <dd className="font-mono">CP-VER-2026-000184</dd>
                   </div>
                   <div>
-                    <dt>Status</dt>
-                    <dd className="lp-state lp-state-positive">Match</dd>
+                    <dt>{t("landing.status")}</dt>
+                    <dd className="lp-state lp-state-positive">{t("verification.status.MATCH")}</dd>
                   </div>
                   <div>
-                    <dt>Proof</dt>
-                    <dd>Confirmed</dd>
+                    <dt>{t("landing.proof")}</dt>
+                    <dd>{t("landing.confirmed")}</dd>
                   </div>
                   <div>
-                    <dt>Block</dt>
+                    <dt>{t("landing.block")}</dt>
                     <dd className="font-mono">#184293</dd>
                   </div>
                 </dl>
               </figure>
 
               <div className="lp-split-copy">
-                <SectionHeading eyebrow="Public check" title="Verify a Proof">
-                  Verify a recorded proof without opening confidential project documents.
+                <SectionHeading eyebrow={t("landing.publicCheck")} title={t("landing.verifyAProof")}>
+                  {t("landing.verifyRecordedProofWithoutOpening")}
                 </SectionHeading>
                 <p>
-                  Anyone holding a recorded proof can check it against the anchored cryptographic
-                  proof. The document itself is never published to do this.
+                  {t("landing.anyoneHoldingRecordedProof")}
                 </p>
                 <Link className="lp-btn lp-btn-outline" to="/verify">
-                  Verify a Proof
+                  {t("landing.verifyAProof")}
                   <ArrowRight aria-hidden="true" />
                 </Link>
               </div>
@@ -700,18 +690,17 @@ export function LandingPage() {
           <div className="lp-shell lp-cta-inner">
             <Reveal>
               <h2 className="lp-cta-title">
-                Verify Contractor Performance With Trusted Project History.
+                {t("landing.ctaTitle")}
               </h2>
               <p className="lp-cta-lede">
-                ContractorProof connects contractor discovery, project execution, evidence,
-                verification and blockchain-backed proof in one auditable workflow.
+                {t("landing.ctaLede")}
               </p>
               <div className="lp-hero-actions">
                 <a className="lp-btn lp-btn-primary" href="#find">
-                  Search Contractor
+                  {t("landing.searchContractor")}
                 </a>
                 <Link className="lp-btn lp-btn-ghost-light" to="/login">
-                  Sign In
+                  {t("common.signIn")}
                 </Link>
               </div>
             </Reveal>
@@ -722,18 +711,17 @@ export function LandingPage() {
       <footer className="lp-footer">
         <div className="lp-shell lp-footer-inner">
           <p className="lp-footer-brand">
-            <ShieldCheck aria-hidden="true" />
-            ContractorProof
+            <BrandLogoHorizontal variant="horizontal" size="sm" showTagline={false} />
           </p>
           <nav className="lp-footer-nav" aria-label="Footer navigation">
             <a href="#passport" onClick={closeMenu}>
-              Contractor Passport
+              {t("landing.contractorPassport")}
             </a>
             <a href="#how-it-works" onClick={closeMenu}>
-              How It Works
+              {t("landing.howItWorks")}
             </a>
-            <Link to="/verify">Verification</Link>
-            <Link to="/login">Sign In</Link>
+            <Link to="/verify">{t("landing.verification")}</Link>
+            <Link to="/login">{t("common.signIn")}</Link>
           </nav>
         </div>
       </footer>

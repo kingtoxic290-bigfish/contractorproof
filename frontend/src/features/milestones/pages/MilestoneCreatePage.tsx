@@ -1,19 +1,21 @@
 import { FormEvent, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { PageHeader } from "../../../components/ui/PageHeader";
 import { ApiError } from "../../../services/api/errors";
 import { createMilestone } from "../api/milestonesApi";
 
-function normalizeError(error: unknown): string {
+function normalizeError(error: unknown, t: any): string {
   if (error instanceof ApiError) {
-    return error.message || "The server rejected this milestone.";
+    return error.message || t("milestones.serverRejectedMilestone", "The server rejected this milestone.");
   }
-  return error instanceof Error ? error.message : "The server rejected this milestone.";
+  return error instanceof Error ? error.message : t("milestones.serverRejectedMilestone", "The server rejected this milestone.");
 }
 
 export function MilestoneCreatePage() {
+  const { t } = useTranslation();
   const { projectId } = useParams();
   const navigate = useNavigate();
   const [name, setName] = useState("");
@@ -24,13 +26,13 @@ export function MilestoneCreatePage() {
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (!projectId) {
-      setError("A project identifier is required.");
+      setError(t("milestones.projectIdentifierRequired"));
       return;
     }
 
     const trimmed = name.trim();
     if (!trimmed) {
-      setError("Milestone name is required.");
+      setError(t("milestones.milestoneNameRequired"));
       return;
     }
 
@@ -44,7 +46,7 @@ export function MilestoneCreatePage() {
       });
       navigate(`/projects/${encodeURIComponent(projectId)}`);
     } catch (caught) {
-      setError(normalizeError(caught));
+      setError(normalizeError(caught, t));
     } finally {
       setSubmitting(false);
     }
@@ -53,49 +55,49 @@ export function MilestoneCreatePage() {
   return (
     <section className="space-y-6">
       <PageHeader
-        title="New milestone"
-        description="Add a milestone to this project. Milestones define the work stages for which evidence can be submitted."
+        title={t("milestones.newMilestone")}
+        description={t("milestones.addMilestoneToProject")}
       />
 
       <div className="flex items-center justify-between gap-3">
         <Link
           to={projectId ? `/projects/${encodeURIComponent(projectId)}` : "/projects"}
-          className="text-sm font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          className="text-sm font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
         >
-          Back to project
+          {t("milestones.backToProject")}
         </Link>
       </div>
 
       <Card
-        title="Create milestone"
-        description="Provide a name and an optional description. The server validates the required fields and your project access."
+        title={t("milestones.createMilestone")}
+        description={t("milestones.provideNameAndDescription")}
       >
         <form className="grid gap-4" onSubmit={onSubmit} noValidate>
           <label className="block text-sm" htmlFor="milestone-name">
-            <span className="mb-1 block font-medium text-stone-800">Milestone name</span>
+            <span className="mb-1 block font-medium text-stone-800">{t("milestones.milestoneName")}</span>
             <input
               id="milestone-name"
               type="text"
               value={name}
               onChange={(event) => {
                 setName(event.target.value);
-                if (error === "Milestone name is required.") {
+                if (error === t("milestones.milestoneNameRequired")) {
                   setError(null);
                 }
               }}
-              className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+              className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
               aria-invalid={Boolean(error && !name.trim())}
               required
             />
           </label>
 
           <label className="block text-sm" htmlFor="milestone-description">
-            <span className="mb-1 block font-medium text-stone-800">Description</span>
+            <span className="mb-1 block font-medium text-stone-800">{t("milestones.description")}</span>
             <textarea
               id="milestone-description"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              className="min-h-[120px] w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+              className="min-h-[120px] w-full rounded-md border border-stone-300 bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
             />
           </label>
 
@@ -107,7 +109,7 @@ export function MilestoneCreatePage() {
 
           <div className="flex items-center gap-3">
             <Button type="submit" disabled={submitting}>
-              {submitting ? "Creating..." : "Create milestone"}
+              {submitting ? t("milestones.creating") : t("milestones.createMilestoneBtn")}
             </Button>
           </div>
         </form>

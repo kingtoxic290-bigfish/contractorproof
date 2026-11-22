@@ -121,7 +121,7 @@ export function Breadcrumbs({ className }: { className?: string }) {
                 <Link
                   to={crumb.to}
                   title={crumb.fullLabel ?? crumb.label}
-                  className="rounded font-medium text-stone-600 underline underline-offset-2 hover:text-[#0f3d3a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
+                  className="rounded font-medium text-stone-600 underline underline-offset-2 hover:text-ms-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ms-primary)]"
                 >
                   {crumb.label}
                 </Link>

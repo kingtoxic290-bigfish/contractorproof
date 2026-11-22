@@ -4,6 +4,7 @@ import { Card } from "../../../components/ui/Card";
 import { RecordFields } from "../../shared/RecordFields";
 import { StateLabel } from "../../shared/StateLabel";
 import { useAuth } from "../../../hooks/useAuth";
+import { useTranslation } from "react-i18next";
 import type { PublicMilestone } from "../types";
 
 /**
@@ -21,6 +22,7 @@ export function MilestoneList({
   projectId?: string;
 }) {
   const { hasRole } = useAuth();
+  const { t } = useTranslation();
   // The review screen is the client's decision point, so it is offered here
   // rather than only from the milestone detail page.
   const canReview = hasRole("CLIENT", "ADMIN");
@@ -35,24 +37,24 @@ export function MilestoneList({
             <Card>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
-{canReview ? (
-                  <Link
-                    to={`/milestones/${encodeURIComponent(record.id)}/review`}
-                    className="inline-flex items-center gap-1.5 font-semibold text-[#0f3d3a] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
-                  >
-                    <Scale className="h-4 w-4" aria-hidden="true" />
-                    Review submission
-                  </Link>
-                ) : null}
-                {associatedProject ? (
+                  {canReview ? (
+                    <Link
+                      to={`/milestones/${encodeURIComponent(record.id)}/review`}
+                      className="inline-flex items-center gap-1.5 font-semibold text-ms-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
+                    >
+                      <Scale className="h-4 w-4" aria-hidden="true" />
+                      {t("milestones.reviewSubmission")}
+                    </Link>
+                  ) : null}
+                  {associatedProject ? (
                     <p className="text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-stone-500">
-                      Project {associatedProject}
+                      {t("milestones.project")} {associatedProject}
                     </p>
                   ) : null}
                   <h3 className="mt-1 font-serif text-lg leading-snug text-stone-900">
                     <Link
                       to={`/milestones/${encodeURIComponent(record.id)}`}
-                      className="underline decoration-stone-300 underline-offset-4 hover:text-[#0f3d3a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
+                      className="underline decoration-stone-300 underline-offset-4 hover:text-ms-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
                     >
                       {name}
                     </Link>
@@ -63,9 +65,9 @@ export function MilestoneList({
                 </div>
                 <Link
                   to={`/milestones/${encodeURIComponent(record.id)}`}
-                  className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-semibold text-stone-800 transition-colors hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
+                  className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-semibold text-stone-800 transition-colors hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
                 >
-                  View milestone
+                  {t("milestones.viewMilestone")}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </div>
@@ -77,22 +79,22 @@ export function MilestoneList({
               ) : null}
 
               <nav
-                aria-label={`Links for milestone ${name}`}
+                aria-label={`${t("milestones.linksForMilestone")} ${name}`}
                 className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm"
               >
                 <Link
                   to={`/evidence?milestoneId=${encodeURIComponent(record.id)}`}
-                  className="inline-flex items-center gap-1.5 font-semibold text-[#0f3d3a] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
+                  className="inline-flex items-center gap-1.5 font-semibold text-ms-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
                 >
                   <FileCheck2 className="h-4 w-4" aria-hidden="true" />
-                  Evidence for this milestone
+                  {t("milestones.evidenceForThisMilestone")}
                 </Link>
                 {associatedProject ? (
                   <Link
                     to={`/projects/${encodeURIComponent(associatedProject)}`}
-                    className="font-semibold text-[#0f3d3a] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
+                    className="font-semibold text-ms-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
                   >
-                    Project this milestone belongs to
+                    {t("milestones.projectThisMilestoneBelongsTo")}
                   </Link>
                 ) : null}
               </nav>

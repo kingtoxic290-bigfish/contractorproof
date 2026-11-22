@@ -109,7 +109,7 @@ export function PaymentsPage() {
                       required
                       type="number"
                       min="0"
-                      className="block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
+                      className="block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ms-primary)]"
                       value={createAmount}
                       onChange={(e) => setCreateAmount(e.target.value)}
                     />
@@ -117,7 +117,7 @@ export function PaymentsPage() {
                   <Field label="Idempotency key">
                     <input
                       required
-                      className="block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 font-mono focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
+                      className="block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 font-mono focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ms-primary)]"
                       value={createKey}
                       onChange={(e) => setCreateKey(e.target.value)}
                     />
@@ -125,7 +125,7 @@ export function PaymentsPage() {
                   <Field label="Request fingerprint">
                     <input
                       required
-                      className="block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 font-mono focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
+                      className="block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 font-mono focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ms-primary)]"
                       value={createFingerprint}
                       onChange={(e) => setCreateFingerprint(e.target.value)}
                     />

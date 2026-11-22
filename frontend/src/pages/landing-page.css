@@ -11,24 +11,26 @@
  */
 
 .lp-root {
-  --lp-navy: #12263a;
-  --lp-navy-deep: #0d1d2e;
+  --lp-navy: var(--ms-deep);
+  --lp-navy-deep: #0d1a28;
   --lp-ink: #16202b;
   --lp-slate: #4c5c6b;
   --lp-muted: #6b7a88;
   --lp-line: #d9dfe4;
   --lp-line-strong: #b9c3cb;
-  --lp-paper: #f6f7f8;
+  --lp-paper: #f3f5f7;
   --lp-surface: #ffffff;
   --lp-surface-alt: #f1f4f6;
-  --lp-accent: #0f3d3a;
+  --lp-accent: var(--ms-primary);
+  --lp-accent-deep: #105C52;
+  --lp-gold: var(--ms-accent);
   --lp-positive: #166534;
   --lp-positive-soft: #dcfce7;
   --lp-negative: #991b1b;
   --lp-negative-soft: #fee2e2;
 
   min-height: 100vh;
-  background: var(--lp-surface);
+  background: var(--lp-paper);
   color: var(--lp-ink);
   font-family: "Source Sans 3", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
@@ -163,8 +165,8 @@
 }
 
 .lp-btn-primary:hover {
-  background: #0c302e;
-  border-color: #0c302e;
+  background: var(--lp-accent-deep);
+  border-color: var(--lp-accent-deep);
 }
 
 .lp-btn-outline {

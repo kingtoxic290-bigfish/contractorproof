@@ -8,14 +8,16 @@ import { LoadingState } from "../../../components/feedback/LoadingState";
 import { EmptyState } from "../../../components/feedback/EmptyState";
 import { ContractorSummary } from "./ContractorSummary";
 import { useContractorDiscovery } from "../hooks/useContractorDiscovery";
+import { useTranslation } from "react-i18next";
 
 /**
  * Contractor discovery.
  *
- * Searches only recorded ContractorProof contractor records. The CRB number is
+ * Searches only recorded MjengoSmart contractor records. The CRB number is
  * a regulatory identifier, not a live CRB lookup or verification result.
  */
 export function ContractorDiscoveryForm() {
+  const { t } = useTranslation();
   // The public landing page hands the number over as a query parameter, so a
   // visitor does not have to retype it. As with the contractor preselect on
   // project creation, this is only a form default: the search still runs when
@@ -35,18 +37,18 @@ export function ContractorDiscoveryForm() {
 
   return (
     <Card
-      title="Find a contractor"
-      description="Search ContractorProof's recorded contractor information. The CRB Registration Number is the intended regulatory identifier for future integration with authoritative CRB information."
+      title={t("contractors.findContractor")}
+      description={t("contractors.discoveryDescription")}
       icon={Search}
     >
       <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={onSubmit}>
         <label className="block min-w-0 flex-1 text-base" htmlFor="contractor-search">
-          <span className="mb-1.5 block font-semibold text-stone-800">Search using the contractor's name or CRB Registration Number.</span>
+          <span className="mb-1.5 block font-semibold text-stone-800">{t("contractors.searchUsingNameOrCrb")}</span>
           <input
             id="contractor-search"
             name="search"
-            placeholder="Contractor name or CRB Registration Number"
-            className="w-full rounded-md border border-stone-300 px-4 py-3 text-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            placeholder={t("contractors.searchPlaceholder")}
+            className="w-full rounded-md border border-stone-300 px-4 py-3 text-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
             value={searchTerm}
             onChange={(event) => setSearchTerm(event.target.value)}
             autoComplete="off"
@@ -54,30 +56,30 @@ export function ContractorDiscoveryForm() {
           />
         </label>
         <Button type="submit" disabled={status === "pending"} className="h-12 px-6 text-base">
-          {status === "pending" ? "Searching..." : "Search"}
+          {status === "pending" ? t("contractors.searching") : t("contractors.search")}
         </Button>
       </form>
 
       <div className="mt-4">
-        {status === "pending" ? <LoadingState message="Searching contractor records..." /> : null}
+        {status === "pending" ? <LoadingState message={t("contractors.searchingContractorRecords")} /> : null}
         {status === "error" || status === "forbidden" || status === "unauthorized" ||
         status === "unavailable" ? (
           <ErrorState
-            message={error ?? "We couldn't run this search. Please try again."}
+            message={error ?? t("contractors.couldNotRunSearch")}
             onRetry={() => void search(searchTerm.trim())}
           />
         ) : null}
 
         {status === "empty" || status === "notfound" ? (
           <EmptyState
-            title="No matching ContractorProof contractor."
-            description={`No recorded ContractorProof contractor matches ${lastQuery ?? searchTerm.trim()}. Check the spelling or CRB Registration Number and try again.`}
+            title={t("contractors.noMatchingContractor")}
+            description={t("contractors.noMatchingContractorDescription", { query: lastQuery ?? searchTerm.trim() })}
           />
         ) : null}
 
         {status === "idle" ? (
           <p className="text-sm text-stone-600">
-            Enter a contractor name or CRB Registration Number to search recorded ContractorProof information.
+            {t("contractors.enterNameOrCrb")}
           </p>
         ) : null}
 
@@ -90,9 +92,9 @@ export function ContractorDiscoveryForm() {
                   actions={
                     <Link
                       to={`/contractors/${encodeURIComponent(record.id)}/passport`}
-                      className="inline-flex min-h-11 items-center justify-center rounded-md bg-[#0f3d3a] px-4 py-2 text-base font-semibold text-white hover:bg-[#0d3331] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                      className="inline-flex min-h-11 items-center justify-center rounded-md bg-ms-primary px-4 py-2 text-base font-semibold text-white hover:bg-ms-primary-deep focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
                     >
-                      View Contractor Passport
+                      {t("contractors.viewContractorPassport")}
                     </Link>
                   }
                 />
@@ -103,7 +105,7 @@ export function ContractorDiscoveryForm() {
 
         {status === "success" ? (
           <p className="mt-3 text-sm text-stone-600">
-            Next step: review the Contractor Passport, then invite the contractor to an existing project.
+            {t("contractors.nextStepReviewPassport")}
           </p>
         ) : null}
 
@@ -111,17 +113,17 @@ export function ContractorDiscoveryForm() {
           <p className="mt-3">
             <button
               type="button"
-              className="text-sm font-medium text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+              className="text-sm font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
               onClick={reset}
             >
-              Clear search
+              {t("contractors.clearSearch")}
             </button>
           </p>
         ) : null}
 
         {status === "empty" || status === "notfound" ? (
           <p className="mt-3 text-sm text-stone-600">
-            ContractorProof currently searches recorded contractor information and does not connect to CRB. The CRB Registration Number is intended as the integration key for future authoritative CRB data.
+            {t("contractors.currentlySearchesRecorded")}
           </p>
         ) : null}
       </div>

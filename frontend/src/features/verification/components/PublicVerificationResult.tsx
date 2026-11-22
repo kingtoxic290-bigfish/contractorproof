@@ -3,6 +3,7 @@ import { Card } from "../../../components/ui/Card";
 import { Field, FieldGrid } from "../../../components/ui/Field";
 import type { PublicVerificationResult } from "../api/publicVerificationApi";
 import { VerificationStatus } from "./VerificationStatus";
+import { useTranslation } from "react-i18next";
 
 /**
  * Factual result of a public verification request.
@@ -13,17 +14,18 @@ import { VerificationStatus } from "./VerificationStatus";
  * confirmed transaction is stated plainly rather than being implied.
  */
 export function PublicVerificationResultView({ result }: { result: PublicVerificationResult }) {
+  const { t } = useTranslation();
   const proof = result.blockchainProof;
 
   return (
     <Card
-      title="Verification result"
-      description="This result concerns the submitted file and the evidence recorded by ContractorProof."
+      title={t("verification.verificationResult")}
+      description={t("verification.publicVerificationResultDescription")}
     >
       <div className="space-y-5">
         <div className="rounded-lg border border-stone-200 bg-stone-50 p-4">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-sm font-semibold text-stone-800">Verification state</span>
+            <span className="text-sm font-semibold text-stone-800">{t("verification.verificationState")}</span>
             <VerificationStatus status={result.status} />
           </div>
           <p className="mt-3 text-sm leading-6 text-stone-800">{result.meaning}</p>
@@ -31,7 +33,7 @@ export function PublicVerificationResultView({ result }: { result: PublicVerific
 
         {result.evidenceVersionId ? (
           <FieldGrid>
-            <Field label="Evidence version reference" mono className="sm:col-span-2">
+            <Field label={t("verification.evidenceVersionReference")} mono className="sm:col-span-2">
               {result.evidenceVersionId}
             </Field>
           </FieldGrid>
@@ -43,29 +45,27 @@ export function PublicVerificationResultView({ result }: { result: PublicVerific
         >
           <h3 id="blockchain-proof-title" className="flex items-center gap-2 font-serif text-lg text-stone-900">
             <Link2 className="h-4 w-4 text-stone-500" aria-hidden="true" />
-            Blockchain proof
+            {t("verification.blockchainProof")}
           </h3>
           <p className="mt-2 text-sm text-stone-700">
-            Status: <span className="font-semibold">{proof.confirmed ? "CONFIRMED" : "NOT CONFIRMED"}</span>
+            {t("verification.status")}: <span className="font-semibold">{proof.confirmed ? t("verification.confirmed") : t("verification.notConfirmed")}</span>
           </p>
           {proof.confirmed ? (
             <FieldGrid className="mt-3">
-              <Field label="Transaction hash" mono>
+              <Field label={t("verification.transactionHash")} mono>
                 {proof.transactionHash}
               </Field>
-              <Field label="Block number" mono>
+              <Field label={t("verification.blockNumber")} mono>
                 {proof.blockNumber}
               </Field>
             </FieldGrid>
           ) : (
             <p className="mt-2 text-sm leading-6 text-stone-600">
-              This response does not include a confirmed transaction hash and block number, so no
-              blockchain proof is shown. Nothing about the evidence has been changed by that absence.
+              {t("verification.noConfirmedTransactionHash")}
             </p>
           )}
           <p className="mt-3 text-xs leading-5 text-stone-600">
-            Blockchain anchors evidence integrity. It is not the system of record for these records
-            and does not attest to the accuracy of a claim.
+            {t("verification.blockchainAnchorsEvidenceIntegrity")}
           </p>
         </section>
       </div>

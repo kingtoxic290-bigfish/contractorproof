@@ -19,7 +19,7 @@ export function LanguageSelector() {
         id="language-select"
         value={i18n.language ?? "en"}
         onChange={(event) => i18n.changeLanguage(event.target.value)}
-        className="h-8 rounded-md border border-stone-300 bg-white px-2 pr-6 text-sm text-stone-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a]"
+        className="h-8 rounded-md border border-stone-300 bg-white px-2 pr-6 text-sm text-stone-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ms-primary)]"
       >
         {LANGUAGES.map((language) => (
           <option key={language.code} value={language.code}>

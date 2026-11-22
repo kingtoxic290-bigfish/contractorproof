@@ -58,7 +58,7 @@ export function ProcurementPage() {
           <div className="space-y-2">
             <input className="w-full rounded border px-2 py-1" placeholder="Supplier name" value={form.supplierName} onChange={e=>setForm({...form,supplierName:e.target.value})} />
             <input className="w-full rounded border px-2 py-1" placeholder="Notes" value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})} />
-            {(hasRole("CONTRACTOR","CLIENT","ADMIN")) && <button className="rounded bg-[#0f3d3a] px-2 py-1 text-white" onClick={createReq}>Create</button>}
+            {(hasRole("CONTRACTOR","CLIENT","ADMIN")) && <button className="rounded bg-ms-primary px-2 py-1 text-white" onClick={createReq}>Create</button>}
           </div>
           <div className="mt-4">
             <h4 className="mb-1 font-medium">Add Quotation</h4>
@@ -66,7 +66,7 @@ export function ProcurementPage() {
               <select className="w-full rounded border px-2 py-1" value={qForm.requestId} onChange={e=>setQForm({...qForm,requestId:e.target.value})}><option value="">Select request</option>{requests.map((r:any)=>(<option key={r.id} value={r.id}>{r.id}</option>))}</select>
               <input className="w-full rounded border px-2 py-1" placeholder="Supplier" value={qForm.supplierName} onChange={e=>setQForm({...qForm,supplierName:e.target.value})} />
               <input className="w-full rounded border px-2 py-1" type="number" placeholder="AmountMinor" value={qForm.quotedAmountMinor} onChange={e=>setQForm({...qForm,quotedAmountMinor:Number(e.target.value)})} />
-              {(hasRole("CONTRACTOR","CLIENT","ADMIN")) && <button className="rounded bg-[#0f3d3a] px-2 py-1 text-white" onClick={addQ}>Add Quotation</button>}
+              {(hasRole("CONTRACTOR","CLIENT","ADMIN")) && <button className="rounded bg-ms-primary px-2 py-1 text-white" onClick={addQ}>Add Quotation</button>}
             </div>
           </div>
         </Card>

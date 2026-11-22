@@ -1,6 +1,7 @@
 import { Card } from "../../../components/ui/Card";
 import { Field, FieldGrid } from "../../../components/ui/Field";
 import { formatDateTime } from "../../../utils/format";
+import { useTranslation } from "react-i18next";
 import type { PublicContractor } from "../types";
 
 /**
@@ -22,25 +23,26 @@ export function ContractorSummary({
   contractor: PublicContractor;
   actions?: React.ReactNode;
 }) {
+  const { t } = useTranslation();
   const lastVerified = formatDateTime(contractor.crbLastVerifiedAt);
 
   return (
     <Card>
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">ContractorProof record</p>
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">{t("contractors.recordLabel")}</p>
       <h3 className="break-words font-serif text-3xl font-semibold leading-snug text-stone-900">
         {contractor.legalName}
       </h3>
       <FieldGrid className="mt-4 border-t border-stone-200 pt-4">
-        <Field label="CRB Registration Number" mono>
-          {contractor.crbRegistrationNumber ?? "Not provided"}
+        <Field label={t("contractors.crbRegistrationNumber")} mono>
+          {contractor.crbRegistrationNumber ?? t("contractors.notProvided")}
         </Field>
-        <Field label="Recorded CRB status">
-          {contractor.crbStatus ?? "Not checked"}
+        <Field label={t("contractors.recordedCrbStatus")}>
+          {contractor.crbStatus ?? t("contractors.notChecked")}
         </Field>
-        <Field label="Category">{contractor.crbCategory ?? "Not provided"}</Field>
-        <Field label="Contractor type">{contractor.crbType ?? "Not provided"}</Field>
-        <Field label="Class">{contractor.crbClass ?? "Not provided"}</Field>
-        {lastVerified ? <Field label="CRB last verified">{lastVerified}</Field> : null}
+        <Field label={t("contractors.category")}>{contractor.crbCategory ?? t("contractors.notProvided")}</Field>
+        <Field label={t("contractors.contractorType")}>{contractor.crbType ?? t("contractors.notProvided")}</Field>
+        <Field label={t("contractors.class")}>{contractor.crbClass ?? t("contractors.notProvided")}</Field>
+        {lastVerified ? <Field label={t("contractors.crbLastVerified")}>{lastVerified}</Field> : null}
       </FieldGrid>
       {actions ? <div className="mt-4 flex flex-wrap gap-3">{actions}</div> : null}
     </Card>

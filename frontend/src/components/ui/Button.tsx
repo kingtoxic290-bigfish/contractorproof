@@ -20,9 +20,9 @@ export function Button({
     <button
       type={type}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-md font-semibold transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f3d3a] disabled:cursor-not-allowed disabled:opacity-60",
+        "inline-flex items-center justify-center gap-2 rounded-md font-semibold transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ms-primary)] disabled:cursor-not-allowed disabled:opacity-60",
         size === "md" ? "h-9 px-3.5 text-sm" : "h-8 px-2.5 text-xs",
-        variant === "primary" && "bg-[#0f3d3a] text-white hover:bg-[#0d3331]",
+        variant === "primary" && "bg-ms-primary text-white hover:bg-[#0d3331]",
         variant === "secondary" && "border border-stone-300 bg-white text-stone-800 hover:bg-stone-50",
         variant === "ghost" && "text-stone-700 hover:bg-stone-100",
         className,
