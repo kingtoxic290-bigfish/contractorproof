@@ -59,7 +59,7 @@ Privileged roles (`ADMIN`, `AUDITOR`, `CONSULTANT_ENGINEER`, `PROCUREMENT_OFFICE
 1. `authenticate` — JWT, user still exists
 2. `authorize(...roles)` — role allow-list
 3. Ownership / resource check — contractor owns project; project members; auditors read-only as specified
-4. Extra gates — `assertCanAttest` on attest; public verify is the exception (no JWT)
+4. Extra gates — `assertCanAttest` on attest. Anonymous public verify was removed in B1; every verification route now requires a JWT.
 
 Existing 501 stubs only call `authenticate` (blockchain list also uses `authorize`). That is insufficient for implementation. Agent 2 must not ship domain writes with authenticate-only.
 

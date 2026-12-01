@@ -13,7 +13,6 @@
     "createAccount": "Unda akaunti",
     "needAccount": "Unahitaji akaunti?",
     "alreadyHaveAccount": "Tayari una akaunti?",
-    "publicVerification": "Uthibitisho wa umma",
     "skipToContent": "Ruka hadi maudhui"
   },
   "navigation": {
@@ -83,7 +82,6 @@
       "passwordRequired": "Ingiza nenosiri lako.",
       "passwordMinLength": "Tumia nenosiri la angalau sifa 8."
     },
-    "independentCheck": "Uthibitisho wa ushahidi wa kujitegemea:",
     "accessBasedOnRole": "Ufikiaji unategemea wajibu wa kitaalamu uliorekodiwa kwa akaunti yako. Rekodi zinatoa huduma."
   },
   "dashboard": {

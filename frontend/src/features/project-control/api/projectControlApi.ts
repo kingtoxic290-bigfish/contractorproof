@@ -48,6 +48,15 @@ export interface ProjectControlSummary {
     exceptionCount: number;
     incompleteCalculationExceptions: number;
   };
+  exceptions: Array<{
+    code: string;
+    severity: string;
+    message: string;
+    incomplete: boolean;
+    boqItemId: string | null;
+    activityId: string | null;
+    projectId: string;
+  }>;
   privacy: {
     internal: boolean;
     role: string;

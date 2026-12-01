@@ -1,5 +1,6 @@
 import { clearSessionToken, readSessionToken } from "../../utils/session";
 import { ApiError } from "./errors";
+import { authApi } from "./auth";
 
 const API_ORIGIN = import.meta.env.VITE_API_ORIGIN ?? "http://localhost:4000";
 export const API_BASE_URL = `${API_ORIGIN}/api/v1`;
@@ -7,15 +8,34 @@ export const API_BASE_URL = `${API_ORIGIN}/api/v1`;
 type UnauthorizedListener = () => void;
 
 let unauthorizedListener: UnauthorizedListener | null = null;
+let csrfToken: string | null = null;
 
 export function onUnauthorized(listener: UnauthorizedListener | null): void {
   unauthorizedListener = listener;
 }
 
-type RequestOptions = Omit<RequestInit, "body"> & {
-  body?: unknown;
+export function setCsrfToken(token: string | null): void {
+  csrfToken = token;
+}
+
+interface ApiRequestOptions {
+  /** Skip redirect to login on 401, useful for endpoints that handle auth themselves */
   skipAuthRedirect?: boolean;
-};
+  /** Request body - will be JSON stringified unless it's FormData or already a BodyInit */
+  body?: BodyInit | Record<string, unknown> | null;
+  /** Standard fetch options */
+  method?: string;
+  headers?: HeadersInit;
+  cache?: RequestCache;
+  credentials?: RequestCredentials;
+  redirect?: RequestRedirect;
+  referrer?: string;
+  referrerPolicy?: ReferrerPolicy;
+  integrity?: string;
+  keepalive?: boolean;
+  signal?: AbortSignal;
+  mode?: RequestMode;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -44,36 +64,70 @@ function errorFromBody(
   return { message: fallback, resource };
 }
 
-export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+let refreshing: Promise<string | null> | null = null;
+
+async function refreshAccessToken(): Promise<string | null> {
+  if (refreshing) return refreshing;
+  refreshing = (async () => {
+    try {
+      const result = await authApi.refresh();
+      return result.token;
+    } catch {
+      return null;
+    } finally {
+      refreshing = null;
+    }
+  })();
+  return refreshing;
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: ApiRequestOptions = {},
+): Promise<T> {
   const headers = new Headers(options.headers);
   const token = readSessionToken();
 
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);
   }
-  if (options.body !== undefined && !(options.body instanceof FormData)) {
-    headers.set("Content-Type", "application/json");
+  if (csrfToken) {
+    headers.set("X-CSRF-Token", csrfToken);
   }
 
   const { skipAuthRedirect, body, ...init } = options;
 
-  // Responses are authenticated, per-user and mutable, so the HTTP cache must
-  // not be used. Without this the browser revalidates with If-None-Match and
-  // Express (ETag on by default) answers 304 Not Modified, which carries no
-  // body and therefore cannot satisfy the { data, meta } envelope this client
-  // must preserve. Only bodyless requests opt out; mutations are untouched.
+  // Determine if body needs JSON stringification
+  const isJsonBody = body !== undefined && !(body instanceof FormData) && !(body instanceof URLSearchParams) && !(body instanceof Blob) && !(body instanceof ArrayBuffer) && !(body instanceof ReadableStream) && !ArrayBuffer.isView(body);
+  if (isJsonBody) {
+    headers.set("Content-Type", "application/json");
+  }
+
   const cache = body === undefined ? "no-store" : init.cache;
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers,
     cache,
+    credentials: "include",
     body:
-      body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
+      body === undefined
+        ? undefined
+        : body instanceof FormData
+        ? body
+        : body instanceof URLSearchParams
+        ? body
+        : body instanceof Blob
+        ? body
+        : body instanceof ArrayBuffer
+        ? body
+        : body instanceof ReadableStream
+        ? body
+        : ArrayBuffer.isView(body)
+        ? body
+        : JSON.stringify(body),
   });
 
-  // A 304 is a cache revalidation result, not an API error and not a payload.
-  // It must never be parsed as an empty envelope.
   if (response.status === 304) {
     throw new ApiError(
       304,
@@ -81,10 +135,60 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     );
   }
 
+  if (response.status === 401 && !skipAuthRedirect) {
+    const newToken = await refreshAccessToken();
+    if (newToken) {
+      headers.set("Authorization", `Bearer ${newToken}`);
+      if (csrfToken) {
+        headers.set("X-CSRF-Token", csrfToken);
+      }
+      const retry = await fetch(`${API_BASE_URL}${path}`, {
+        ...init,
+        headers,
+        cache,
+        credentials: "include",
+        body:
+          body === undefined
+            ? undefined
+            : body instanceof FormData
+            ? body
+            : body instanceof URLSearchParams
+            ? body
+            : body instanceof Blob
+            ? body
+            : body instanceof ArrayBuffer
+            ? body
+            : body instanceof ReadableStream
+            ? body
+            : ArrayBuffer.isView(body)
+            ? body
+            : JSON.stringify(body),
+      });
+      if (retry.status === 401) {
+        clearSessionToken();
+        setCsrfToken(null);
+        unauthorizedListener?.();
+        const payload = await retry.json().catch(() => ({}));
+        const error = errorFromBody(payload, retry.statusText);
+        throw new ApiError(retry.status, error.message, error.resource, error.code);
+      }
+      const payload = await retry.json().catch(() => ({}));
+      return payload as T;
+    }
+
+    clearSessionToken();
+    setCsrfToken(null);
+    unauthorizedListener?.();
+    const payload = await response.json().catch(() => ({}));
+    const error = errorFromBody(payload, response.statusText);
+    throw new ApiError(response.status, error.message, error.resource, error.code);
+  }
+
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     if (response.status === 401 && !skipAuthRedirect) {
       clearSessionToken();
+      setCsrfToken(null);
       unauthorizedListener?.();
     }
     const error = errorFromBody(payload, response.statusText);
@@ -100,15 +204,20 @@ export async function apiRequestBlob(path: string): Promise<Blob> {
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);
   }
+  if (csrfToken) {
+    headers.set("X-CSRF-Token", csrfToken);
+  }
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
     headers,
     cache: "no-store",
+    credentials: "include",
   });
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}));
     if (response.status === 401) {
       clearSessionToken();
+      setCsrfToken(null);
       unauthorizedListener?.();
     }
     const error = errorFromBody(payload, response.statusText);

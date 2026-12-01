@@ -5,6 +5,7 @@ import { apiRequest } from "./client";
 type AuthResponse = {
   token: string;
   user: PublicUser;
+  csrfToken: string;
 };
 
 function normalizeUser(user: PublicUser): PublicUser {
@@ -21,7 +22,7 @@ export const authApi = {
       body: input,
       skipAuthRedirect: true,
     });
-    return { token: result.token, user: normalizeUser(result.user) };
+    return { token: result.token, user: normalizeUser(result.user), csrfToken: result.csrfToken };
   },
 
   async register(input: {
@@ -35,11 +36,24 @@ export const authApi = {
       body: input,
       skipAuthRedirect: true,
     });
-    return { token: result.token, user: normalizeUser(result.user) };
+    return { token: result.token, user: normalizeUser(result.user), csrfToken: result.csrfToken };
   },
 
   async me(): Promise<PublicUser> {
     const result = await apiRequest<{ user: PublicUser }>("/auth/me");
     return normalizeUser(result.user);
+  },
+
+  async refresh(): Promise<{ token: string; csrfToken: string }> {
+    const result = await apiRequest<{ token: string; csrfToken: string }>("/auth/refresh", {
+      method: "POST",
+    });
+    return { token: result.token, csrfToken: result.csrfToken };
+  },
+
+  async logout(): Promise<void> {
+    await apiRequest<void>("/auth/logout", {
+      method: "POST",
+    });
   },
 };

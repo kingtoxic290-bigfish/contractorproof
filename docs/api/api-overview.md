@@ -30,7 +30,7 @@ Decision: [ADR-0004](../architecture/adr/ADR-0004-api-versioning.md)
 | Corrections | `/api/v1/corrections` | 200 / 201 | Authenticated project access; append-only lifecycle |
 | Variations | `/api/v1/variations` | 501 | After evidence |
 | Audit | `/api/v1/audit` | Missing | After writes exist |
-| Public verify | `/api/v1/public/verify` | GET scaffold, POST compare | Agent 7 owns Passport presentation |
+| Public verify | `/api/v1/public/verify` | Removed (B1) | Anonymous verification unavailable; use `/api/v1/verification` |
 | Integrations | `/api/v1/integrations/crb/:id`, `/nest/:id` | Working mocks | Keep labeled synthetic |
 | Blockchain admin | `/api/v1/blockchain` | 501, ADMIN/AUDITOR | Optional read of events |
 

@@ -13,7 +13,6 @@
     "createAccount": "Create an account",
     "needAccount": "Need an account?",
     "alreadyHaveAccount": "Already have an account?",
-    "publicVerification": "Public verification",
     "skipToContent": "Skip to main content",
     "pageNotFound": "Page not found",
     "pageNotFoundDescription": "The address you requested does not correspond to a page in MjengoSmart.",
@@ -35,7 +34,6 @@
       "milestoneReview": "Review Milestone",
       "passports": "Project Passports",
       "passportDetail": "Project Passport",
-      "publicVerification": "Public Verification",
       "signIn": "Sign In",
       "createAccount": "Create Account",
       "forgotPassword": "Forgot Password",
@@ -185,10 +183,6 @@
     "contractorsReceiveAssignedProjects": "Contractors receive assigned projects, document project execution and build a verifiable history of completed work.",
     "workArrivesAsAssignedProject": "Work arrives as an assigned project, not an invitation to create one",
     "evidenceRecordedAgainstMilestone": "Evidence is recorded against the milestone it belongs to",
-    "publicCheck": "Public check",
-    "verifyAProof": "Verify a Proof",
-    "verifyRecordedProofWithoutOpening": "Verify a recorded proof without opening confidential project documents.",
-    "anyoneHoldingRecordedProof": "Anyone holding a recorded proof can check it against the anchored cryptographic proof. The document itself is never published to do this.",
     "verificationReference": "Verification reference",
     "status": "Status",
     "proof": "Proof",
@@ -213,7 +207,6 @@
       "passwordRequired": "Enter your password.",
       "passwordMinLength": "Use a password of at least 8 characters."
     },
-    "independentCheck": "Independent evidence check:",
     "accessBasedOnRole": "Access is based on the professional role recorded for your account. Records are supplied by the service."
   },
   "dashboard": {
@@ -299,7 +292,6 @@
     "attestationPending": "Awaiting the authorized reviewer decision.",
     "unknownProject": "Unknown project",
     "statusUnknown": "Status is not currently available.",
-    "publicVerificationDescription": "Check a file against evidence recorded by MjengoSmart. This service is open and requires no account.",
     "howThisWorks": "How this works",
     "verificationTitle": "MjengoSmart Verification",
     "verificationDescription": "Supply the reference for the recorded evidence and the file you want to compare.",
@@ -321,7 +313,6 @@
       "UNAVAILABLE": "The authoritative record is not available for verification."
     },
     "verificationResult": "Verification result",
-    "publicVerificationResultDescription": "This result concerns the submitted file and the evidence recorded by MjengoSmart.",
     "verificationState": "Verification state",
     "evidenceVersionReference": "Evidence version reference",
     "blockchainProof": "Blockchain proof",

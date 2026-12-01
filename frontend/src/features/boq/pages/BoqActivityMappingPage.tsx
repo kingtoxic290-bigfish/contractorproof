@@ -63,6 +63,23 @@ export function BoqActivityMappingPage() {
 
   const canManage = hasRole("ADMIN") || hasRole("CLIENT");
 
+  const getProgrammeName = (programmeId: string | null | undefined): string => {
+    if (!programmeId || !programme) return "—";
+    return programme.id === programmeId ? programme.name : "—";
+  };
+
+  const getActivityName = (activityId: string | null | undefined): string => {
+    if (!activityId || !programme) return "—";
+    const activity = programme.activities.find((a) => a.id === activityId);
+    return activity?.name || "—";
+  };
+
+  const getBoqItemDetails = (boqItemId: string | null | undefined): { description: string; unit: string } | null => {
+    if (!boqItemId || !selectedBoq?.BoqItem) return null;
+    const item = selectedBoq.BoqItem.find((i) => i.id === boqItemId);
+    return item ? { description: item.description, unit: item.unit } : null;
+  };
+
   const loadBoqs = useCallback(async () => {
     if (!projectId) return;
     setLoading(true);
@@ -88,7 +105,7 @@ export function BoqActivityMappingPage() {
     setSelectedItem(null);
     setMappings([]);
     try {
-      const res = (await getBoq(boqId)) as ApiResponse;
+      const res = await getBoq(boqId);
       const full = (res.data as { boq?: Boq })?.boq || null;
       setSelectedBoq(full);
     } catch (e: unknown) {
@@ -157,6 +174,8 @@ export function BoqActivityMappingPage() {
       boqItemId: selectedItem.id,
       programmeId: programme.id,
       activityId: selectedActivityId,
+      baselineId: null,
+      revisionId: null,
       plannedQuantity: qty,
       plannedRateMinor: null,
     };
@@ -185,7 +204,7 @@ export function BoqActivityMappingPage() {
     setSupersedingId(mappingId);
     setError(null);
     try {
-      await supersedeBoqActivityMapping(mappingId, { plannedQuantity: qty, plannedRateMinor: null });
+      await supersedeBoqActivityMapping(mappingId, { plannedQuantity: qty, plannedRateMinor: null, baselineId: null, revisionId: null });
       setSuccess("Mapping superseded successfully.");
       setSupersedeQty((prev) => { const next = { ...prev }; delete next[mappingId]; return next; });
       if (selectedBoq) await loadMappingsForBoq();
@@ -433,45 +452,48 @@ export function BoqActivityMappingPage() {
                 ) : (
                   <DataTable
                     headers={["Item", "Programme / Activity", "Qty", "Unit", "Status", "Baseline / Revision", "Actions"]}
-                    rows={mappings.map((m) => [
-                      <span key="item">{m.boqItem.description}</span>,
-                          <span key="prog-act">{`${m.programme.name} / ${m.activity.name}`}</span>,
-                      <span key="qty" className="text-right">{formatQty(m.plannedQuantity)}</span>,
-                      <span key="unit">{m.boqItem.unit}</span>,
-                      <span key="status">
-                        <span className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.06em] ${statusTone(m.status).bg} ${statusTone(m.status).text} ${statusTone(m.status).border}`}>
-                          {m.status}
-                        </span>
-                      </span>,
-                      <span key="baseline-revision" className="text-xs text-stone-600">
-                        {m.baselineId ? `Baseline: ${m.baselineId.slice(0,8)}` : "—"}{m.revisionId ? ` / Rev: ${m.revisionId.slice(0,8)}` : ""}
-                      </span>,
-                      <span key="actions">
-                        {canManage && m.status === "ACTIVE" ? (
-                          <div className="flex items-center gap-2">
-                            <input
-                              className="w-24 rounded border px-2 py-1 text-sm"
-                              type="number"
-                              step="any"
-                              min="0"
-                              value={supersedeQty[m.id] || ""}
-                              onChange={(evt) => setSupersedeQty((prev) => ({ ...prev, [m.id]: evt.target.value }))}
-                              placeholder="New qty"
-                            />
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              disabled={supersedingId === m.id || !supersedeQty[m.id]}
-                              onClick={() => supersedeMapping(m.id)}
-                            >
-                              Supersede
-                            </Button>
-                          </div>
-                        ) : (
-                          <span className="text-xs text-stone-500">{m.status}</span>
-                        )}
-                      </span>,
-                    ])}
+                    rows={mappings.map((m) => {
+                      const boqItemDetails = getBoqItemDetails(m.boqItemId);
+                      return [
+                        <span key="item">{boqItemDetails?.description || "—"}</span>,
+                        <span key="prog-act">{`${getProgrammeName(m.programmeId)} / ${getActivityName(m.activityId)}`}</span>,
+                        <span key="qty" className="text-right">{formatQty(m.plannedQuantity)}</span>,
+                        <span key="unit">{boqItemDetails?.unit || "—"}</span>,
+                        <span key="status">
+                          <span className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.06em] ${statusTone(m.status).bg} ${statusTone(m.status).text} ${statusTone(m.status).border}`}>
+                            {m.status}
+                          </span>
+                        </span>,
+                        <span key="baseline-revision" className="text-xs text-stone-600">
+                          {m.baselineId ? `Baseline: ${m.baselineId.slice(0,8)}` : "—"}{m.revisionId ? ` / Rev: ${m.revisionId.slice(0,8)}` : ""}
+                        </span>,
+                        <span key="actions">
+                          {canManage && m.status === "ACTIVE" ? (
+                            <div className="flex items-center gap-2">
+                              <input
+                                className="w-24 rounded border px-2 py-1 text-sm"
+                                type="number"
+                                step="any"
+                                min="0"
+                                value={supersedeQty[m.id] || ""}
+                                onChange={(evt) => setSupersedeQty((prev) => ({ ...prev, [m.id]: evt.target.value }))}
+                                placeholder="New qty"
+                              />
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                disabled={supersedingId === m.id || !supersedeQty[m.id]}
+                                onClick={() => supersedeMapping(m.id)}
+                              >
+                                Supersede
+                              </Button>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-stone-500">{m.status}</span>
+                          )}
+                        </span>,
+                      ];
+                    })}
                     emptyMessage="No mappings found."
                   />
                 )}

@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 import { AppShell } from "../components/layout/AppShell";
 import { PublicLayout } from "../components/layout/PublicLayout";
 import { GuestRoute } from "../features/auth/GuestRoute";
@@ -32,8 +32,9 @@ import { LandingPage } from "../pages/LandingPage";
 import { LoginPage } from "../pages/LoginPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { PlaceholderPage } from "../pages/PlaceholderPage";
-import { PublicVerificationPage } from "../pages/PublicVerificationPage";
 import { UnauthorizedPage } from "../pages/UnauthorizedPage";
+
+import { ProjectControlDashboardPage } from "../features/project-control/pages/ProjectControlDashboardPage";
 
 export function AppRouter() {
   return (
@@ -48,8 +49,6 @@ export function AppRouter() {
             </GuestRoute>
           }
         />
-        <Route path="/verify" element={<PublicVerificationPage />} />
-        <Route path="/public/verify" element={<Navigate to="/verify" replace />} />
         <Route path="/unauthorized" element={<UnauthorizedPage />} />
         <Route path="/invitations/:token" element={<InvitationPage />} />
         <Route path="*" element={<NotFoundPage />} />
@@ -89,6 +88,14 @@ export function AppRouter() {
           element={
             <RoleGate allow={["CLIENT", "ADMIN"]}>
               <ProjectCreatePage />
+            </RoleGate>
+          }
+        />
+        <Route
+          path="/projects/:projectId/project-control"
+          element={
+            <RoleGate allow={["ADMIN", "AUDITOR", "CONSULTANT_ENGINEER", "CONTRACTOR", "CLIENT"]}>
+              <ProjectControlDashboardPage />
             </RoleGate>
           }
         />

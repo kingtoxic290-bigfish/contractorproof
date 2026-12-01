@@ -29,7 +29,7 @@ import "./landing-page.css";
  * Verification results are the four factual states the system records.
  *
  * Every outbound link points at a route this application already serves:
- * `/login`, `/verify`, and `/contractors` (the existing CRB discovery screen).
+ * `/login` and `/contractors` (the existing CRB discovery screen).
  * No landing-page behaviour calls an endpoint that the application does not
  * already use.
  */
@@ -670,18 +670,6 @@ export function LandingPage() {
                 </dl>
               </figure>
 
-              <div className="lp-split-copy">
-                <SectionHeading eyebrow={t("landing.publicCheck")} title={t("landing.verifyAProof")}>
-                  {t("landing.verifyRecordedProofWithoutOpening")}
-                </SectionHeading>
-                <p>
-                  {t("landing.anyoneHoldingRecordedProof")}
-                </p>
-                <Link className="lp-btn lp-btn-outline" to="/verify">
-                  {t("landing.verifyAProof")}
-                  <ArrowRight aria-hidden="true" />
-                </Link>
-              </div>
             </div>
           </div>
         </section>
@@ -720,7 +708,6 @@ export function LandingPage() {
             <a href="#how-it-works" onClick={closeMenu}>
               {t("landing.howItWorks")}
             </a>
-            <Link to="/verify">{t("landing.verification")}</Link>
             <Link to="/login">{t("common.signIn")}</Link>
           </nav>
         </div>

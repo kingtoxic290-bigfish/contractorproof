@@ -60,8 +60,12 @@ Base path: `/api/v1`. Frontend origin env: `VITE_API_ORIGIN`.
 | POST | `/api/v1/variations/:variationId/resolve` | JWT (ADMIN, AUDITOR, PROCUREMENT_OFFICER) | Working |
 | GET | `/api/v1/blockchain` | JWT | Authorized proof history |
 | POST | `/api/v1/blockchain/:eventId/reconcile` | JWT | Receipt-only reconciliation |
-| GET | `/api/v1/public/verify` | No | Public verification usage and state explanation |
-| POST | `/api/v1/public/verify` | No | Public file comparison against confirmed verification proof |
+
+> **Removed (B1):** the unauthenticated `GET`/`POST /api/v1/public/verify` endpoints
+> and the public `/verify` pages no longer exist. Anonymous verification is not
+> available. Use the authenticated `POST /api/v1/verification` endpoint instead.
+> Historical `Verification.source = PUBLIC` records are preserved and remain
+> readable through authenticated internal verification history.
 
 ## Contractors
 

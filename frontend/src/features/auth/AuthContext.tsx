@@ -8,7 +8,7 @@ import {
 } from "react";
 import { authApi } from "../../services/api/auth";
 import { ApiError } from "../../services/api/errors";
-import { onUnauthorized } from "../../services/api/client";
+import { onUnauthorized, setCsrfToken } from "../../services/api/client";
 import type { AuthStatus, PublicUser } from "../../types/auth";
 import type { Role } from "../../types/roles";
 import { clearSessionToken, hasSessionToken, writeSessionToken } from "../../utils/session";
@@ -40,6 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const expireSession = useCallback((nextStatus: AuthStatus, nextMessage: string) => {
     clearSessionToken();
+    setCsrfToken(null);
     setUser(null);
     setStatus(nextStatus);
     setMessage(nextMessage);
@@ -60,8 +61,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStatus("AUTHENTICATED");
     } catch (error) {
       if (error instanceof ApiError && error.isUnauthorized) {
-        expireSession("SESSION_EXPIRED", "Your session has expired. Please sign in again.");
-        return;
+        try {
+          const refreshed = await authApi.refresh();
+          writeSessionToken(refreshed.token);
+          setCsrfToken(refreshed.csrfToken);
+          const current = await authApi.me();
+          setUser(current);
+          setStatus("AUTHENTICATED");
+          return;
+        } catch {
+          expireSession("SESSION_EXPIRED", "Your session has expired. Please sign in again.");
+          return;
+        }
       }
       setStatus("AUTH_ERROR");
       setMessage("We couldn't restore your session. Please try again.");
@@ -85,10 +96,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const result = await authApi.login(input);
       writeSessionToken(result.token);
+      setCsrfToken(result.csrfToken);
       setUser(result.user);
       setStatus("AUTHENTICATED");
     } catch (error) {
       clearSessionToken();
+      setCsrfToken(null);
       setUser(null);
       if (error instanceof ApiError && error.isUnauthorized) {
         setStatus("UNAUTHORIZED");
@@ -108,10 +121,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const result = await authApi.register(input);
         writeSessionToken(result.token);
+        setCsrfToken(result.csrfToken);
         setUser(result.user);
         setStatus("AUTHENTICATED");
       } catch (error) {
         clearSessionToken();
+        setCsrfToken(null);
         setUser(null);
         setStatus("AUTH_ERROR");
         setMessage(
@@ -126,7 +141,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(() => {
+    void authApi.logout().catch(() => {
+      // Logout is best-effort; clear local state regardless.
+    });
     clearSessionToken();
+    setCsrfToken(null);
     setUser(null);
     setStatus("LOGGED_OUT");
     setMessage(null);

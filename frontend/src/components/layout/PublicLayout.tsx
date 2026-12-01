@@ -1,5 +1,5 @@
 import { ShieldCheck } from "lucide-react";
-import { Link, Outlet } from "react-router-dom";
+import { Outlet } from "react-router-dom";
 import { PageContainer } from "../ui/PageContainer";
 
 export function PublicLayout() {
@@ -18,12 +18,6 @@ export function PublicLayout() {
               </p>
             </div>
           </div>
-          <Link
-            to="/verify"
-            className="text-sm font-medium text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
-          >
-            Public verification
-          </Link>
         </PageContainer>
       </header>
       <PageContainer className="max-w-4xl py-8">

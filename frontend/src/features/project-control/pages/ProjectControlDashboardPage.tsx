@@ -1,9 +1,9 @@
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { PageHeader } from "../../../components/ui/PageHeader";
 import { Card } from "../../../components/ui/Card";
 import { DataTable } from "../../../components/ui/DataTable";
-import { Field, FieldGrid } from "../../../components/ui/Field";
+import { Field } from "../../../components/ui/Field";
 import { Button } from "../../../components/ui/Button";
 import { LoadingState } from "../../../components/feedback/LoadingState";
 import { ErrorState } from "../../../components/feedback/ErrorState";
@@ -11,7 +11,7 @@ import { PageContainer } from "../../../components/ui/PageContainer";
 import { useAuth } from "../../../hooks/useAuth";
 import { projectControlApi, type ProjectControlSummary, type BoqItemDrilldown, type ActivityDrilldown } from "../api/projectControlApi";
 import { formatDate } from "../../../utils/format";
-import { t } from "i18next";
+import { useTranslation } from "react-i18next";
 
 function moneyMinor(v: number | null | undefined, internal: boolean, currency = "TZS"): string {
   if (!internal) return "Withheld";
@@ -64,12 +64,10 @@ function formatQty(v: number | null | undefined): string {
 }
 
 export function ProjectControlDashboardPage() {
+  const { t } = useTranslation();
   const { projectId } = useParams();
   const [search, setSearch] = useSearchParams();
-  const { hasRole } = useAuth();
-
-  const isClient = hasRole("CLIENT");
-  const isInternal = hasRole("ADMIN", "AUDITOR", "CONSULTANT_ENGINEER") || hasRole("CONTRACTOR");
+  useAuth();
 
   const [summary, setSummary] = useState<ProjectControlSummary | null>(null);
   const [boqDrilldown, setBoqDrilldown] = useState<BoqItemDrilldown | null>(null);
@@ -97,8 +95,8 @@ export function ProjectControlDashboardPage() {
         programmeId: programmeId || undefined,
       });
       setSummary(data);
-    } catch (e: any) {
-      setError(String(e?.message || e));
+    } catch (e: unknown) {
+      setError(String(e instanceof Error ? e.message : e));
     } finally {
       setLoading(false);
     }
@@ -119,8 +117,8 @@ export function ProjectControlDashboardPage() {
       setSelectedBoqItemId(boqItemId);
       setSelectedActivityId(null);
       setActivityDrilldown(null);
-    } catch (e: any) {
-      setError(String(e?.message || e));
+    } catch (e: unknown) {
+      setError(String(e instanceof Error ? e.message : e));
     } finally {
       setDrilldownLoading(false);
     }
@@ -141,8 +139,8 @@ export function ProjectControlDashboardPage() {
       setSelectedActivityId(activityId);
       setSelectedBoqItemId(null);
       setBoqDrilldown(null);
-    } catch (e: any) {
-      setError(String(e?.message || e));
+    } catch (e: unknown) {
+      setError(String(e instanceof Error ? e.message : e));
     } finally {
       setDrilldownLoading(false);
     }
@@ -176,7 +174,7 @@ export function ProjectControlDashboardPage() {
   if (error) {
     return (
       <PageContainer>
-        <ErrorState message={error} onRetry={loadSummary} retryLabel={t("common.retry")} />
+        <ErrorState message={error} onRetry={loadSummary} />
       </PageContainer>
     );
   }
@@ -259,7 +257,7 @@ export function ProjectControlDashboardPage() {
               placeholder={t("projectControl.historicalControls.programmePlaceholder")}
             />
           </Field>
-          <Field>
+          <Field label={t("projectControl.historicalControls.actions")}>
             <Button variant="primary" onClick={loadSummary} disabled={loading}>
               {loading ? t("common.loading") : t("projectControl.historicalControls.refresh")}
             </Button>
@@ -315,9 +313,9 @@ export function ProjectControlDashboardPage() {
           {summary.reconciliation?.incomplete && <span className="ml-2 px-2 py-0.5 bg-amber-100 text-amber-800 rounded text-xs">{t("projectControl.sections.exceptions.incomplete")}</span>}
           <span className="ml-2 font-medium">{t("projectControl.sections.exceptions.incompleteCount")}:</span> {summary.reconciliation?.incompleteCalculationExceptions ?? 0}
         </div>
-        {(summary as any).exceptions?.length ? (
+        {summary.exceptions?.length ? (
           <div className="space-y-2">
-            {((summary as any).exceptions || []).map((exc: any, idx: number) => (
+            {(summary.exceptions || []).map((exc, idx) => (
               <div key={idx} className={`rounded border p-3 ${severityColor(exc.severity)}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex-1">
@@ -392,7 +390,6 @@ export function ProjectControlDashboardPage() {
           <li>{t("projectControl.sections.privacy.internalView", { internal: String(summary.privacy?.internal) })}</li>
           <li>{t("projectControl.sections.privacy.actualCostExposed", { exposed: String(summary.privacy?.exposesActualCost) })}</li>
           <li>{t("projectControl.sections.privacy.redactedFields", { fields: summary.privacy?.redactedFieldsForNonInternal?.join(", ") || "—" })}</li>
-          <li>{summary.privacy?.note || "—"}</li>
         </ul>
       </Card>
     </PageContainer>
@@ -410,7 +407,8 @@ function MetricCard({ label, value, tone, withheld }: { label: string; value: st
 }
 
 // BoqItemSelector component
-function BoqItemSelector({ projectId, summary, onSelect, loading, internal }: { projectId: string; summary: ProjectControlSummary; onSelect: (id: string) => void; loading: boolean; internal: boolean }) {
+function BoqItemSelector({ projectId }: { projectId: string; summary: ProjectControlSummary; onSelect: (id: string) => void; loading: boolean; internal: boolean }) {
+  const { t } = useTranslation();
   // We need to fetch BOQ items from the summary data
   // The summary doesn't include BOQ items list, so we'll need to fetch from a different endpoint
   // For now, show a message that drill-down requires selecting a BOQ item
@@ -427,6 +425,7 @@ function BoqItemSelector({ projectId, summary, onSelect, loading, internal }: { 
 
 // BoqDrilldownView component
 function BoqDrilldownView({ boqDrilldown, internal, projectId, onClose }: { boqDrilldown: BoqItemDrilldown; internal: boolean; projectId: string; onClose: () => void }) {
+  const { t } = useTranslation();
   const item = boqDrilldown.boqItem;
   return (
     <div className="space-y-6">
@@ -566,7 +565,8 @@ function BoqDrilldownView({ boqDrilldown, internal, projectId, onClose }: { boqD
 }
 
 // ActivitySelector component
-function ActivitySelector({ projectId, summary, onSelect, loading, internal }: { projectId: string; summary: ProjectControlSummary; onSelect: (id: string) => void; loading: boolean; internal: boolean }) {
+function ActivitySelector({ projectId }: { projectId: string; summary: ProjectControlSummary; onSelect: (id: string) => void; loading: boolean; internal: boolean }) {
+  const { t } = useTranslation();
   return (
     <div className="text-center py-8">
       <p className="text-stone-600 mb-4">{t("projectControl.sections.activityDrilldown.selectPrompt")}</p>
@@ -579,7 +579,8 @@ function ActivitySelector({ projectId, summary, onSelect, loading, internal }: {
 }
 
 // ActivityDrilldownView component
-function ActivityDrilldownView({ activityDrilldown, internal, projectId, onClose }: { activityDrilldown: ActivityDrilldown; internal: boolean; projectId: string; onClose: () => void }) {
+function ActivityDrilldownView({ activityDrilldown, internal, onClose }: { activityDrilldown: ActivityDrilldown; internal: boolean; projectId: string; onClose: () => void }) {
+  const { t } = useTranslation();
   const act = activityDrilldown.activity;
   return (
     <div className="space-y-6">

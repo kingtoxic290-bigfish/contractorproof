@@ -319,39 +319,17 @@ Never returned: signer/private key material, RPC configuration, provider interna
 
 ---
 
-## Public verification (implemented HTTP)
+## Public verification (removed)
 
-Agent 7 still owns Passport presentation. This POST is the unauthenticated compare adapter.
+The unauthenticated `GET`/`POST /api/v1/public/verify` endpoints were removed in B1.
+Anonymous public verification is no longer available and no alternative unauthenticated
+endpoint exposes evidence verification information.
 
-### GET `/api/v1/public/verify`
-
-Grandfathered scaffold JSON explaining MATCH.
-
-### POST `/api/v1/public/verify`
-
-Auth: none  
-multipart: `file` + `evidenceVersionId` or `evidenceId`  
-Calls the canonical `verificationService.comparePublic` hash path and requires a matching, confirmed `VERIFICATION` BlockchainEvent before returning MATCH or MISMATCH. A pending/unconfirmed event returns PENDING; an unknown reference, missing event, or inconsistent event hash returns UNAVAILABLE. Confirmation requires a transaction hash and positive block number. No hash-only lookup.
-
-```json
-{
-  "data": {
-    "verification": {
-      "status": "MATCH",
-      "evidenceVersionId": "uuid",
-      "meaning": "The submitted file matches the recorded fingerprint anchored by a confirmed verification proof.",
-      "blockchainProof": {
-        "confirmed": true,
-        "transactionHash": "0x...",
-        "blockNumber": 123
-      }
-    }
-  },
-  "meta": {}
-}
-```
-
-When proof is pending/unavailable, `blockchainProof` is `{ "confirmed": false }` and transaction details are omitted. Never returned: storage keys/paths, emails, requester identity, private comments, authorization data, secrets, stack traces, project/contractor records. Unknown references return UNAVAILABLE rather than revealing record existence.
+Verification is authenticated only via `POST /api/v1/verification` (JWT plus
+`VERIFY_INTERNAL` permission). Historical `Verification.source = PUBLIC` rows and
+confirmed `BlockchainEvent` anchors are preserved and remain readable through the
+authenticated verification history; no new anonymous PUBLIC verification rows are
+written.
 Do not add `GET /public/evidence/:id` or `GET /public/hash/:hash`.
 
 ---

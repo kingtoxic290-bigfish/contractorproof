@@ -1,5 +1,4 @@
 import { FormEvent, useId, useState } from "react";
-import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -197,15 +196,6 @@ export function LoginPage() {
         </button>
       </Card>
 
-      <p className="mt-5 text-sm text-stone-600">
-        {t("auth.independentCheck")}{" "}
-        <Link
-          className="font-semibold text-ms-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
-          to="/verify"
-        >
-          {t("common.publicVerification")}
-        </Link>
-      </p>
     </div>
   );
 }

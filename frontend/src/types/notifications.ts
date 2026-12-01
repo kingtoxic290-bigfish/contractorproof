@@ -17,6 +17,22 @@ export function isNotificationType(value: string): value is NotificationType {
   return (NOTIFICATION_TYPES as readonly string[]).includes(value);
 }
 
+export function getNotificationCategory(type: NotificationType): string {
+  if (type.startsWith("PROJECT_") || type.startsWith("INVITATION_")) {
+    return "Project";
+  }
+  if (type.startsWith("EVIDENCE_")) {
+    return "Evidence";
+  }
+  if (type.startsWith("MILESTONE_")) {
+    return "Milestone";
+  }
+  if (type.startsWith("ATTESTATION_")) {
+    return "Attestation";
+  }
+  return "General";
+}
+
 export type PublicNotification = {
   id: string;
   type: NotificationType;
@@ -27,6 +43,7 @@ export type PublicNotification = {
   projectId: string | null;
   milestoneId: string | null;
   evidenceId: string | null;
+  category?: string;
 };
 
 export type PublicNotificationRefs = {

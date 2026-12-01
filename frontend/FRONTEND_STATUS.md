@@ -51,7 +51,7 @@ Limitations: legacy projects have no client owner until explicitly assigned; rea
 
 **Status: COMPLETE WITH LIVE-DEMO LIMITATIONS**
 
-- The authenticated route sequence and API wiring were inspected across contractor, project, milestone, evidence, verification, proof, attestation, and Passport screens. Public `/verify` remains outside the authenticated shell and uses the public multipart verification endpoint.
+- The authenticated route sequence and API wiring were inspected across contractor, project, milestone, evidence, verification, proof, attestation, and Passport screens. The anonymous public `/verify` route was removed in B1; verification is authenticated only.
 - The complete frontend suite passed with 240/240 tests. It covers protected/public routing, login/error behavior, navigation, project and evidence context, SHA-256 rendering, canonical verification states, proof confirmation rules, attestation UI, Passport history, and public verification handling.
 - The prior duplicate “Create Project” test finding is legitimate: a CLIENT sees both the sidebar navigation link and the dashboard’s primary action. The test now deliberately asserts two valid links; no product link was removed.
 - A local PostgreSQL container is healthy. The Task 10 process could not keep backend/frontend development servers alive in this sandbox, and no enabled browser surface was available; no live browser journey, persistent-server API smoke, or real local-EVM transaction is claimed.
@@ -72,9 +72,9 @@ KNOWN LIMITATIONS:
 
 ## Task 9: Public Verification UI
 
-**Status: COMPLETE**
+**Status: SUPERSEDED — REMOVED IN B1**
 
-- The public `/verify` route remains outside the authenticated application shell (with `/public/verify` redirecting to it) and submits only to `POST /api/v1/public/verify`.
+- The public `/verify` and `/public/verify` routes, `PublicVerificationPage`, and `publicVerificationApi` were removed. Anonymous public verification is no longer available.
 - The form sends backend-required multipart fields: a non-empty `file` and at least one UUID reference (`evidenceId` and/or `evidenceVersionId`). No browser-side hashing, proof lookup, or verification decision is performed.
 - The UI strictly parses the public `{ data: { verification }, meta }` projection and permits only `MATCH`, `MISMATCH`, `PENDING`, and `UNAVAILABLE`. It displays the backend-supplied meaning and only the returned evidence-version reference.
 - Blockchain proof is `CONFIRMED` only when the public response provides a transaction hash and positive block number. Otherwise it is explicitly not confirmed; no explorer URL or private/internal metadata is exposed.

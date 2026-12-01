@@ -1,17 +1,17 @@
-const TOKEN_KEY = "contractorproof_token";
+let sessionToken: string | null = null;
 
 export function readSessionToken(): string | null {
-  return window.localStorage.getItem(TOKEN_KEY);
+  return sessionToken;
 }
 
 export function writeSessionToken(token: string): void {
-  window.localStorage.setItem(TOKEN_KEY, token);
+  sessionToken = token;
 }
 
 export function clearSessionToken(): void {
-  window.localStorage.removeItem(TOKEN_KEY);
+  sessionToken = null;
 }
 
 export function hasSessionToken(): boolean {
-  return Boolean(readSessionToken());
+  return Boolean(sessionToken);
 }

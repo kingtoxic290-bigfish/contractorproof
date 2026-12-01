@@ -12,7 +12,7 @@ All application APIs already sit under `/api/v1` except unversioned `GET /health
 
 - Application prefix remains `/api/v1/`.
 - Keep `GET /health` (and `/api/v1/health`) for liveness.
-- Canonical families: `/auth`, `/users`, `/contractors`, `/projects`, `/milestones`, `/evidence`, `/verification`, `/attestations`, `/passports`, `/disputes`, `/corrections`, `/variations`, `/audit`, `/public/verify`, `/health`. Nested `/projects/:projectId/milestones` remains the create/list path.
+- Canonical families: `/auth`, `/users`, `/contractors`, `/projects`, `/milestones`, `/evidence`, `/verification`, `/attestations`, `/passports`, `/disputes`, `/corrections`, `/variations`, `/audit`, `/health` (`/public/verify` was removed in B1). Nested `/projects/:projectId/milestones` remains the create/list path.
 - Existing stub `/api/v1/verifications` is retired when `/api/v1/verification` is implemented. Do not run both.
 - **New** domain endpoints use:
 

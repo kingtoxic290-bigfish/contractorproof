@@ -10,6 +10,7 @@ vi.mock("../services/api/auth", () => ({
     me: vi.fn(),
     login: vi.fn(),
     register: vi.fn(),
+    logout: vi.fn().mockResolvedValue(undefined),
   },
 }));
 

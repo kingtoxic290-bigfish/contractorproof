@@ -145,8 +145,11 @@ describe("public landing page", () => {
       expect(link).toHaveAttribute("href", "/login");
     }
 
-    // Public verification points at the existing public verification route.
-    expect(screen.getByRole("link", { name: /Verify a Proof/i })).toHaveAttribute("href", "/verify");
+    // The removed anonymous public verification route is not linked anywhere.
+    expect(screen.queryByRole("link", { name: /Verify a Proof/i })).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole("link").some((link) => link.getAttribute("href") === "/verify"),
+    ).toBe(false);
 
     // The passport entry point routes to the existing contractor discovery
     // screen rather than to a route that does not exist.

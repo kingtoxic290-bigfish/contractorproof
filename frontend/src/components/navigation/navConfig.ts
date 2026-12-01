@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Users,
 } from "lucide-react";
+import { useMemo } from "react";
 import type { Role } from "../../types/roles";
 
 export type NavItem = {
@@ -46,6 +47,24 @@ export const PAGE_TITLES: Record<string, string> = {
   "/forbidden": "Access denied",
 };
 
+export const PAGE_TITLE_KEYS: Record<string, string> = {
+  "/dashboard": "nav.dashboard",
+  "/contractors": "nav.contractors",
+  "/contractors/me/passport": "nav.contractorPassport",
+  "/projects": "nav.projects",
+  "/projects/new": "nav.createProject",
+  "/milestones": "nav.milestones",
+  "/evidence": "nav.evidence",
+  "/verification": "nav.verification",
+  "/passports": "nav.passports",
+  "/disputes": "nav.disputes",
+  "/corrections": "nav.corrections",
+  "/variations": "nav.variations",
+  "/audit": "nav.audit",
+  "/settings": "nav.settings",
+  "/forbidden": "nav.forbidden",
+};
+
 export function visibleNavItems(role: Role | undefined): NavItem[] {
   if (!role) {
     return [];
@@ -64,4 +83,16 @@ export function pageTitle(pathname: string): string {
   }
   const match = Object.keys(PAGE_TITLES).find((key) => pathname.startsWith(`${key}/`));
   return match ? PAGE_TITLES[match] : "common.appName";
+}
+
+export function pageTitleKey(pathname: string): string {
+  if (PAGE_TITLE_KEYS[pathname]) {
+    return PAGE_TITLE_KEYS[pathname];
+  }
+  const match = Object.keys(PAGE_TITLE_KEYS).find((key) => pathname.startsWith(`${key}/`));
+  return match ? PAGE_TITLE_KEYS[match] : "common.appName";
+}
+
+export function usePageTitle(pathname: string): string {
+  return useMemo(() => pageTitle(pathname), [pathname]);
 }

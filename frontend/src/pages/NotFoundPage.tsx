@@ -39,12 +39,6 @@ export function NotFoundPage() {
               {t("common.returnToDashboard")}
             </Link>
           ) : null}
-          <Link
-            to="/verify"
-            className="font-semibold text-ms-primary underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ms-primary"
-          >
-            {t("common.publicVerification")}
-          </Link>
         </div>
       </Card>
     </section>

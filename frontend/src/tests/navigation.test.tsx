@@ -144,11 +144,22 @@ describe("navigation", () => {
     expect(screen.getByRole("link", { name: /Project History/i })).toBeInTheDocument();
   });
 
-  it("shows public verification without authenticated project navigation", async () => {
-    renderApp("/verify");
+  it.each(["/verify", "/public/verify"])(
+    "does not render an anonymous verification page for removed route %s",
+    async (path) => {
+      vi.mocked(authApi.me).mockResolvedValue({
+        id: "user-3",
+        email: "client@example.com",
+        fullName: "Demo Client",
+        role: "CLIENT",
+      });
+      renderApp(path);
 
-    expect(await screen.findByRole("heading", { name: "ContractorProof Verification" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Public verification" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Projects|Dashboard|Evidence/i })).not.toBeInTheDocument();
-  });
+      expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { name: "ContractorProof Verification" }),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Public verification" })).not.toBeInTheDocument();
+    },
+  );
 });

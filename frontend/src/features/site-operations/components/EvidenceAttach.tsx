@@ -42,7 +42,12 @@ export function EvidenceAttach({ projectId, onAttached, label = "Attach evidence
   );
 }
 
-export function EvidenceThumb({ evidenceId, fileName }: { evidenceId: string; fileName?: string }) {
+interface EvidenceThumbProps {
+  evidenceId: string;
+  fileName?: string | null;
+}
+
+export function EvidenceThumb({ evidenceId, fileName }: EvidenceThumbProps) {
   const [err, setErr] = useState("");
   const open = async () => {
     try {

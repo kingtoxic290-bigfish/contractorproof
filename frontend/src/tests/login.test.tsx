@@ -30,8 +30,8 @@ describe("LoginPage", () => {
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
     expect(screen.getByLabelText("Password")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
-    expect(screen.getByText("Independent evidence check:")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Public verification" })).toHaveAttribute("href", "/verify");
+    expect(screen.queryByText("Independent evidence check:")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Public verification" })).not.toBeInTheDocument();
   });
 
   it("offers only client and contractor roles during public registration", async () => {

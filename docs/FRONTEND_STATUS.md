@@ -167,8 +167,6 @@ This audit covers the current React + Vite frontend in `frontend/` before any re
 - `frontend/src/app/router.tsx` defines the route tree.
 - Public routes include:
   - `/login`
-  - `/verify`
-  - `/public/verify` redirect to `/verify`
   - `/unauthorized`
 - Protected routes include:
   - `/`

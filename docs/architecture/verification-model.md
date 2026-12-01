@@ -50,7 +50,7 @@ Algorithm:
 4. Timing-safe string compare of lowercase hex.
 5. Return MATCH or MISMATCH. If the version or bytes cannot be loaded, UNAVAILABLE. If the version has no hash yet, PENDING.
 
-Public verify uses the same function. The frontend only displays the returned status.
+The authenticated internal verification path uses this function. Anonymous public verify was removed in B1; the frontend only displays the returned status.
 
 ## Attestation rules
 
