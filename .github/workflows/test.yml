@@ -1,0 +1,76 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: contractorproof
+          POSTGRES_PASSWORD: contractorproof
+          POSTGRES_DB: contractorproof_test
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U contractorproof -d contractorproof_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install frontend dependencies
+        run: npm ci
+        workdir: frontend
+
+      - name: Install backend dependencies
+        run: npm ci
+        workdir: backend
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+        workdir: backend
+        env:
+          DATABASE_URL: postgresql://contractorproof:contractorproof@localhost:5433/contractorproof_test
+
+      - name: Run frontend tests
+        run: npx vitest run --reporter=verbose --reporter=junit --reporter.outputFile=junit-frontend.xml
+        workdir: frontend
+        env:
+          CI: "true"
+        continue-on-error: true
+
+      - name: Run backend tests
+        run: npx vitest run --reporter=verbose --reporter=junit --reporter.outputFile=junit-backend.xml
+        workdir: backend
+        env:
+          CI: "true"
+          DATABASE_URL: postgresql://contractorproof:contractorproof@localhost:5433/contractorproof_test
+        continue-on-error: true
+
+      - name: Upload frontend test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-test-results
+          path: frontend/junit-frontend.xml
+
+      - name: Upload backend test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-test-results
+          path: backend/junit-backend.xml

@@ -1,0 +1,98 @@
+# Docker Compose for Staging Environment
+# This file configures the ContractorProof application for staging deployment
+# using an external PostgreSQL database and Nginx reverse proxy.
+
+services:
+  # Backend API Service
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: contractorproof-backend-staging
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=4000
+      - DATABASE_URL=${DATABASE_URL}
+      - JWT_SECRET=${JWT_SECRET}
+      - FRONTEND_URL=${FRONTEND_URL}
+      - STORAGE_PATH=/app/storage
+      - TRUST_PROXY=true
+      - PAYMENT_PROVIDER=${PAYMENT_PROVIDER:-azampay}
+      - COLLECTION_WEBHOOK_PROVIDER=${COLLECTION_WEBHOOK_PROVIDER:-azampay}
+      - AZAMPAY_MODE=sandbox
+      - EMAIL_PROVIDER=${EMAIL_PROVIDER:-console}
+      - RPC_URL=${RPC_URL}
+      - BLOCKCHAIN_PRIVATE_KEY=${BLOCKCHAIN_PRIVATE_KEY}
+      - CONTRACT_ADDRESS=${CONTRACT_ADDRESS}
+      - CHAIN_ID=${CHAIN_ID}
+      - BLOCKCHAIN_CONFIRMATIONS=${BLOCKCHAIN_CONFIRMATIONS:-1}
+      - CLAMAV_HOST=${CLAMAV_HOST}
+      - CLAMAV_PORT=${CLAMAV_PORT}
+      - CLAMAV_TIMEOUT_MS=${CLAMAV_TIMEOUT_MS}
+    volumes:
+      - contractorproof_storage:/app/storage
+    networks:
+      - contractorproof-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:4000/health/readiness"]
+      interval: 30s
+      timeout: 10s
+      start_period: 20s
+      retries: 3
+
+  # Frontend Static Server
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_ORIGIN: ${VITE_API_ORIGIN}
+    container_name: contractorproof-frontend-staging
+    restart: unless-stopped
+    networks:
+      - contractorproof-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 10s
+      start_period: 10s
+      retries: 3
+
+  # Nginx Reverse Proxy
+  nginx:
+    image: nginx:alpine
+    container_name: contractorproof-nginx-staging
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+      - contractorproof_nginx_cache:/var/cache/nginx
+    networks:
+      - contractorproof-network
+    depends_on:
+      - backend
+      - frontend
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 10s
+      start_period: 10s
+      retries: 3
+
+networks:
+  contractorproof-network:
+    driver: bridge
+    name: contractorproof-staging-network
+
+volumes:
+  contractorproof_storage:
+    driver: local
+    name: contractorproof-staging-storage
+  contractorproof_nginx_cache:
+    driver: local
+    name: contractorproof-staging-nginx-cache

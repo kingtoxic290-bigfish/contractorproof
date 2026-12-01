@@ -1,0 +1,355 @@
+name: Deploy to Staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        type: choice
+        required: true
+        options:
+          - staging
+      branch:
+        description: 'Branch to deploy (staging or main with approval)'
+        type: string
+        required: true
+        default: 'staging'
+      skip_tests:
+        description: 'Skip test execution (not recommended)'
+        type: boolean
+        required: false
+        default: false
+
+  push:
+    branches:
+      - staging
+
+# Only allow deployment from staging branch or manually approved main branch
+# Configure branch protection rules on GitHub for the staging branch
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME_BACKEND: ${{ github.repository }}-backend
+  IMAGE_NAME_FRONTEND: ${{ github.repository }}-frontend
+
+jobs:
+  # Build and test backend
+  build-backend:
+    name: Build Backend
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/staging'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: ./backend
+        run: npm ci
+
+      - name: Generate Prisma Client
+        working-directory: ./backend
+        run: npx prisma generate
+
+      - name: Run backend lint
+        working-directory: ./backend
+        run: npm run lint
+
+      - name: Run backend tests
+        if: ${{ !inputs.skip_tests }}
+        working-directory: ./backend
+        run: npm test
+
+      - name: Build backend
+        working-directory: ./backend
+        run: npm run build
+
+      - name: Build backend Docker image
+        working-directory: ./backend
+        run: |
+          docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_BACKEND }}:${{ github.sha }} .
+          docker tag ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_BACKEND }}:${{ github.sha }} ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_BACKEND }}:staging-latest
+
+      - name: Login to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push backend image
+        run: |
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_BACKEND }}:${{ github.sha }}
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_BACKEND }}:staging-latest
+
+      - name: Output backend image digest
+        run: |
+          echo "BACKEND_IMAGE=${{ env.REGISTRY }}/${{ env.IMAGE_NAME_BACKEND }}:${{ github.sha }}" >> $GITHUB_OUTPUT
+        id: backend-image
+
+    outputs:
+      backend-image: ${{ steps.backend-image.outputs.BACKEND_IMAGE }}
+
+  # Build and test frontend
+  build-frontend:
+    name: Build Frontend
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/staging'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: ./frontend
+        run: npm ci
+
+      - name: Run frontend lint
+        working-directory: ./frontend
+        run: npm run lint
+
+      - name: Run frontend tests
+        if: ${{ !inputs.skip_tests }}
+        working-directory: ./frontend
+        run: npm test
+
+      - name: Build frontend
+        working-directory: ./frontend
+        env:
+          VITE_API_ORIGIN: ${{ vars.STAGING_API_ORIGIN }}
+        run: npm run build
+
+      - name: Build frontend Docker image
+        working-directory: ./frontend
+        run: |
+          docker build \
+            --build-arg VITE_API_ORIGIN=${{ vars.STAGING_API_ORIGIN }} \
+            -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_FRONTEND }}:${{ github.sha }} .
+          docker tag ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_FRONTEND }}:${{ github.sha }} ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_FRONTEND }}:staging-latest
+
+      - name: Login to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push frontend image
+        run: |
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_FRONTEND }}:${{ github.sha }}
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_FRONTEND }}:staging-latest
+
+      - name: Output frontend image digest
+        run: |
+          echo "FRONTEND_IMAGE=${{ env.REGISTRY }}/${{ env.IMAGE_NAME_FRONTEND }}:${{ github.sha }}" >> $GITHUB_OUTPUT
+        id: frontend-image
+
+    outputs:
+      frontend-image: ${{ steps.frontend-image.outputs.FRONTEND_IMAGE }}
+
+  # Deploy to staging server
+  deploy-staging:
+    name: Deploy to Staging
+    needs: [build-backend, build-frontend]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/staging'
+    environment:
+      name: staging
+      url: https://${{ vars.STAGING_HOSTNAME }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download staging compose file
+        run: |
+          mkdir -p deploy
+          cp docker-compose.staging.yml deploy/
+          cp -r nginx deploy/
+
+      - name: Create staging environment file
+        working-directory: ./deploy
+        run: |
+          cat > .env.staging << 'EOF'
+          # Generated by GitHub Actions - DO NOT EDIT MANUALLY
+          NODE_ENV=production
+          PORT=4000
+          DATABASE_URL=${{ secrets.STAGING_DATABASE_URL }}
+          JWT_SECRET=${{ secrets.STAGING_JWT_SECRET }}
+          FRONTEND_URL=${{ vars.STAGING_FRONTEND_URL }}
+          TRUST_PROXY=true
+          STORAGE_PATH=/app/storage
+          VITE_API_ORIGIN=${{ vars.STAGING_API_ORIGIN }}
+          PAYMENT_PROVIDER=azampay
+          COLLECTION_WEBHOOK_PROVIDER=azampay
+          AZAMPAY_MODE=sandbox
+          EMAIL_PROVIDER=console
+          RPC_URL=${{ secrets.STAGING_RPC_URL }}
+          BLOCKCHAIN_PRIVATE_KEY=${{ secrets.STAGING_BLOCKCHAIN_PRIVATE_KEY }}
+          CONTRACT_ADDRESS=${{ secrets.STAGING_CONTRACT_ADDRESS }}
+          CHAIN_ID=${{ secrets.STAGING_CHAIN_ID }}
+          BLOCKCHAIN_CONFIRMATIONS=1
+          STAGING_HOSTNAME=${{ vars.STAGING_HOSTNAME }}
+          LOG_LEVEL=info
+          EOF
+
+      - name: Configure SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.STAGING_SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H ${{ secrets.STAGING_SERVER_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Deploy to staging server
+        env:
+          STAGING_HOST: ${{ secrets.STAGING_SERVER_HOST }}
+          STAGING_USER: ${{ secrets.STAGING_SERVER_USER }}
+          BACKEND_IMAGE: ${{ needs.build-backend.outputs.backend-image }}
+          FRONTEND_IMAGE: ${{ needs.build-frontend.outputs.frontend-image }}
+        run: |
+          # Create deployment script
+          cat > deploy.sh << 'DEPLOY_EOF'
+          set -e
+
+          # Pull latest images
+          docker pull $BACKEND_IMAGE
+          docker pull $FRONTEND_IMAGE
+
+          # Update image tags in compose file
+          sed -i "s|image: .*backend.*|image: $BACKEND_IMAGE|" docker-compose.staging.yml
+          sed -i "s|image: .*frontend.*|image: $FRONTEND_IMAGE|" docker-compose.staging.yml
+
+          # Stop and remove old containers (preserves volumes)
+          docker compose -f docker-compose.staging.yml down --remove-orphans
+
+          # Start new containers
+          docker compose -f docker-compose.staging.yml up -d
+
+          # Clean up old images
+          docker image prune -f
+          DEPLOY_EOF
+
+          chmod +x deploy.sh
+
+          # Copy files to server
+          scp -o StrictHostKeyChecking=no \
+            docker-compose.staging.yml \
+            .env.staging \
+            deploy.sh \
+            -r nginx \
+            $STAGING_USER@$STAGING_HOST:~/contractorproof-staging/
+
+          # Execute deployment on server
+          ssh -o StrictHostKeyChecking=no $STAGING_USER@$STAGING_HOST \
+            "cd ~/contractorproof-staging && ./deploy.sh"
+
+      - name: Health check
+        env:
+          STAGING_HOST: ${{ secrets.STAGING_SERVER_HOST }}
+          STAGING_USER: ${{ secrets.STAGING_SERVER_USER }}
+        run: |
+          # Wait for services to start
+          sleep 30
+
+          # Check health endpoints
+          for i in {1..10}; do
+            if curl -f -s http://$STAGING_HOST/health > /dev/null; then
+              echo "Health check passed"
+              exit 0
+            fi
+            echo "Health check attempt $i failed, retrying..."
+            sleep 10
+          done
+
+          echo "Health check failed after 10 attempts"
+          exit 1
+
+      - name: Post-deployment verification
+        env:
+          STAGING_HOST: ${{ secrets.STAGING_SERVER_HOST }}
+        run: |
+          # Verify frontend
+          if curl -f -s http://$STAGING_HOST/ | grep -q "MjengoSmart\|ContractorProof"; then
+            echo "Frontend verification passed"
+          else
+            echo "Frontend verification failed"
+            exit 1
+          fi
+
+          # Verify API proxy
+          if curl -f -s http://$STAGING_HOST/api/v1/health 2>/dev/null || curl -f -s http://$STAGING_HOST/health > /dev/null; then
+            echo "API proxy verification passed"
+          else
+            echo "API proxy verification failed"
+            exit 1
+          fi
+
+  # Rollback job (manual trigger only)
+  rollback-staging:
+    name: Rollback Staging
+    if: false  # Only enable when manually triggered via workflow_dispatch
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.STAGING_SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H ${{ secrets.STAGING_SERVER_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Rollback to previous image
+        env:
+          STAGING_HOST: ${{ secrets.STAGING_SERVER_HOST }}
+          STAGING_USER: ${{ secrets.STAGING_SERVER_USER }}
+        run: |
+          ssh -o StrictHostKeyChecking=no $STAGING_USER@$STAGING_HOST << 'EOF'
+          cd ~/contractorproof-staging
+          # Get previous image tag from docker images
+          PREV_BACKEND=$(docker images --format "{{.Repository}}:{{.Tag}}" | grep contractorproof-backend | grep -v latest | head -2 | tail -1)
+          PREV_FRONTEND=$(docker images --format "{{.Repository}}:{{.Tag}}" | grep contractorproof-frontend | grep -v latest | head -2 | tail -1)
+
+          if [ -z "$PREV_BACKEND" ] || [ -z "$PREV_FRONTEND" ]; then
+            echo "No previous images found for rollback"
+            exit 1
+          fi
+
+          echo "Rolling back to:"
+          echo "  Backend: $PREV_BACKEND"
+          echo "  Frontend: $PREV_FRONTEND"
+
+          sed -i "s|image: .*backend.*|image: $PREV_BACKEND|" docker-compose.staging.yml
+          sed -i "s|image: .*frontend.*|image: $PREV_FRONTEND|" docker-compose.staging.yml
+
+          docker compose -f docker-compose.staging.yml down --remove-orphans
+          docker compose -f docker-compose.staging.yml up -d
+
+          sleep 15
+
+          # Verify rollback
+          if curl -f -s http://localhost/health > /dev/null; then
+            echo "Rollback successful"
+          else
+            echo "Rollback verification failed"
+            exit 1
+          fi
+          EOF
