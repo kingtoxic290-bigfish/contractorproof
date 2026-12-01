@@ -43,18 +43,21 @@ model Attestation {
 }
 
 model AuditLog {
-  id         String   @id @default(uuid())
-  userId     String?
-  action     String
-  entityType String
-  entityId   String?
-  metadata   Json?
-  createdAt  DateTime @default(now())
-  User       User?    @relation(fields: [userId], references: [id])
+  id            String   @id @default(uuid())
+  userId        String?
+  organizationId String?
+  action        String
+  entityType    String
+  entityId      String?
+  metadata      Json?
+  createdAt     DateTime @default(now())
+  User          User?    @relation(fields: [userId], references: [id])
+  Organization  Organization? @relation(fields: [organizationId], references: [id])
 
   @@index([createdAt])
   @@index([entityType, entityId])
   @@index([userId])
+  @@index([organizationId])
 }
 
 model BeneficiaryAccountChange {
@@ -224,6 +227,7 @@ model ContractVersion {
 model Contractor {
   id                    String                 @id @default(uuid())
   userId                String                 @unique
+  organizationId        String?
   legalName             String
   crbRegistrationNumber String?                @unique
   crbCategory           String?
@@ -244,6 +248,12 @@ model Contractor {
   ProjectInvitation     ProjectInvitation[]
   Worker                Worker[]
   Document              Document[]
+  ProgrammeTemplate     ProgrammeTemplate[]
+  Equipment             Equipment[]
+  Team                  Team[]
+  Organization          Organization?          @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId])
 }
 
 model ContractorBeneficiary {
@@ -420,6 +430,19 @@ model Evidence {
   User                                                          User                @relation(fields: [uploadedById], references: [id])
   EvidenceVersion_EvidenceVersion_evidenceIdToEvidence          EvidenceVersion[]   @relation("EvidenceVersion_evidenceIdToEvidence")
   Notification                                                  Notification[]
+  ContractAdminVariationEvidence                                ContractAdminVariationEvidence[]
+  ExtensionOfTimeEvidence                                       ExtensionOfTimeEvidence[]
+  CompletionApplicationEvidence                                 CompletionApplicationEvidence[]
+  HandoverItemEvidence                                          HandoverItemEvidence[]
+  ProjectDefectEvidence                                         ProjectDefectEvidence[]
+  WarrantyItemEvidence                                          WarrantyItemEvidence[]
+  WarrantyClaimEvidence                                         WarrantyClaimEvidence[]
+  PostHandoverInspectionEvidence                                PostHandoverInspectionEvidence[]
+  QuantityMeasurement                                           QuantityMeasurement[]
+  SiteDiaryEvidence                                             SiteDiaryEvidence[]
+  SiteInspectionEvidence                                        SiteInspectionEvidence[]
+  SiteIssueEvidence                                             SiteIssueEvidence[]
+  ProjectCommunicationEvidence                                  ProjectCommunicationEvidence[]
 
   @@unique([currentVersionId, id])
   @@unique([milestoneId, sha256])
@@ -437,6 +460,10 @@ model EvidenceVersion {
   mimeType                                               String
   sizeBytes                                              Int
   sha256                                                 String
+  scanStatus                                             String                 @default("CLEAN")
+  scanThreat                                             String?
+  scanScanner                                            String?
+  scanAt                                                 DateTime?
   createdById                                            String?
   createdAt                                              DateTime               @default(now())
   Correction                                             Correction[]
@@ -452,6 +479,7 @@ model EvidenceVersion {
   @@index([createdById])
   @@index([evidenceId])
   @@index([sha256])
+  @@index([scanStatus])
 }
 
 model JournalEntry {
@@ -571,14 +599,31 @@ model Notification {
   projectId       String?
   milestoneId     String?
   evidenceId      String?
+  organizationId  String?
+  emailStatus     EmailStatus?     @default(NOT_APPLICABLE)
+  emailProvider   String?
+  emailError      String?
+  emailSentAt     DateTime?
+  emailAttempts   Int              @default(0)
+  emailLastAttemptAt DateTime?
+  emailDeliveredAt DateTime?
+  category        String?
+  dedupeKey       String?
+  targetType      String?
+  targetId        String?
+  targetPath      String?
   Evidence        Evidence?        @relation(fields: [evidenceId], references: [id])
   Milestone       Milestone?       @relation(fields: [milestoneId], references: [id])
   Project         Project?         @relation(fields: [projectId], references: [id])
+  Organization    Organization?    @relation(fields: [organizationId], references: [id])
   User            User             @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
 
   @@index([createdAt])
   @@index([recipientUserId])
   @@index([recipientUserId, readAt])
+  @@index([emailStatus])
+  @@index([organizationId])
+  @@index([dedupeKey])
 }
 
 model PaymentAgreement {
@@ -597,6 +642,7 @@ model PaymentAgreement {
   updatedAt               DateTime @updatedAt
   Project                 Project                   @relation(fields: [projectId], references: [id])
   PaymentAgreementVersion PaymentAgreementVersion[]
+  ContractualAmendment    ContractualAmendment[]
 
   @@index([isActive])
 }
@@ -844,6 +890,7 @@ model Project {
   createdAt             DateTime               @default(now())
   updatedAt             DateTime @updatedAt
   clientId              String?
+  organizationId        String?
   lifecycleStatus       ProjectLifecycleStatus @default(CREATED)
   BlockchainEvent       BlockchainEvent[]
   Contract              Contract[]
@@ -867,11 +914,50 @@ model Project {
   WorkTask              WorkTask[]
   ProcurementRequest    ProcurementRequest[]
   Document              Document[]
+  ProjectProgramme      ProjectProgramme?
+  CollectionInstruction CollectionInstruction[]
+  ProjectExpense        ProjectExpense[]
+  ResourceAllocation    ResourceAllocation[]
+  ActivityExecution     ActivityExecution[]
+  ActivityProgressUpdate ActivityProgressUpdate[]
+  Organization          Organization?          @relation("OrganizationProjects", fields: [organizationId], references: [id])
+  Participations        ProjectOrganization[]
+  Memberships           ProjectMembership[]
+  EmergencyAccessGrants EmergencyAccessGrant[]
+  ContractAdminVariation ContractAdminVariation[]
+  ExtensionOfTimeApplication ExtensionOfTimeApplication[]
+  ContractualAmendment ContractualAmendment[]
+  CompletionApplication CompletionApplication[]
+  HandoverItem HandoverItem[]
+  ProjectDefect ProjectDefect[]
+  DefectsLiabilityPeriod DefectsLiabilityPeriod[]
+  WarrantyItem WarrantyItem[]
+  WarrantyClaim WarrantyClaim[]
+  PostHandoverInspection PostHandoverInspection[]
+  ProjectReportSnapshot ProjectReportSnapshot[]
+  BoqActivityLink BoqActivityLink[]
+  QuantityMeasurement QuantityMeasurement[]
+  SiteDiary SiteDiary[]
+  SiteInspection SiteInspection[]
+  SiteCorrectiveAction SiteCorrectiveAction[]
+  SiteIssue SiteIssue[]
+  ProjectCommunication ProjectCommunication[]
+  ProjectCommunicationMessage ProjectCommunicationMessage[]
+  ContractAdminVariationHistory ContractAdminVariationHistory[]
+  ExtensionOfTimeHistory ExtensionOfTimeHistory[]
+  CompletionApplicationHistory CompletionApplicationHistory[]
+  HandoverItemHistory HandoverItemHistory[]
+  ProjectDefectHistory ProjectDefectHistory[]
+  DefectsLiabilityPeriodAmendment DefectsLiabilityPeriodAmendment[]
+  WarrantyClaimHistory WarrantyClaimHistory[]
+  SiteIssueHistory SiteIssueHistory[]
+  ProjectCommunicationHistory ProjectCommunicationHistory[]
 
   @@index([clientId])
   @@index([contractorId])
   @@index([nestContractReference])
   @@index([ocid])
+  @@index([organizationId])
 }
 
 model ProjectDeposit {
@@ -998,6 +1084,88 @@ model User {
   ProcurementPurchase                                    ProcurementPurchase[]
   ProcurementDelivery                                    ProcurementDelivery[]
   Document                                               Document[]
+  RefreshToken                                           RefreshToken[]
+  ActivityProgressUpdate                                 ActivityProgressUpdate[]
+  CollectionInstruction                                  CollectionInstruction[]
+  ProjectExpense                                         ProjectExpense[]
+  OrganizationOwned                                      Organization[]             @relation("OrganizationOwner")
+  OrganizationMemberships                                OrganizationMembership[]
+  OrganizationInvitationsSent                            OrganizationInvitation[]   @relation("OrganizationInvitationInvitedBy")
+  ProjectMemberships                                     ProjectMembership[]
+  EmergencyAccessGrants                                  EmergencyAccessGrant[]     @relation("EmergencyAccessGrantUser")
+  EmergencyAccessGrantsGranted                           EmergencyAccessGrant[]     @relation("EmergencyAccessGrantGrantedBy")
+  EmergencyAccessGrantsApproved                          EmergencyAccessGrant[]     @relation("EmergencyAccessGrantApprovedBy")
+  EmergencyAccessGrantsRevoked                           EmergencyAccessGrant[]     @relation("EmergencyAccessGrantRevokedBy")
+  SiteDiaryCreated                                       SiteDiary[]                @relation("SiteDiaryCreatedBy")
+  SiteDiaryFinalized                                     SiteDiary[]                @relation("SiteDiaryFinalizedBy")
+  SiteCorrectiveActionCreated                            SiteCorrectiveAction[]     @relation("SiteCorrectiveActionCreatedBy")
+  SiteCorrectiveActionResponsible                        SiteCorrectiveAction[]     @relation("SiteCorrectiveActionResponsibleUser")
+  SiteIssueCreated                                       SiteIssue[]                @relation("SiteIssueCreatedBy")
+  SiteIssueResponsible                                   SiteIssue[]                @relation("SiteIssueResponsibleUser")
+  ProjectCommunicationRaised                             ProjectCommunication[]     @relation("ProjectCommunicationRaisedBy")
+  ProjectCommunicationAddressed                          ProjectCommunication[]     @relation("ProjectCommunicationAddressedTo")
+  HandoverItemCreated                                    HandoverItem[]             @relation("HandoverItemCreatedBy")
+  HandoverItemResponsible                                HandoverItem[]             @relation("HandoverItemResponsibleUser")
+  ProjectDefectReported                                  ProjectDefect[]            @relation("ProjectDefectReportedBy")
+  ProjectDefectResponsible                               ProjectDefect[]            @relation("ProjectDefectResponsibleUser")
+  ProjectDefectVerified                                  ProjectDefect[]            @relation("ProjectDefectVerifiedBy")
+  ProjectDefectLiabilityDecided                          ProjectDefect[]            @relation("ProjectDefectLiabilityDecidedBy")
+  ProjectDefectAcknowledged                              ProjectDefect[]            @relation("ProjectDefectAcknowledgedBy")
+  PostHandoverInspectionCreated                          PostHandoverInspection[]   @relation("PostHandoverInspectionCreatedBy")
+  PostHandoverInspectionResponsible                      PostHandoverInspection[]   @relation("PostHandoverInspectionResponsibleUser")
+  PostHandoverInspectionVerified                         PostHandoverInspection[]   @relation("PostHandoverInspectionVerifiedBy")
+  CompletionApplicationCreated                           CompletionApplication[]    @relation("CompletionApplicationCreatedBy")
+  CompletionApplicationSubmitted                         CompletionApplication[]    @relation("CompletionApplicationSubmittedBy")
+  CompletionApplicationReviewed                          CompletionApplication[]    @relation("CompletionApplicationReviewedBy")
+  CompletionApplicationDecided                           CompletionApplication[]    @relation("CompletionApplicationDecidedBy")
+  ExtensionOfTimeApplicationCreated                      ExtensionOfTimeApplication[] @relation("ExtensionOfTimeApplicationCreatedBy")
+  ExtensionOfTimeApplicationSubmitted                    ExtensionOfTimeApplication[] @relation("ExtensionOfTimeApplicationSubmittedBy")
+  ExtensionOfTimeApplicationReviewed                     ExtensionOfTimeApplication[] @relation("ExtensionOfTimeApplicationReviewedBy")
+  ExtensionOfTimeApplicationDecided                      ExtensionOfTimeApplication[] @relation("ExtensionOfTimeApplicationDecidedBy")
+  ExtensionOfTimeApplicationWithdrawn                    ExtensionOfTimeApplication[] @relation("ExtensionOfTimeApplicationWithdrawnBy")
+  ContractAdminVariationCreated                          ContractAdminVariation[]     @relation("ContractAdminVariationCreatedBy")
+  ContractAdminVariationSubmitted                        ContractAdminVariation[]     @relation("ContractAdminVariationSubmittedBy")
+  ContractAdminVariationReviewed                         ContractAdminVariation[]     @relation("ContractAdminVariationReviewedBy")
+  ContractAdminVariationDecided                          ContractAdminVariation[]     @relation("ContractAdminVariationDecidedBy")
+  ContractAdminVariationWithdrawn                        ContractAdminVariation[]     @relation("ContractAdminVariationWithdrawnBy")
+  DefectsLiabilityPeriodCreated                          DefectsLiabilityPeriod[]     @relation("DefectsLiabilityPeriodCreatedBy")
+  DefectsLiabilityPeriodDecided                          DefectsLiabilityPeriod[]     @relation("DefectsLiabilityPeriodDecidedBy")
+  WarrantyClaimCreated                                   WarrantyClaim[]            @relation("WarrantyClaimCreatedBy")
+  WarrantyClaimDecided                                   WarrantyClaim[]            @relation("WarrantyClaimDecidedBy")
+  ProjectReportSnapshotGenerated                         ProjectReportSnapshot[]      @relation("ProjectReportSnapshotGeneratedBy")
+  ProjectReportSnapshotShared                            ProjectReportSnapshot[]      @relation("ProjectReportSnapshotSharedBy")
+  QuantityMeasurementSubmitted                           QuantityMeasurement[]      @relation("QuantityMeasurementSubmittedBy")
+  QuantityMeasurementReviewed                            QuantityMeasurement[]      @relation("QuantityMeasurementReviewedBy")
+  QuantityMeasurementCertified                           QuantityMeasurement[]      @relation("QuantityMeasurementCertifiedBy")
+  ContractAdminVariationHistory                          ContractAdminVariationHistory[]
+  ExtensionOfTimeHistory                                 ExtensionOfTimeHistory[]
+  CompletionApplicationHistory                           CompletionApplicationHistory[]
+  HandoverItemHistory                                    HandoverItemHistory[]
+  ProjectDefectHistory                                   ProjectDefectHistory[]
+  WarrantyClaimHistory                                   WarrantyClaimHistory[]
+  SiteIssueHistory                                       SiteIssueHistory[]
+  ProjectCommunicationHistory                            ProjectCommunicationHistory[]
+  WarrantyItem                                           WarrantyItem[]
+  BoqActivityLink                                        BoqActivityLink[]
+  SiteInspection                                         SiteInspection[]
+  ProjectCommunicationMessage                            ProjectCommunicationMessage[]
+  ContractualAmendment                                   ContractualAmendment[]
+}
+
+model RefreshToken {
+  id           String   @id @default(uuid())
+  userId       String
+  tokenHash    String   @unique
+  familyId     String
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedBy   String?
+  createdAt    DateTime @default(now())
+  User         User     @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
 }
 
 model VariationResolution {
@@ -1177,6 +1345,13 @@ enum NotificationType {
   PROJECT_COMPLETED
 }
 
+enum EmailStatus {
+  NOT_APPLICABLE
+  PENDING
+  SENT
+  FAILED
+}
+
 enum PaymentTransactionState {
   INITIATED
   PENDING
@@ -1306,6 +1481,1030 @@ enum ProcurementRequestStatus {
   CANCELLED
 }
 
+enum ActivityExecutionStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+}
+
+enum ProgrammeRevisionStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+enum CollectionStatus {
+  PENDING
+  SUBMITTED
+  PROVIDER_PENDING
+  CONFIRMED
+  FAILED
+  CANCELLED
+  UNKNOWN
+}
+
+enum CollectionEventStatus {
+  RECEIVED
+  PROCESSED
+  DUPLICATE
+  CONFLICT
+  QUARANTINED
+}
+
+enum ResourceCategory {
+  LABOUR
+  EQUIPMENT
+  TEAM
+  SUPERVISOR
+  SPECIALIST_TRADE
+}
+
+enum ResourceStatus {
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+  SUSPENDED
+}
+
+enum AllocationStatus {
+  PLANNED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+  ON_HOLD
+}
+
+enum UnavailabilityType {
+  LEAVE
+  MAINTENANCE
+  DOWNTIME
+  OTHER
+}
+
+enum ProjectExpenseStatus {
+  ACTIVE
+  CORRECTED
+  VOID
+}
+
+enum OrgRole {
+  OWNER
+  ADMIN
+  PROJECT_MANAGER
+  MEMBER
+}
+
+enum MembershipStatus {
+  ACTIVE
+  PENDING
+  REMOVED
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+enum ProjectParticipationRole {
+  CLIENT
+  CONTRACTOR
+  CONSULTANT
+  ENGINEER
+  AUDITOR
+  OBSERVER
+}
+
+enum ProjectRole {
+  OWNER
+  ADMIN
+  PROJECT_MANAGER
+  MEMBER
+  VIEWER
+}
+
+enum EmergencyAccessStatus {
+  PENDING_APPROVAL
+  ACTIVE
+  EXPIRED
+  REVOKED
+  REJECTED
+}
+
+enum OperationalJobRunStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+  SKIPPED
+}
+
+enum SiteDiaryStatus {
+  DRAFT
+  SUBMITTED
+  FINALIZED
+}
+
+enum SiteInspectionOutcome {
+  PENDING
+  PASS
+  FAIL
+  CONDITIONAL
+}
+
+enum SiteCorrectiveActionStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  VERIFIED
+  CLOSED
+}
+
+enum SiteIssueStatus {
+  OPEN
+  IN_PROGRESS
+  BLOCKED
+  RESOLVED
+  CLOSED
+}
+
+enum SiteIssuePriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum SiteVisibility {
+  INTERNAL
+  SHARED_WITH_CLIENT
+}
+
+enum CommunicationCategory {
+  RFI
+  CLARIFICATION
+  INSTRUCTION
+  GENERAL
+  DECISION
+}
+
+enum CommunicationPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum CommunicationStatus {
+  DRAFT
+  SUBMITTED
+  AWAITING_RESPONSE
+  RESPONDED
+  ACKNOWLEDGED
+  CLOSED
+  REOPENED
+}
+
+enum CommunicationVisibility {
+  INTERNAL
+  SHARED
+}
+
+enum ContractAdminVariationStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  CLARIFICATION_REQUESTED
+  APPROVED
+  REJECTED
+  WITHDRAWN
+  SUPERSEDED
+}
+
+enum ContractAdminEotStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  CLARIFICATION_REQUESTED
+  APPROVED
+  REJECTED
+  WITHDRAWN
+  SUPERSEDED
+}
+
+enum ContractualImpactType {
+  VARIATION
+  EXTENSION_OF_TIME
+}
+
+enum ContractualImpactStatus {
+  APPLIED
+  SUPERSEDED
+}
+
+enum CompletionApplicationStatus {
+  DRAFT
+  SUBMITTED
+  CORRECTION_REQUESTED
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+enum CompletionApplicationType {
+  PRACTICAL_COMPLETION
+  FINAL_COMPLETION
+}
+
+enum HandoverItemStatus {
+  REQUIRED
+  SUBMITTED
+  ACCEPTED
+  REJECTED
+  NOT_APPLICABLE
+}
+
+enum HandoverItemCategory {
+  AS_BUILT_DRAWINGS
+  O_AND_M_MANUALS
+  WARRANTIES_CERTIFICATES
+  EQUIPMENT_ASSET_SCHEDULE
+  KEYS_ACCESS_DEVICES
+  TRAINING_DEMONSTRATION
+  OUTSTANDING_WORK
+  OTHER
+}
+
+enum ProjectDefectStatus {
+  OPEN
+  ACKNOWLEDGED
+  INSPECTED
+  UNDER_RECTIFICATION
+  DISPUTED
+  RECTIFIED
+  VERIFIED_CLOSED
+  REOPENED
+  REJECTED
+}
+
+enum ProjectDefectSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum DefectsLiabilityPeriodStatus {
+  REQUIRES_CONFIRMATION
+  NOT_STARTED
+  ACTIVE
+  EXPIRED
+  SUSPENDED
+  COMPLETED
+}
+
+enum DefectsLiabilityPeriodSourceEvent {
+  PRACTICAL_COMPLETION_ACCEPTANCE
+  FINAL_COMPLETION_ACCEPTANCE
+  CONTRACTUAL_DATE
+  OTHER_AUTHORIZED
+}
+
+enum DefectClaimType {
+  CONTRACTOR_LIABILITY_CLAIM
+  MANUFACTURER_SUPPLIER_WARRANTY
+  ROUTINE_MAINTENANCE
+  OUTSIDE_CONTRACTUAL_LIABILITY
+  UNDETERMINED
+}
+
+enum DefectLiabilityDecision {
+  PENDING_DECISION
+  CONTRACTOR_LIABLE
+  WARRANTY_PROVIDER_LIABLE
+  ROUTINE_MAINTENANCE
+  OUTSIDE_LIABILITY
+  DISPUTED
+}
+
+enum WarrantyStatus {
+  ACTIVE
+  EXPIRING
+  EXPIRED
+  CLAIMED
+  RESOLVED
+}
+
+enum WarrantyClaimStatus {
+  SUBMITTED
+  ACKNOWLEDGED
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+  CLOSED
+}
+
+enum PostHandoverInspectionStatus {
+  SCHEDULED
+  COMPLETED
+  VERIFIED
+  CANCELLED
+}
+
+enum ProjectReportScope {
+  PROJECT_PERFORMANCE
+  CLIENT_PROGRESS
+}
+
+enum ProjectReportSnapshotStatus {
+  DRAFT
+  GENERATED
+  SHARED
+  SUPERSEDED
+}
+
+enum ProjectReportVisibility {
+  INTERNAL
+  SHARED_WITH_CLIENT
+}
+
+enum BoqActivityLinkStatus {
+  ACTIVE
+  SUPERSEDED
+}
+
+enum MeasurementStatus {
+  DRAFT
+  SUBMITTED
+  REVIEWED
+  CERTIFIED
+  REJECTED
+  SUPERSEDED
+}
+
+model ProgrammeTemplate {
+  id          String   @id @default(uuid())
+  contractorId String
+  name        String
+  description String?
+  isPrivate   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  Contractor  Contractor @relation(fields: [contractorId], references: [id], onDelete: Restrict)
+  ProgrammeTemplateVersion ProgrammeTemplateVersion[]
+
+  @@index([contractorId])
+}
+
+model ProgrammeTemplateVersion {
+  id        String   @id @default(uuid())
+  templateId String
+  version   Int
+  isPublished Boolean @default(false)
+  createdAt DateTime @default(now())
+  ProgrammeTemplate ProgrammeTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  ProgrammeTemplateActivity ProgrammeTemplateActivity[]
+
+  @@unique([templateId, version])
+  @@index([templateId])
+}
+
+model ProgrammeTemplateActivity {
+  id        String   @id @default(uuid())
+  versionId String
+  name      String
+  durationDays Int   @default(0)
+  isMilestone Boolean @default(false)
+  parentId  String?
+  ProgrammeTemplateVersion ProgrammeTemplateVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  parent    ProgrammeTemplateActivity? @relation("ProgrammeTemplateActivityHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children  ProgrammeTemplateActivity[] @relation("ProgrammeTemplateActivityHierarchy")
+
+  @@index([versionId])
+  @@index([parentId])
+}
+
+model ProjectProgramme {
+  id                     String   @id @default(uuid())
+  projectId              String   @unique
+  status                 String   @default("DRAFT")
+  sourceTemplateVersionId String?
+  currentApprovedBaselineId String?
+  startDate              DateTime?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+  Project                Project  @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  ProgrammeActivity      ProgrammeActivity[]
+  ProgrammeCalendar      ProgrammeCalendar?
+  ProgrammeMilestone     ProgrammeMilestone[]
+  ProgrammeSubmissionHistory ProgrammeSubmissionHistory[]
+  ProgrammeApproval      ProgrammeApproval[]
+  ProgrammeBaseline      ProgrammeBaseline[]
+  ProgrammeComment       ProgrammeComment[]
+  ProgrammeRevision      ProgrammeRevision[]
+  ResourceAllocation     ResourceAllocation[]
+  ActivityDependency     ActivityDependency[]
+  ActivityExecution      ActivityExecution[]
+  ActivityProgressUpdate ActivityProgressUpdate[]
+  BoqActivityLink        BoqActivityLink[]
+  QuantityMeasurement    QuantityMeasurement[]
+
+  @@index([projectId])
+  @@index([currentApprovedBaselineId])
+}
+
+model ProgrammeActivity {
+  id          String   @id @default(uuid())
+  programmeId String
+  name        String
+  durationDays Int     @default(0)
+  isMilestone Boolean  @default(false)
+  parentId    String?
+  ProjectProgramme ProjectProgramme @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+  parent      ProgrammeActivity? @relation("ProgrammeActivityHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children    ProgrammeActivity[] @relation("ProgrammeActivityHierarchy")
+  ActivityDependency_predecessor ActivityDependency[] @relation("ActivityDependencyPredecessor")
+  ActivityDependency_successor ActivityDependency[] @relation("ActivityDependencySuccessor")
+  ResourceAllocation ResourceAllocation[]
+  BoqActivityLink    BoqActivityLink[]
+
+  @@index([programmeId])
+  @@index([parentId])
+}
+
+model ActivityDependency {
+  id              String   @id @default(uuid())
+  programmeId     String
+  predecessorId   String
+  successorId     String
+  type            String
+  offsetWorkingDays Int    @default(0)
+  ProjectProgramme ProjectProgramme @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+  predecessor     ProgrammeActivity @relation("ActivityDependencyPredecessor", fields: [predecessorId], references: [id], onDelete: Restrict)
+  successor       ProgrammeActivity @relation("ActivityDependencySuccessor", fields: [successorId], references: [id], onDelete: Restrict)
+
+  @@index([programmeId])
+  @@unique([programmeId, predecessorId, successorId, type])
+}
+
+model ProgrammeCalendar {
+  id        String   @id @default(uuid())
+  programmeId String   @unique
+  timezone  String   @default("UTC")
+  workingDays Int[]
+  ProjectProgramme ProjectProgramme @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+  ProgrammeHoliday ProgrammeHoliday[]
+  ProgrammeCalendarException ProgrammeCalendarException[]
+
+  @@index([programmeId])
+}
+
+model ProgrammeHoliday {
+  id        String   @id @default(uuid())
+  calendarId String
+  date      DateTime
+  ProgrammeCalendar ProgrammeCalendar @relation(fields: [calendarId], references: [id], onDelete: Restrict)
+
+  @@index([calendarId])
+}
+
+model ProgrammeCalendarException {
+  id        String   @id @default(uuid())
+  calendarId String
+  date      DateTime
+  isWorking Boolean
+  ProgrammeCalendar ProgrammeCalendar @relation(fields: [calendarId], references: [id], onDelete: Restrict)
+
+  @@index([calendarId])
+}
+
+model ProgrammeMilestone {
+  id          String   @id @default(uuid())
+  programmeId String
+  activityId  String?
+  name        String
+  ProjectProgramme ProjectProgramme @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+
+  @@index([programmeId])
+}
+
+model ProgrammeSubmissionHistory {
+  id        String   @id @default(uuid())
+  programmeId String
+  submissionNo Int
+  submittedAt DateTime @default(now())
+  ProjectProgramme ProjectProgramme @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+
+  @@unique([programmeId, submissionNo])
+  @@index([programmeId])
+}
+
+model ProgrammeApproval {
+  id        String   @id @default(uuid())
+  programmeId String
+  decision  String
+  decidedAt DateTime @default(now())
+  ProjectProgramme ProjectProgramme @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+
+  @@index([programmeId])
+}
+
+model ProgrammeBaseline {
+  id        String   @id @default(uuid())
+  programmeId String
+  snapshot  Json
+  revisionId String?
+  createdAt DateTime @default(now())
+  ProjectProgramme ProjectProgramme @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+  ProgrammeRevision ProgrammeRevision?
+  ActivityExecution ActivityExecution[]
+  ActivityProgressUpdate ActivityProgressUpdate[]
+  BoqActivityLink        BoqActivityLink[]
+
+  @@index([programmeId])
+  @@unique([revisionId])
+  @@index([revisionId])
+}
+
+model ProgrammeComment {
+  id        String   @id @default(uuid())
+  programmeId String
+  body      String
+  createdAt DateTime @default(now())
+  ProjectProgramme ProjectProgramme @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+
+  @@index([programmeId])
+}
+
+model ActivityExecution {
+  id                    String   @id @default(uuid())
+  programmeId           String
+  projectId             String
+  stableActivityId      String
+  baselineId            String?
+  status                ActivityExecutionStatus @default(NOT_STARTED)
+  percentComplete       Int      @default(0)
+  actualStartDate       DateTime?
+  actualFinishDate      DateTime?
+  remainingDurationDays Int?
+  lastProgressUpdateId  String?  @unique
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  ProjectProgramme      ProjectProgramme @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+  Project               Project  @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  ProgrammeBaseline     ProgrammeBaseline? @relation(fields: [baselineId], references: [id], onDelete: SetNull)
+  lastProgressUpdate    ActivityProgressUpdate? @relation("ActivityExecutionLastProgressUpdate", fields: [lastProgressUpdateId], references: [id], onDelete: SetNull)
+  progressUpdates       ActivityProgressUpdate[] @relation("ActivityExecutionProgressUpdates")
+  ActivityProgressEvidence ActivityProgressEvidence[]
+  ResourceAllocation    ResourceAllocation[]
+
+  @@unique([programmeId, stableActivityId])
+  @@index([projectId])
+  @@index([programmeId])
+  @@index([stableActivityId])
+  @@index([baselineId])
+}
+
+model ActivityProgressUpdate {
+  id                    String   @id @default(uuid())
+  executionId           String
+  programmeId           String
+  projectId             String
+  stableActivityId      String
+  baselineId            String?
+  status                ActivityExecutionStatus
+  percentComplete       Int
+  actualStartDate       DateTime?
+  actualFinishDate      DateTime?
+  remainingDurationDays Int?
+  progressNote          String?
+  delayHoldReason       String?
+  correctionReason      String?
+  isCorrection          Boolean  @default(false)
+  reportedById          String
+  reportedAt            DateTime @default(now())
+  ActivityExecution     ActivityExecution @relation("ActivityExecutionProgressUpdates", fields: [executionId], references: [id], onDelete: Cascade)
+  activityExecutionLast ActivityExecution? @relation("ActivityExecutionLastProgressUpdate")
+  ProjectProgramme      ProjectProgramme @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+  Project               Project  @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  ProgrammeBaseline     ProgrammeBaseline? @relation(fields: [baselineId], references: [id], onDelete: SetNull)
+  User                  User     @relation(fields: [reportedById], references: [id], onDelete: Restrict)
+  ActivityProgressEvidence ActivityProgressEvidence[]
+
+  @@index([executionId])
+  @@index([programmeId, stableActivityId])
+  @@index([projectId])
+  @@index([reportedById])
+  @@index([reportedAt])
+}
+
+model ActivityProgressEvidence {
+  id                String   @id @default(uuid())
+  executionId       String
+  progressUpdateId  String
+  evidenceId        String?
+  projectDocumentId String?
+  fileName          String?
+  storageKey        String?
+  mimeType          String?
+  ActivityExecution ActivityExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  ActivityProgressUpdate ActivityProgressUpdate @relation(fields: [progressUpdateId], references: [id], onDelete: Cascade)
+
+  @@index([executionId])
+  @@index([progressUpdateId])
+  @@index([evidenceId])
+}
+
+model CollectionInstruction {
+  id                    String   @id @default(uuid())
+  projectId             String
+  clientId              String
+  amountMinor           Int
+  currency              String
+  status                CollectionStatus @default(PENDING)
+  idempotencyKey        String   @unique
+  requestFingerprint    String
+  externalReference     String?  @unique
+  providerTransactionRef String? @unique
+  provider              String?
+  msisdnLast4           String?
+  callbackPayloadHash   String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  Project               Project  @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  User                  User     @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  CollectionEvent       CollectionEvent[]
+
+  @@index([projectId])
+  @@index([clientId])
+  @@index([status])
+  @@index([externalReference])
+  @@index([providerTransactionRef])
+}
+
+model CollectionEvent {
+  id                    String   @id @default(uuid())
+  collectionInstructionId String
+  provider              String
+  providerEventId       String
+  providerRef           String
+  status                CollectionEventStatus
+  amountMinor           Int
+  currency              String?
+  processedAt           DateTime?
+  signatureVerified     Boolean  @default(false)
+  createdAt             DateTime @default(now())
+  CollectionInstruction CollectionInstruction @relation(fields: [collectionInstructionId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerEventId])
+  @@index([collectionInstructionId])
+  @@index([providerRef])
+}
+
+model Equipment {
+  id              String   @id @default(uuid())
+  contractorId    String
+  name            String
+  category        String?
+  type            String?
+  make            String?
+  model           String?
+  serialNumber    String?
+  registrationNo  String?
+  capacity        String?
+  unit            String?
+  hourlyRateMinor Int?
+  dailyRateMinor  Int?
+  status          ResourceStatus @default(ACTIVE)
+  skills          String[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  Contractor      Contractor @relation(fields: [contractorId], references: [id], onDelete: Restrict)
+  ResourceCalendar ResourceCalendar[]
+  ResourceUnavailability ResourceUnavailability[]
+  ResourceAllocation ResourceAllocation[]
+
+  @@index([contractorId])
+  @@index([status])
+  @@index([category])
+}
+
+model ResourceCalendar {
+  id          String   @id @default(uuid())
+  workerId    String?  @unique
+  equipmentId String?  @unique
+  teamId      String?  @unique
+  timezone    String   @default("UTC")
+  workingDays Int[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  Worker      Worker?  @relation(fields: [workerId], references: [id], onDelete: Restrict)
+  Equipment   Equipment? @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+  Team        Team?    @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  ResourceHoliday ResourceHoliday[]
+  ResourceCalendarException ResourceCalendarException[]
+
+  @@index([workerId])
+  @@index([equipmentId])
+  @@index([teamId])
+}
+
+model ResourceHoliday {
+  id        String   @id @default(uuid())
+  calendarId String
+  date      DateTime
+  ResourceCalendar ResourceCalendar @relation(fields: [calendarId], references: [id], onDelete: Restrict)
+
+  @@index([calendarId])
+}
+
+model ResourceCalendarException {
+  id        String   @id @default(uuid())
+  calendarId String
+  date      DateTime
+  isWorking Boolean
+  ResourceCalendar ResourceCalendar @relation(fields: [calendarId], references: [id], onDelete: Restrict)
+
+  @@index([calendarId])
+}
+
+model ResourceUnavailability {
+  id          String   @id @default(uuid())
+  workerId    String?
+  equipmentId String?
+  teamId      String?
+  type        UnavailabilityType @default(OTHER)
+  title       String
+  description String?
+  startDate   DateTime
+  endDate     DateTime?
+  isAllDay    Boolean  @default(true)
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  Worker      Worker?  @relation(fields: [workerId], references: [id], onDelete: Restrict)
+  Equipment   Equipment? @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+  Team        Team?    @relation(fields: [teamId], references: [id], onDelete: Restrict)
+
+  @@index([workerId])
+  @@index([equipmentId])
+  @@index([teamId])
+  @@index([startDate, endDate])
+}
+
+model ResourceAllocation {
+  id                  String   @id @default(uuid())
+  projectId           String
+  programmeId         String
+  activityId          String
+  resourceType        String
+  workerId            String?
+  equipmentId         String?
+  teamId              String?
+  category            ResourceCategory
+  status              AllocationStatus @default(PLANNED)
+  plannedStartDate    DateTime
+  plannedFinishDate   DateTime?
+  actualStartDate     DateTime?
+  actualFinishDate    DateTime?
+  allocationUnits     Decimal? @db.Decimal(6, 2)
+  allocationPercent   Int?
+  plannedHours        Decimal? @db.Decimal(8, 2)
+  plannedQuantity     Decimal? @db.Decimal(10, 2)
+  role                String?
+  responsibilities    String?
+  costRateMinor       Int?
+  costCurrency        String   @default("TZS")
+  createdBy           String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  Project             Project  @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  ProjectProgramme    ProjectProgramme @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+  ProgrammeActivity   ProgrammeActivity @relation(fields: [activityId], references: [id], onDelete: Restrict)
+  Worker              Worker?  @relation(fields: [workerId], references: [id], onDelete: Restrict)
+  Equipment           Equipment? @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+  Team                Team?    @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  ActivityExecution   ActivityExecution[]
+
+  @@index([projectId])
+  @@index([programmeId])
+  @@index([activityId])
+  @@index([workerId])
+  @@index([equipmentId])
+  @@index([teamId])
+  @@index([status])
+  @@index([plannedStartDate, plannedFinishDate])
+}
+
+model Team {
+  id          String   @id @default(uuid())
+  contractorId String
+  name        String
+  description String?
+  status      ResourceStatus @default(ACTIVE)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  Contractor  Contractor @relation(fields: [contractorId], references: [id], onDelete: Restrict)
+  TeamMember  TeamMember[]
+  ResourceCalendar ResourceCalendar[]
+  ResourceUnavailability ResourceUnavailability[]
+  ResourceAllocation ResourceAllocation[]
+
+  @@index([contractorId])
+  @@index([status])
+  @@index([name])
+}
+
+model TeamMember {
+  id        String   @id @default(uuid())
+  teamId    String
+  workerId  String
+  joinedAt  DateTime @default(now())
+  leftAt    DateTime?
+  isActive  Boolean  @default(true)
+  Team      Team     @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  Worker    Worker   @relation(fields: [workerId], references: [id], onDelete: Restrict)
+
+  @@index([teamId])
+  @@index([workerId])
+  @@unique([teamId, workerId])
+}
+
+model ProjectExpense {
+  id                  String   @id @default(uuid())
+  projectId           String
+  createdById         String
+  boqId               String?
+  boqItemId           String?
+  boqSectionId        String?
+  procurementRequestId String?
+  procurementPurchaseId String?
+  expenseDate         DateTime
+  description         String
+  amountMinor         Int
+  currency            String   @default("TZS")
+  category            String
+  supplierPayee       String?
+  reference           String?
+  evidenceId          String?
+  projectDocumentId   String?
+  status              ProjectExpenseStatus @default(ACTIVE)
+  correctionOfId      String?
+  correctionReason    String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  Project             Project  @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  User                User     @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  Boq                 Boq?     @relation(fields: [boqId], references: [id], onDelete: SetNull)
+  BoqItem             BoqItem? @relation(fields: [boqItemId], references: [id], onDelete: SetNull)
+  BoqSection          BoqSection? @relation(fields: [boqSectionId], references: [id], onDelete: SetNull)
+  ProcurementRequest  ProcurementRequest? @relation(fields: [procurementRequestId], references: [id], onDelete: SetNull)
+  ProcurementPurchase ProcurementPurchase? @relation(fields: [procurementPurchaseId], references: [id], onDelete: SetNull)
+  correctionOf        ProjectExpense? @relation("ProjectExpenseCorrections", fields: [correctionOfId], references: [id], onDelete: SetNull)
+  corrections         ProjectExpense[] @relation("ProjectExpenseCorrections")
+
+  @@index([projectId])
+  @@index([expenseDate])
+  @@index([category])
+  @@index([boqItemId])
+  @@index([boqSectionId])
+  @@index([status])
+  @@unique([correctionOfId])
+}
+
+model ProgrammeRevision {
+  id                  String   @id @default(uuid())
+  programmeId         String
+  revisionNumber      Int
+  baseBaselineId      String   @unique
+  status              ProgrammeRevisionStatus
+  title               String?
+  reason              String?
+  changeDescription   String?
+  createdBy           String?
+  submittedBy         String?
+  submittedAt         DateTime?
+  reviewedBy          String?
+  reviewedAt          DateTime?
+  decisionReason      String?
+  version             Int      @default(1)
+  programmeStartDate  DateTime?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  ProjectProgramme    ProjectProgramme @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+  ProgrammeBaseline   ProgrammeBaseline @relation(fields: [baseBaselineId], references: [id], onDelete: Restrict)
+  ProgrammeRevisionActivity ProgrammeRevisionActivity[]
+  ProgrammeRevisionDependency ProgrammeRevisionDependency[]
+  ProgrammeRevisionCalendar ProgrammeRevisionCalendar?
+  ProgrammeRevisionMilestone ProgrammeRevisionMilestone[]
+  ProgrammeRevisionEvent ProgrammeRevisionEvent[]
+  BoqActivityLink        BoqActivityLink[]
+
+  @@unique([programmeId, revisionNumber])
+  @@index([programmeId])
+  @@index([baseBaselineId])
+  @@index([status])
+}
+
+model ProgrammeRevisionActivity {
+  id            String   @id @default(uuid())
+  revisionId    String
+  sourceActivityId String?
+  name          String
+  durationDays  Int      @default(0)
+  isMilestone   Boolean  @default(false)
+  parentId      String?
+  wbsCode       String?
+  calendarId    String?
+  sequence      Int?
+  startDate     DateTime?
+  finishDate    DateTime?
+  notes         String?
+  ProgrammeRevision ProgrammeRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  parent        ProgrammeRevisionActivity? @relation("ProgrammeRevisionActivityHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children      ProgrammeRevisionActivity[] @relation("ProgrammeRevisionActivityHierarchy")
+  ProgrammeRevisionDependency_predecessor ProgrammeRevisionDependency[] @relation("ProgrammeRevisionDependencyPredecessor")
+  ProgrammeRevisionDependency_successor ProgrammeRevisionDependency[] @relation("ProgrammeRevisionDependencySuccessor")
+
+  @@index([revisionId])
+  @@index([sourceActivityId])
+  @@index([parentId])
+}
+
+model ProgrammeRevisionDependency {
+  id            String   @id @default(uuid())
+  revisionId    String
+  predecessorId String
+  successorId   String
+  type          String
+  offsetWorkingDays Int  @default(0)
+  ProgrammeRevision ProgrammeRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  predecessor   ProgrammeRevisionActivity @relation("ProgrammeRevisionDependencyPredecessor", fields: [predecessorId], references: [id], onDelete: Restrict)
+  successor     ProgrammeRevisionActivity @relation("ProgrammeRevisionDependencySuccessor", fields: [successorId], references: [id], onDelete: Restrict)
+
+  @@unique([revisionId, predecessorId, successorId, type])
+  @@index([revisionId])
+  @@index([predecessorId])
+  @@index([successorId])
+}
+
+model ProgrammeRevisionCalendar {
+  id        String   @id @default(uuid())
+  revisionId String  @unique
+  timezone  String   @default("UTC")
+  workingDays Int[]
+  ProgrammeRevision ProgrammeRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  ProgrammeRevisionHoliday ProgrammeRevisionHoliday[]
+  ProgrammeRevisionException ProgrammeRevisionException[]
+
+  @@index([revisionId])
+}
+
+model ProgrammeRevisionHoliday {
+  id        String   @id @default(uuid())
+  calendarId String
+  date      DateTime
+  ProgrammeRevisionCalendar ProgrammeRevisionCalendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+
+  @@index([calendarId])
+}
+
+model ProgrammeRevisionException {
+  id        String   @id @default(uuid())
+  calendarId String
+  date      DateTime
+  isWorking Boolean
+  ProgrammeRevisionCalendar ProgrammeRevisionCalendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+
+  @@index([calendarId])
+}
+
+model ProgrammeRevisionMilestone {
+  id        String   @id @default(uuid())
+  revisionId String
+  activityId String?
+  name      String
+  ProgrammeRevision ProgrammeRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+
+  @@index([revisionId])
+}
+
+model ProgrammeRevisionEvent {
+  id        String   @id @default(uuid())
+  revisionId String
+  eventType String
+  actorId   String?
+  details   Json?
+  createdAt DateTime @default(now())
+  ProgrammeRevision ProgrammeRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+
+  @@index([revisionId])
+}
+
 model Boq {
   id                String         @id @default(uuid())
   projectId         String
@@ -1345,6 +2544,8 @@ model Boq {
   BoqVariation      BoqVariation[]
   ProcurementRequest ProcurementRequest[]
   Document          Document[]
+  ProjectExpense    ProjectExpense[]
+  BoqActivityLink   BoqActivityLink[]
 
   @@index([projectId])
   @@index([status])
@@ -1363,6 +2564,7 @@ model BoqSection {
   updatedAt     DateTime  @updatedAt
   Boq           Boq       @relation(fields: [boqId], references: [id], onDelete: Cascade)
   BoqItem       BoqItem[]
+  ProjectExpense ProjectExpense[]
 
   @@index([boqId])
 }
@@ -1422,6 +2624,10 @@ model BoqItem {
   Boq           Boq         @relation(fields: [boqId], references: [id], onDelete: Cascade)
   BoqSection    BoqSection? @relation(fields: [sectionId], references: [id])
   ProcurementRequestItem ProcurementRequestItem[]
+  ProjectExpense ProjectExpense[]
+  ContractAdminVariationItem ContractAdminVariationItem[]
+  BoqActivityLink BoqActivityLink[]
+  QuantityMeasurement QuantityMeasurement[]
 
   @@index([boqId])
   @@index([sectionId])
@@ -1522,6 +2728,12 @@ model Worker {
   WorkerAssignment WorkerAssignment[]
   Attendance      Attendance[]
   WorkTask        WorkTask[]
+  ResourceCalendar ResourceCalendar[]
+  ResourceUnavailability ResourceUnavailability[]
+  ResourceAllocation ResourceAllocation[]
+  TeamMember      TeamMember[]
+  SiteCorrectiveAction SiteCorrectiveAction[]
+  SiteIssue       SiteIssue[]
 
   @@index([contractorId])
   @@index([status])
@@ -1611,6 +2823,7 @@ model ProcurementRequest {
   ProcurementQuotation   ProcurementQuotation[]
   ProcurementPurchase    ProcurementPurchase[]
   ProcurementDelivery    ProcurementDelivery[]
+  ProjectExpense         ProjectExpense[]
 
   @@index([projectId])
   @@index([status])
@@ -1663,6 +2876,7 @@ model ProcurementPurchase {
   notes                String?
   ProcurementRequest   ProcurementRequest @relation(fields: [procurementRequestId], references: [id], onDelete: Cascade)
   User                 User?              @relation(fields: [purchasedById], references: [id])
+  ProjectExpense       ProjectExpense[]
 
   @@index([procurementRequestId])
 }
@@ -1675,6 +2889,11 @@ model ProcurementDelivery {
   receivedById         String?
   notes                String?
   status               String             @default("DELIVERED")
+  receivedConfirmed    Boolean            @default(false)
+  receivedQuantity     Decimal?           @db.Decimal(18, 6)
+  expectedQuantity     Decimal?           @db.Decimal(18, 6)
+  damageNotes          String?
+  shortageNotes        String?
   ProcurementRequest   ProcurementRequest @relation(fields: [procurementRequestId], references: [id], onDelete: Cascade)
   User                 User?              @relation(fields: [receivedById], references: [id])
 
@@ -1705,4 +2924,1266 @@ model Document {
   @@index([projectId])
   @@index([boqId])
   @@index([contractorId])
+}
+
+model Organization {
+  id                  String   @id @default(uuid())
+  name                String
+  slug                String   @unique
+  legalName           String?
+  registrationNumber  String?  @unique
+  ownerUserId         String
+  settings            Json?    @default("{}")
+  isActive            Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  Owner               User                    @relation("OrganizationOwner", fields: [ownerUserId], references: [id])
+  Memberships         OrganizationMembership[]
+  Projects            Project[]               @relation("OrganizationProjects")
+  Participations      ProjectOrganization[]
+  Invitations         OrganizationInvitation[]
+  AuditLog            AuditLog[]
+  Contractors         Contractor[]
+  Notifications       Notification[]
+  ProjectMemberships  ProjectMembership[]
+
+  @@index([slug])
+  @@index([ownerUserId])
+  @@index([registrationNumber])
+  @@index([isActive])
+}
+
+model OrganizationMembership {
+  id             String   @id @default(uuid())
+  organizationId String
+  userId         String
+  role           OrgRole  @default(MEMBER)
+  status         MembershipStatus @default(ACTIVE)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  leftAt         DateTime?
+
+  Organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  User           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([organizationId])
+  @@index([userId])
+  @@index([status])
+}
+
+model OrganizationInvitation {
+  id             String   @id @default(uuid())
+  organizationId String
+  email          String
+  tokenHash      String   @unique
+  invitedByUserId String
+  role           OrgRole
+  status         InvitationStatus @default(PENDING)
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+
+  Organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  InvitedBy      User       @relation("OrganizationInvitationInvitedBy", fields: [invitedByUserId], references: [id])
+
+  @@index([organizationId])
+  @@index([tokenHash])
+  @@index([status])
+  @@index([email, status])
+}
+
+model ProjectOrganization {
+  id                  String   @id @default(uuid())
+  projectId           String
+  organizationId      String
+  participationRole   ProjectParticipationRole
+  joinedAt            DateTime @default(now())
+  leftAt              DateTime?
+
+  Project             Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  Organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, organizationId])
+  @@index([projectId])
+  @@index([organizationId])
+}
+
+model ProjectMembership {
+  id                  String   @id @default(uuid())
+  projectId           String
+  userId              String
+  organizationId      String
+  role                ProjectRole @default(MEMBER)
+  permissions         Json?    @default("[]")
+  invitedByUserId     String?
+  joinedAt            DateTime @default(now())
+  leftAt              DateTime?
+
+  Project             Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  User                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  Organization        Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([projectId, userId])
+  @@index([projectId])
+  @@index([userId])
+  @@index([organizationId])
+}
+
+model EmergencyAccessGrant {
+  id                  String   @id @default(uuid())
+  projectId           String
+  userId              String
+  grantedByUserId     String
+  approvedByUserId    String?
+  reason              String
+  permittedActions    String[]
+  status              EmergencyAccessStatus @default(PENDING_APPROVAL)
+  expiresAt           DateTime
+  revokedAt           DateTime?
+  revokedByUserId     String?
+  createdAt           DateTime @default(now())
+
+  Project             Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  User                User     @relation("EmergencyAccessGrantUser", fields: [userId], references: [id], onDelete: Cascade)
+  GrantedBy           User     @relation("EmergencyAccessGrantGrantedBy", fields: [grantedByUserId], references: [id])
+  ApprovedBy          User?    @relation("EmergencyAccessGrantApprovedBy", fields: [approvedByUserId], references: [id])
+  RevokedBy           User?    @relation("EmergencyAccessGrantRevokedBy", fields: [revokedByUserId], references: [id])
+
+  @@index([projectId])
+  @@index([userId])
+  @@index([grantedByUserId])
+  @@index([approvedByUserId])
+  @@index([status])
+  @@index([expiresAt])
+}
+
+model OperationalJobRun {
+  id              String                    @id @default(uuid())
+  jobKey          String
+  trigger         String                    @default("scheduler")
+  status          OperationalJobRunStatus   @default(RUNNING)
+  startedAt       DateTime                  @default(now())
+  finishedAt      DateTime?
+  leaseOwner      String?
+  leaseExpiresAt  DateTime?
+  attempt         Int                       @default(1)
+  organizationId  String?
+  dedupeKey       String?
+  summary         Json?
+  errorMessage    String?
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
+
+  @@index([jobKey, startedAt])
+  @@index([jobKey, status])
+  @@index([status, leaseExpiresAt])
+  @@index([organizationId, jobKey, dedupeKey])
+  @@unique([organizationId, jobKey, dedupeKey])
+}
+
+model SiteDiary {
+  id              String   @id @default(uuid())
+  projectId       String
+  reportDate      DateTime
+  summary         String
+  weather         String?
+  siteConditions  String?
+  workCarriedOut  String?
+  delays          String?
+  siteInstructions String?
+  safetyObservations String?
+  status          SiteDiaryStatus @default(DRAFT)
+  visibility      SiteVisibility @default(INTERNAL)
+  isFinalized     Boolean   @default(false)
+  finalizedAt     DateTime?
+  finalizedById   String?
+  supersedesId    String?
+  createdById     String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime
+  Project         Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  createdBy       User      @relation("SiteDiaryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  finalizedBy     User?     @relation("SiteDiaryFinalizedBy", fields: [finalizedById], references: [id], onDelete: SetNull)
+  supersedes      SiteDiary? @relation("SiteDiarySupersedes", fields: [supersedesId], references: [id], onDelete: SetNull)
+  supersededBy    SiteDiary[] @relation("SiteDiarySupersedes")
+  activities      SiteDiaryActivity[]
+  evidenceLinks   SiteDiaryEvidence[]
+
+  @@index([projectId, reportDate])
+  @@index([projectId, status])
+  @@index([createdById])
+  @@index([supersedesId])
+}
+
+model SiteDiaryActivity {
+  id             String   @id @default(uuid())
+  diaryId        String
+  programmeId    String?
+  stableActivityId String?
+  activityName   String
+  notes          String?
+  SiteDiary      SiteDiary @relation(fields: [diaryId], references: [id], onDelete: Cascade)
+
+  @@index([diaryId])
+  @@index([stableActivityId])
+}
+
+model SiteDiaryEvidence {
+  id             String   @id @default(uuid())
+  diaryId        String
+  evidenceId     String?
+  projectDocumentId String?
+  fileName       String
+  caption        String?
+  createdAt      DateTime @default(now())
+  SiteDiary      SiteDiary @relation(fields: [diaryId], references: [id], onDelete: Cascade)
+  Evidence       Evidence? @relation(fields: [evidenceId], references: [id], onDelete: SetNull)
+
+  @@index([diaryId])
+  @@index([evidenceId])
+}
+
+model SiteInspection {
+  id                String   @id @default(uuid())
+  projectId         String
+  programmeId       String?
+  stableActivityId  String?
+  inspectionDate    DateTime
+  inspectionType    String
+  location          String?
+  checklist         String?
+  observations      String?
+  outcome           SiteInspectionOutcome @default(PENDING)
+  visibility        SiteVisibility @default(INTERNAL)
+  createdById       String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime
+  Project           Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  User              User      @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  correctiveActions SiteCorrectiveAction[]
+  evidence          SiteInspectionEvidence[]
+
+  @@index([projectId, inspectionDate])
+  @@index([projectId, outcome])
+}
+
+model SiteCorrectiveAction {
+  id                String   @id @default(uuid())
+  inspectionId      String
+  projectId         String
+  description       String
+  responsibleUserId String?
+  responsibleWorkerId String?
+  targetDate        DateTime?
+  status            SiteCorrectiveActionStatus @default(OPEN)
+  resolutionNotes   String?
+  createdById       String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime
+  Inspection        SiteInspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  Project           Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  createdBy         User      @relation("SiteCorrectiveActionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  responsibleUser   User?     @relation("SiteCorrectiveActionResponsibleUser", fields: [responsibleUserId], references: [id], onDelete: SetNull)
+  responsibleWorker Worker?   @relation(fields: [responsibleWorkerId], references: [id], onDelete: SetNull)
+
+  @@index([inspectionId])
+  @@index([projectId, status])
+}
+
+model SiteInspectionEvidence {
+  id             String   @id @default(uuid())
+  inspectionId   String
+  evidenceId     String?
+  projectDocumentId String?
+  fileName       String
+  caption        String?
+  createdAt      DateTime @default(now())
+  Inspection     SiteInspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  Evidence       Evidence? @relation(fields: [evidenceId], references: [id], onDelete: SetNull)
+
+  @@index([inspectionId])
+  @@index([evidenceId])
+}
+
+model SiteIssue {
+  id                    String   @id @default(uuid())
+  projectId             String
+  programmeId           String?
+  stableActivityId      String?
+  title                 String
+  description           String
+  category              String
+  priority              SiteIssuePriority @default(MEDIUM)
+  status                SiteIssueStatus @default(OPEN)
+  visibility            SiteVisibility @default(INTERNAL)
+  dateRaised            DateTime @default(now())
+  targetResolutionDate  DateTime?
+  impactNotes           String?
+  delayNotes            String?
+  resolutionNotes       String?
+  responsibleUserId     String?
+  responsibleWorkerId   String?
+  createdById           String
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime
+  Project               Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  createdBy             User      @relation("SiteIssueCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  responsibleUser       User?     @relation("SiteIssueResponsibleUser", fields: [responsibleUserId], references: [id], onDelete: SetNull)
+  responsibleWorker     Worker?   @relation(fields: [responsibleWorkerId], references: [id], onDelete: SetNull)
+  history               SiteIssueHistory[]
+  evidence              SiteIssueEvidence[]
+  projectDefect         ProjectDefect[]
+
+  @@index([projectId, status])
+  @@index([projectId, category])
+  @@index([projectId, priority])
+}
+
+model SiteIssueHistory {
+  id        String   @id @default(uuid())
+  issueId   String
+  projectId String
+  actorId   String
+  action    String
+  fromStatus String?
+  toStatus  String?
+  notes     String?
+  createdAt DateTime @default(now())
+  Issue     SiteIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  Project   Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  Actor     User    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([issueId, createdAt])
+  @@index([projectId])
+}
+
+model SiteIssueEvidence {
+  id             String   @id @default(uuid())
+  issueId        String
+  evidenceId     String?
+  projectDocumentId String?
+  fileName       String
+  caption        String?
+  createdAt      DateTime @default(now())
+  Issue          SiteIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  Evidence       Evidence? @relation(fields: [evidenceId], references: [id], onDelete: SetNull)
+
+  @@index([issueId])
+  @@index([evidenceId])
+}
+
+model ProjectCommunication {
+  id                    String   @id @default(uuid())
+  projectId             String
+  reference             String
+  subject               String
+  description           String
+  category              CommunicationCategory
+  priority              CommunicationPriority @default(MEDIUM)
+  status                CommunicationStatus @default(DRAFT)
+  visibility            CommunicationVisibility @default(SHARED)
+  raisedById            String
+  addressedToUserId     String?
+  responsibleParty      String?
+  dueDate               DateTime?
+  programmeId           String?
+  stableActivityId      String?
+  siteIssueId           String?
+  siteDiaryId           String?
+  possibleVariation     Boolean  @default(false)
+  possibleDelay         Boolean  @default(false)
+  requiresAcknowledgement Boolean @default(false)
+  closedAt              DateTime?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime
+  Project               Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  raisedBy              User      @relation("ProjectCommunicationRaisedBy", fields: [raisedById], references: [id], onDelete: Restrict)
+  addressedToUser       User?     @relation("ProjectCommunicationAddressedTo", fields: [addressedToUserId], references: [id], onDelete: SetNull)
+  messages              ProjectCommunicationMessage[]
+  history               ProjectCommunicationHistory[]
+  evidence              ProjectCommunicationEvidence[]
+
+  @@index([projectId, status])
+  @@index([projectId, category])
+  @@index([projectId, dueDate])
+  @@index([raisedById])
+  @@index([addressedToUserId])
+  @@unique([projectId, reference])
+}
+
+model ProjectCommunicationMessage {
+  id             String   @id @default(uuid())
+  communicationId String
+  projectId      String
+  authorId       String
+  messageType    String  @default("MESSAGE")
+  body           String
+  statusAfter    CommunicationStatus?
+  createdAt      DateTime @default(now())
+  Communication  ProjectCommunication @relation(fields: [communicationId], references: [id], onDelete: Cascade)
+  Project        Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  Author         User    @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  projectCommunicationEvidence ProjectCommunicationEvidence[]
+
+  @@index([communicationId, createdAt])
+  @@index([projectId])
+}
+
+model ProjectCommunicationHistory {
+  id        String   @id @default(uuid())
+  communicationId String
+  projectId String
+  actorId   String
+  action    String
+  fromStatus String?
+  toStatus  String?
+  reason    String?
+  details   String?
+  createdAt DateTime @default(now())
+  Communication ProjectCommunication @relation(fields: [communicationId], references: [id], onDelete: Cascade)
+  Project   Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  Actor     User    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([communicationId, createdAt])
+  @@index([projectId])
+}
+
+model ProjectCommunicationEvidence {
+  id             String   @id @default(uuid())
+  communicationId String
+  messageId      String?
+  evidenceId     String?
+  projectDocumentId String?
+  fileName       String
+  caption        String?
+  createdById    String?
+  createdAt      DateTime @default(now())
+  Communication  ProjectCommunication @relation(fields: [communicationId], references: [id], onDelete: Cascade)
+  Message        ProjectCommunicationMessage? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  Evidence       Evidence? @relation(fields: [evidenceId], references: [id], onDelete: SetNull)
+
+  @@index([communicationId])
+  @@index([evidenceId])
+}
+
+model ContractAdminVariation {
+  id                    String   @id @default(uuid())
+  projectId             String
+  reference             String
+  title                 String
+  description           String
+  reason                String?
+  status                ContractAdminVariationStatus @default(DRAFT)
+  version               Int      @default(1)
+  submittedAt           DateTime?
+  reviewedAt            DateTime?
+  decidedAt             DateTime?
+  withdrawnAt           DateTime?
+  createdById           String
+  submittedById         String?
+  reviewedById          String?
+  decidedById           String?
+  withdrawnById         String?
+  claimedCostMinor      Int?
+  assessedCostMinor     Int?
+  approvedCostMinor     Int?
+  currency              String   @default("TZS")
+  boqImpactSummary      String?
+  scheduleImpactSummary String?
+  clarificationRequest  String?
+  decisionReason        String?
+  supersededById        String?
+  supersedesId          String? @unique
+  linkedCommunicationId String?
+  linkedProgrammeId     String?
+  stableActivityId      String?
+  idempotencyKey        String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime
+  Project               Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  createdBy             User      @relation("ContractAdminVariationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  submittedBy           User?     @relation("ContractAdminVariationSubmittedBy", fields: [submittedById], references: [id], onDelete: SetNull)
+  reviewedBy            User?     @relation("ContractAdminVariationReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  decidedBy             User?     @relation("ContractAdminVariationDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  withdrawnBy           User?     @relation("ContractAdminVariationWithdrawnBy", fields: [withdrawnById], references: [id], onDelete: SetNull)
+  supersededBy          ContractAdminVariation? @relation("ContractAdminVariationSupersedes", fields: [supersededById], references: [id], onDelete: Restrict)
+  supersedes            ContractAdminVariation? @relation("ContractAdminVariationSupersedes")
+  items                 ContractAdminVariationItem[]
+  evidence              ContractAdminVariationEvidence[]
+  history               ContractAdminVariationHistory[]
+  contractualAmendment  ContractualAmendment[]
+
+  @@index([projectId, status])
+  @@index([projectId, createdAt])
+  @@index([linkedCommunicationId])
+  @@unique([projectId, reference])
+  @@unique([projectId, createdById, idempotencyKey])
+  @@unique([supersededById])
+}
+
+model ContractAdminVariationItem {
+  id           String   @id @default(uuid())
+  variationId  String
+  itemType     String  @default("ADDITION")
+  boqItemId    String?
+  description  String
+  unit         String?
+  quantity     Decimal? @db.Decimal(18, 6)
+  rateMinor    Int?
+  amountMinor  Int    @default(0)
+  sortOrder    Int    @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime
+  Variation    ContractAdminVariation @relation(fields: [variationId], references: [id], onDelete: Cascade)
+  BoqItem      BoqItem? @relation(fields: [boqItemId], references: [id], onDelete: SetNull)
+
+  @@index([variationId])
+  @@index([boqItemId])
+}
+
+model ContractAdminVariationEvidence {
+  id        String   @id @default(uuid())
+  variationId String
+  evidenceId String?
+  fileName   String
+  caption    String?
+  createdById String?
+  createdAt  DateTime @default(now())
+  Variation  ContractAdminVariation @relation(fields: [variationId], references: [id], onDelete: Cascade)
+  Evidence   Evidence? @relation(fields: [evidenceId], references: [id], onDelete: SetNull)
+
+  @@index([variationId])
+  @@index([evidenceId])
+}
+
+model ContractAdminVariationHistory {
+  id        String   @id @default(uuid())
+  variationId String
+  projectId String
+  actorId   String
+  action    String
+  fromStatus String?
+  toStatus  String?
+  reason    String?
+  details   Json?
+  version   Int?
+  createdAt DateTime @default(now())
+  Variation ContractAdminVariation @relation(fields: [variationId], references: [id], onDelete: Cascade)
+  Project   Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  Actor     User    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([variationId, createdAt])
+  @@index([projectId])
+}
+
+model ExtensionOfTimeApplication {
+  id                    String   @id @default(uuid())
+  projectId             String
+  reference             String
+  title                 String
+  delayEventDescription String
+  contractualBasis      String?
+  status                ContractAdminEotStatus @default(DRAFT)
+  version               Int      @default(1)
+  submittedAt           DateTime?
+  reviewedAt            DateTime?
+  decidedAt             DateTime?
+  withdrawnAt           DateTime?
+  createdById           String
+  submittedById         String?
+  reviewedById          String?
+  decidedById           String?
+  withdrawnById         String?
+  claimedDays           Int?
+  assessedDays          Int?
+  approvedDays          Int?
+  mitigationMeasures    String?
+  clarificationRequest  String?
+  decisionReason        String?
+  linkedProgrammeId     String?
+  linkedProgrammeRevisionId String?
+  linkedCommunicationId String?
+  stableActivityId      String?
+  idempotencyKey        String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime
+  Project               Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  createdBy             User      @relation("ExtensionOfTimeApplicationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  submittedBy           User?     @relation("ExtensionOfTimeApplicationSubmittedBy", fields: [submittedById], references: [id], onDelete: SetNull)
+  reviewedBy            User?     @relation("ExtensionOfTimeApplicationReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  decidedBy             User?     @relation("ExtensionOfTimeApplicationDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  withdrawnBy           User?     @relation("ExtensionOfTimeApplicationWithdrawnBy", fields: [withdrawnById], references: [id], onDelete: SetNull)
+  evidence              ExtensionOfTimeEvidence[]
+  history               ExtensionOfTimeHistory[]
+  contractualAmendment  ContractualAmendment[]
+
+  @@index([projectId, status])
+  @@index([projectId, createdAt])
+  @@index([linkedProgrammeId])
+  @@index([linkedCommunicationId])
+  @@unique([projectId, reference])
+  @@unique([projectId, createdById, idempotencyKey])
+}
+
+model ExtensionOfTimeEvidence {
+  id        String   @id @default(uuid())
+  eotId     String
+  evidenceId String?
+  fileName   String
+  caption    String?
+  createdById String?
+  createdAt  DateTime @default(now())
+  Eot        ExtensionOfTimeApplication @relation(fields: [eotId], references: [id], onDelete: Cascade)
+  Evidence   Evidence? @relation(fields: [evidenceId], references: [id], onDelete: SetNull)
+
+  @@index([eotId])
+  @@index([evidenceId])
+}
+
+model ExtensionOfTimeHistory {
+  id        String   @id @default(uuid())
+  eotId     String
+  projectId String
+  actorId   String
+  action    String
+  fromStatus String?
+  toStatus  String?
+  reason    String?
+  details   Json?
+  version   Int?
+  createdAt DateTime @default(now())
+  Eot       ExtensionOfTimeApplication @relation(fields: [eotId], references: [id], onDelete: Cascade)
+  Project   Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  Actor     User    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([eotId, createdAt])
+  @@index([projectId])
+}
+
+model ContractualAmendment {
+  id                             String   @id @default(uuid())
+  projectId                      String
+  impactType                     ContractualImpactType
+  status                         ContractualImpactStatus @default(APPLIED)
+  variationId                    String?
+  eotId                          String?
+  contractId                     String?
+  paymentAgreementId             String?
+  paymentAgreementVersionBefore  Int?
+  paymentAgreementVersionAfter   Int?
+  beforeContractValueMinor       Int?
+  afterContractValueMinor        Int?
+  beforeContractEndDate          DateTime?
+  afterContractEndDate           DateTime?
+  approvedCostDeltaMinor         Int?
+  approvedDaysDelta              Int?
+  approvedById                   String
+  approvedAt                     DateTime @default(now())
+  reason                         String?
+  details                        Json?
+  idempotencyKey                 String
+  createdAt                      DateTime @default(now())
+  Project                        Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  Variation                      ContractAdminVariation? @relation(fields: [variationId], references: [id], onDelete: SetNull)
+  Eot                            ExtensionOfTimeApplication? @relation(fields: [eotId], references: [id], onDelete: SetNull)
+  PaymentAgreement               PaymentAgreement? @relation(fields: [paymentAgreementId], references: [id], onDelete: SetNull)
+  ApprovedBy                     User      @relation(fields: [approvedById], references: [id], onDelete: Restrict)
+
+  @@unique([idempotencyKey])
+  @@index([projectId, createdAt])
+  @@index([variationId])
+  @@index([eotId])
+  @@index([paymentAgreementId])
+}
+
+model CompletionApplication {
+  id                    String   @id @default(uuid())
+  projectId             String
+  reference             String
+  type                  CompletionApplicationType @default(PRACTICAL_COMPLETION)
+  status                CompletionApplicationStatus @default(DRAFT)
+  version               Int      @default(1)
+  proposedCompletionDate DateTime
+  completionStatement   String
+  outstandingWorkSummary String?
+  contractorNotes       String?
+  createdById           String
+  submittedAt           DateTime?
+  submittedById         String?
+  reviewedAt            DateTime?
+  reviewedById          String?
+  decidedAt             DateTime?
+  decidedById           String?
+  decisionReason        String?
+  correctionRequest     String?
+  acceptedAt            DateTime?
+  rejectedAt            DateTime?
+  withdrawnAt           DateTime?
+  linkedPaymentMilestoneRef String?
+  metadata              Json?
+  idempotencyKey        String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime
+  Project               Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  createdBy             User      @relation("CompletionApplicationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  submittedBy           User?     @relation("CompletionApplicationSubmittedBy", fields: [submittedById], references: [id], onDelete: SetNull)
+  reviewedBy            User?     @relation("CompletionApplicationReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  decidedBy             User?     @relation("CompletionApplicationDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  evidence              CompletionApplicationEvidence[]
+  history               CompletionApplicationHistory[]
+  handoverItem          HandoverItem[]
+  projectDefect         ProjectDefect[]
+  defectsLiabilityPeriod DefectsLiabilityPeriod[]
+
+  @@index([projectId, status])
+  @@index([createdById])
+  @@unique([projectId, reference])
+}
+
+model CompletionApplicationEvidence {
+  id        String   @id @default(uuid())
+  applicationId String
+  evidenceId  String?
+  fileName    String
+  caption     String?
+  createdById String
+  createdAt   DateTime @default(now())
+  Application CompletionApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  Evidence    Evidence? @relation(fields: [evidenceId], references: [id], onDelete: SetNull)
+
+  @@index([applicationId])
+  @@index([evidenceId])
+}
+
+model CompletionApplicationHistory {
+  id        String   @id @default(uuid())
+  applicationId String
+  projectId String
+  actorId   String
+  action    String
+  fromStatus String?
+  toStatus  String?
+  reason    String?
+  details   Json?
+  version   Int?
+  createdAt DateTime @default(now())
+  Application CompletionApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  Project   Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  Actor     User    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([applicationId, createdAt])
+  @@index([projectId])
+}
+
+model HandoverItem {
+  id                  String   @id @default(uuid())
+  projectId           String
+  category            HandoverItemCategory
+  title               String
+  description         String?
+  status              HandoverItemStatus @default(REQUIRED)
+  required            Boolean  @default(true)
+  responsibleUserId   String?
+  responsibleLabel    String?
+  dueDate             DateTime?
+  submittedAt         DateTime?
+  submittedById       String?
+  acceptedAt          DateTime?
+  acceptedById        String?
+  rejectedAt          DateTime?
+  rejectedById        String?
+  decisionReason      String?
+  completionApplicationId String?
+  visibility          SiteVisibility @default(INTERNAL)
+  metadata            Json?
+  createdById         String
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime
+  Project             Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  createdBy           User      @relation("HandoverItemCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  responsibleUser     User?     @relation("HandoverItemResponsibleUser", fields: [responsibleUserId], references: [id], onDelete: SetNull)
+  CompletionApplication CompletionApplication? @relation(fields: [completionApplicationId], references: [id], onDelete: SetNull)
+  evidence            HandoverItemEvidence[]
+  history             HandoverItemHistory[]
+  projectDefect       ProjectDefect[]
+  warrantyItem        WarrantyItem[]
+
+  @@index([projectId, status])
+  @@index([projectId, category])
+  @@index([responsibleUserId])
+}
+
+model HandoverItemEvidence {
+  id        String   @id @default(uuid())
+  itemId    String
+  evidenceId String?
+  fileName   String
+  caption    String?
+  createdById String
+  createdAt  DateTime @default(now())
+  Item       HandoverItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  Evidence   Evidence? @relation(fields: [evidenceId], references: [id], onDelete: SetNull)
+
+  @@index([itemId])
+  @@index([evidenceId])
+}
+
+model HandoverItemHistory {
+  id        String   @id @default(uuid())
+  itemId    String
+  projectId String
+  actorId   String
+  action    String
+  fromStatus String?
+  toStatus  String?
+  reason    String?
+  details   String?
+  createdAt DateTime @default(now())
+  Item      HandoverItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  Project   Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  Actor     User    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([itemId, createdAt])
+  @@index([projectId])
+}
+
+model ProjectDefect {
+  id                    String   @id @default(uuid())
+  projectId             String
+  reference             String
+  description           String
+  location              String?
+  category              String?
+  severity              ProjectDefectSeverity @default(MEDIUM)
+  status                ProjectDefectStatus @default(OPEN)
+  responsibleUserId     String?
+  responsibleLabel      String?
+  reportedAt            DateTime @default(now())
+  agreedRectificationDate DateTime?
+  rectifiedAt           DateTime?
+  rectificationNotes    String?
+  verifiedAt            DateTime?
+  verifiedById          String?
+  closedAt              DateTime?
+  rejectionReason       String?
+  reopenReason          String?
+  reportedById          String
+  completionApplicationId String?
+  linkedSiteIssueId     String?
+  visibility            SiteVisibility @default(INTERNAL)
+  metadata              Json?
+  liabilityPeriodId     String?
+  handoverItemId        String?
+  warrantyItemId        String?
+  claimType             DefectClaimType @default(CONTRACTOR_LIABILITY_CLAIM)
+  liabilityDecision     DefectLiabilityDecision @default(PENDING_DECISION)
+  liabilityDecisionReason String?
+  liabilityDecidedAt    DateTime?
+  liabilityDecidedById  String?
+  acknowledgedAt        DateTime?
+  acknowledgedById      String?
+  inspectedAt           DateTime?
+  inspectionFindings    String?
+  proposedRemedy        String?
+  agreedResponseDate    DateTime?
+  disputeReason         String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime
+  Project               Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  reportedBy            User      @relation("ProjectDefectReportedBy", fields: [reportedById], references: [id], onDelete: Restrict)
+  responsibleUser       User?     @relation("ProjectDefectResponsibleUser", fields: [responsibleUserId], references: [id], onDelete: SetNull)
+  verifiedBy            User?     @relation("ProjectDefectVerifiedBy", fields: [verifiedById], references: [id], onDelete: SetNull)
+  liabilityDecidedBy    User?     @relation("ProjectDefectLiabilityDecidedBy", fields: [liabilityDecidedById], references: [id], onDelete: SetNull)
+  acknowledgedBy        User?     @relation("ProjectDefectAcknowledgedBy", fields: [acknowledgedById], references: [id], onDelete: SetNull)
+  CompletionApplication CompletionApplication? @relation(fields: [completionApplicationId], references: [id], onDelete: SetNull)
+  linkedSiteIssue       SiteIssue? @relation(fields: [linkedSiteIssueId], references: [id], onDelete: SetNull)
+  liabilityPeriod       DefectsLiabilityPeriod? @relation(fields: [liabilityPeriodId], references: [id], onDelete: SetNull)
+  handoverItem          HandoverItem? @relation(fields: [handoverItemId], references: [id], onDelete: SetNull)
+  warrantyItem          WarrantyItem? @relation(fields: [warrantyItemId], references: [id], onDelete: SetNull)
+  evidence              ProjectDefectEvidence[]
+  history               ProjectDefectHistory[]
+  warrantyClaim         WarrantyClaim[]
+  postHandoverInspection PostHandoverInspection[]
+
+  @@index([projectId, status])
+  @@index([linkedSiteIssueId])
+  @@index([responsibleUserId])
+  @@index([liabilityPeriodId])
+  @@index([handoverItemId])
+  @@index([warrantyItemId])
+  @@unique([projectId, reference])
+}
+
+model ProjectDefectEvidence {
+  id        String   @id @default(uuid())
+  defectId  String
+  evidenceId String?
+  fileName   String
+  caption    String?
+  kind       String?
+  createdById String
+  createdAt  DateTime @default(now())
+  Defect     ProjectDefect @relation(fields: [defectId], references: [id], onDelete: Cascade)
+  Evidence   Evidence? @relation(fields: [evidenceId], references: [id], onDelete: SetNull)
+
+  @@index([defectId])
+  @@index([evidenceId])
+}
+
+model ProjectDefectHistory {
+  id        String   @id @default(uuid())
+  defectId  String
+  projectId String
+  actorId   String
+  action    String
+  fromStatus String?
+  toStatus  String?
+  reason    String?
+  details   Json?
+  createdAt DateTime @default(now())
+  Defect    ProjectDefect @relation(fields: [defectId], references: [id], onDelete: Cascade)
+  Project   Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  Actor     User    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([defectId, createdAt])
+  @@index([projectId])
+}
+
+model DefectsLiabilityPeriod {
+  id                    String   @id @default(uuid())
+  projectId             String
+  title                 String   @default("Defects Liability Period")
+  status                DefectsLiabilityPeriodStatus @default(REQUIRES_CONFIRMATION)
+  sourceEvent           DefectsLiabilityPeriodSourceEvent @default(PRACTICAL_COMPLETION_ACCEPTANCE)
+  startDate             DateTime?
+  endDate               DateTime?
+  durationDays          Int?
+  contractualSourceRef  String?
+  contractualDocumentName String?
+  completionApplicationId String?
+  responsibleContractorId String?
+  clientUserId          String?
+  requiresConfirmation  Boolean  @default(true)
+  confirmationNote      String?
+  timezone              String?
+  metadata              Json?
+  createdById           String
+  decidedById           String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime
+  Project               Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  createdBy             User      @relation("DefectsLiabilityPeriodCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  decidedBy             User?     @relation("DefectsLiabilityPeriodDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  CompletionApplication CompletionApplication? @relation(fields: [completionApplicationId], references: [id], onDelete: SetNull)
+  amendments            DefectsLiabilityPeriodAmendment[]
+  defects               ProjectDefect[]
+
+  @@index([projectId, status])
+}
+
+model DefectsLiabilityPeriodAmendment {
+  id                    String   @id @default(uuid())
+  liabilityPeriodId     String
+  projectId             String
+  action                String
+  previousStartDate     DateTime?
+  previousEndDate       DateTime?
+  newStartDate          DateTime?
+  newEndDate            DateTime?
+  previousStatus        String?
+  newStatus             String?
+  reason                String?
+  contractualBasis      String?
+  authorizationRef      String?
+  authorizedById        String
+  authorizedAt          DateTime @default(now())
+  details               Json?
+  LiabilityPeriod       DefectsLiabilityPeriod @relation(fields: [liabilityPeriodId], references: [id], onDelete: Cascade)
+  Project               Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+
+  @@index([liabilityPeriodId, authorizedAt])
+  @@index([projectId])
+}
+
+model WarrantyItem {
+  id                 String   @id @default(uuid())
+  projectId          String
+  assetOrItem        String
+  description        String?
+  manufacturer       String?
+  supplier           String?
+  warrantyProvider   String?
+  warrantyType       String?
+  coverageDescription String?
+  startDate          DateTime?
+  expiryDate         DateTime?
+  certificateReference String?
+  conditions         String?
+  exclusions         String?
+  maintenanceRequirements String?
+  claimContact       String?
+  claimReference     String?
+  linkedHandoverItemId String?
+  linkedProcurementRef String?
+  status             WarrantyStatus @default(ACTIVE)
+  metadata           Json?
+  createdById        String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime
+  Project            Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  User               User      @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  linkedHandoverItem HandoverItem? @relation(fields: [linkedHandoverItemId], references: [id], onDelete: SetNull)
+  evidence           WarrantyItemEvidence[]
+  claims             WarrantyClaim[]
+  projectDefect      ProjectDefect[]
+
+  @@index([projectId, status])
+  @@index([expiryDate])
+}
+
+model WarrantyItemEvidence {
+  id        String   @id @default(uuid())
+  warrantyItemId String
+  evidenceId String?
+  fileName   String
+  caption    String?
+  createdById String
+  createdAt  DateTime @default(now())
+  WarrantyItem WarrantyItem @relation(fields: [warrantyItemId], references: [id], onDelete: Cascade)
+  Evidence   Evidence? @relation(fields: [evidenceId], references: [id], onDelete: SetNull)
+
+  @@index([warrantyItemId])
+  @@index([evidenceId])
+}
+
+model WarrantyClaim {
+  id                 String   @id @default(uuid())
+  warrantyItemId     String
+  projectId          String
+  defectId           String?
+  reference          String
+  status             WarrantyClaimStatus @default(SUBMITTED)
+  description        String
+  outcome            String?
+  providerReference  String?
+  responseNotes      String?
+  submittedAt        DateTime @default(now())
+  respondedAt        DateTime?
+  resolvedAt         DateTime?
+  createdById        String
+  decidedById        String?
+  metadata           Json?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime
+  WarrantyItem       WarrantyItem @relation(fields: [warrantyItemId], references: [id], onDelete: Cascade)
+  Project            Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  Defect             ProjectDefect? @relation(fields: [defectId], references: [id], onDelete: SetNull)
+  createdBy          User      @relation("WarrantyClaimCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  decidedBy          User?     @relation("WarrantyClaimDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  evidence           WarrantyClaimEvidence[]
+  history            WarrantyClaimHistory[]
+  postHandoverInspection PostHandoverInspection[]
+
+  @@index([warrantyItemId, status])
+  @@index([defectId])
+  @@unique([projectId, reference])
+}
+
+model WarrantyClaimEvidence {
+  id        String   @id @default(uuid())
+  warrantyClaimId String
+  evidenceId String?
+  fileName   String
+  caption    String?
+  createdById String
+  createdAt  DateTime @default(now())
+  WarrantyClaim WarrantyClaim @relation(fields: [warrantyClaimId], references: [id], onDelete: Cascade)
+  Evidence   Evidence? @relation(fields: [evidenceId], references: [id], onDelete: SetNull)
+
+  @@index([warrantyClaimId])
+  @@index([evidenceId])
+}
+
+model WarrantyClaimHistory {
+  id        String   @id @default(uuid())
+  warrantyClaimId String
+  projectId String
+  actorId   String
+  action    String
+  fromStatus String?
+  toStatus  String?
+  reason    String?
+  details   Json?
+  createdAt DateTime @default(now())
+  WarrantyClaim WarrantyClaim @relation(fields: [warrantyClaimId], references: [id], onDelete: Cascade)
+  Project   Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  Actor     User    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([warrantyClaimId, createdAt])
+  @@index([projectId])
+}
+
+model PostHandoverInspection {
+  id                    String   @id @default(uuid())
+  projectId             String
+  title                 String
+  description           String?
+  contractualBasis      String?
+  isContractualObligation Boolean @default(false)
+  requiredDate          DateTime?
+  intervalDays          Int?
+  responsibleParty      String?
+  responsibleUserId     String?
+  status                PostHandoverInspectionStatus @default(SCHEDULED)
+  completedAt           DateTime?
+  findings              String?
+  verificationNotes     String?
+  verifiedAt            DateTime?
+  verifiedById          String?
+  resultingDefectId     String?
+  resultingWarrantyClaimId String?
+  metadata              Json?
+  createdById           String
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime
+  Project               Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  createdBy             User      @relation("PostHandoverInspectionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  responsibleUser       User?     @relation("PostHandoverInspectionResponsibleUser", fields: [responsibleUserId], references: [id], onDelete: SetNull)
+  verifiedBy            User?     @relation("PostHandoverInspectionVerifiedBy", fields: [verifiedById], references: [id], onDelete: SetNull)
+  resultingDefect       ProjectDefect? @relation(fields: [resultingDefectId], references: [id], onDelete: SetNull)
+  resultingWarrantyClaim WarrantyClaim? @relation(fields: [resultingWarrantyClaimId], references: [id], onDelete: SetNull)
+  evidence              PostHandoverInspectionEvidence[]
+
+  @@index([projectId, status])
+  @@index([requiredDate])
+}
+
+model PostHandoverInspectionEvidence {
+  id        String   @id @default(uuid())
+  inspectionId String
+  evidenceId String?
+  fileName   String
+  caption    String?
+  createdById String
+  createdAt  DateTime @default(now())
+  Inspection PostHandoverInspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  Evidence   Evidence? @relation(fields: [evidenceId], references: [id], onDelete: SetNull)
+
+  @@index([inspectionId])
+  @@index([evidenceId])
+}
+
+model ProjectReportSnapshot {
+  id                    String   @id @default(uuid())
+  projectId             String
+  scope                 ProjectReportScope
+  periodStart           DateTime?
+  periodEnd             DateTime?
+  reportingAsOf         DateTime @default(now())
+  title                 String?
+  status                ProjectReportSnapshotStatus @default(DRAFT)
+  visibility            ProjectReportVisibility @default(INTERNAL)
+  generatedById         String
+  sharedAt              DateTime?
+  sharedById            String?
+  version               Int      @default(1)
+  supersedesId          String?
+  sourceRefs            Json
+  calculated            Json
+  notes                 String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @default(now())
+  Project               Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  generatedBy           User      @relation("ProjectReportSnapshotGeneratedBy", fields: [generatedById], references: [id], onDelete: Restrict)
+  sharedBy              User?     @relation("ProjectReportSnapshotSharedBy", fields: [sharedById], references: [id], onDelete: SetNull)
+  supersedes            ProjectReportSnapshot? @relation("ProjectReportSnapshotSupersedes", fields: [supersedesId], references: [id], onDelete: SetNull)
+  supersededBy          ProjectReportSnapshot? @relation("ProjectReportSnapshotSupersedes")
+
+  @@unique([supersedesId])
+  @@index([projectId, createdAt])
+  @@index([projectId, scope, periodStart, periodEnd])
+  @@index([visibility, status])
+}
+
+model BoqActivityLink {
+  id                 String   @id @default(uuid())
+  projectId          String
+  boqId              String
+  boqItemId          String
+  programmeId        String
+  activityId         String
+  baselineId         String?
+  revisionId         String?
+  plannedQuantity    Decimal  @db.Decimal(18, 6)
+  plannedRateMinor   Int?
+  plannedAmountMinor Int?
+  status             BoqActivityLinkStatus @default(ACTIVE)
+  createdById        String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime
+  Project            Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  Boq                Boq       @relation(fields: [boqId], references: [id], onDelete: Restrict)
+  BoqItem            BoqItem   @relation(fields: [boqItemId], references: [id], onDelete: Restrict)
+  ProjectProgramme   ProjectProgramme @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+  ProgrammeActivity  ProgrammeActivity @relation(fields: [activityId], references: [id], onDelete: Restrict)
+  ProgrammeBaseline  ProgrammeBaseline? @relation(fields: [baselineId], references: [id], onDelete: SetNull)
+  ProgrammeRevision  ProgrammeRevision? @relation(fields: [revisionId], references: [id], onDelete: SetNull)
+  User               User      @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  quantityMeasurement QuantityMeasurement[]
+
+  @@unique([boqItemId, activityId])
+  @@index([projectId])
+  @@index([boqItemId])
+  @@index([activityId])
+  @@index([programmeId])
+  @@index([status])
+}
+
+model QuantityMeasurement {
+  id                  String   @id @default(uuid())
+  projectId           String
+  programmeId         String
+  stableActivityId    String
+  boqItemId           String
+  boqActivityLinkId   String?
+  measurementDate     DateTime
+  measuredQuantity    Decimal  @db.Decimal(18, 6)
+  unit                String
+  location            String?
+  notes               String?
+  evidenceId          String?
+  projectDocumentId   String?
+  status              MeasurementStatus @default(DRAFT)
+  submittedById       String?
+  submittedAt         DateTime?
+  reviewedById        String?
+  reviewedAt          DateTime?
+  reviewNotes         String?
+  certifiedById       String?
+  certifiedAt         DateTime?
+  rejectionReason     String?
+  correctionReason    String?
+  supersedesId        String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime
+  Project             Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  ProjectProgramme    ProjectProgramme @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+  BoqItem             BoqItem   @relation(fields: [boqItemId], references: [id], onDelete: Restrict)
+  BoqActivityLink     BoqActivityLink? @relation(fields: [boqActivityLinkId], references: [id], onDelete: SetNull)
+  Evidence            Evidence? @relation(fields: [evidenceId], references: [id], onDelete: SetNull)
+  submittedBy         User?     @relation("QuantityMeasurementSubmittedBy", fields: [submittedById], references: [id], onDelete: SetNull)
+  reviewedBy          User?     @relation("QuantityMeasurementReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  certifiedBy         User?     @relation("QuantityMeasurementCertifiedBy", fields: [certifiedById], references: [id], onDelete: SetNull)
+  supersedes          QuantityMeasurement? @relation("QuantityMeasurementSupersedes", fields: [supersedesId], references: [id], onDelete: SetNull)
+  supersededBy        QuantityMeasurement? @relation("QuantityMeasurementSupersedes")
+
+  @@index([projectId])
+  @@index([programmeId])
+  @@index([stableActivityId])
+  @@index([boqItemId])
+  @@index([boqActivityLinkId])
+  @@index([status])
+  @@index([supersedesId])
+  @@unique([supersedesId])
 }
