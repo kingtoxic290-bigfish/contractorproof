@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Offline — MjengoSmart</title>
+    <meta name="theme-color" content="#0B3B2B" />
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: "Source Sans 3", system-ui, -apple-system, sans-serif;
+        background: #F3F5F7;
+        color: #1A2725;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+      }
+      .card {
+        text-align: center;
+        padding: 48px 32px;
+        max-width: 420px;
+        border-radius: 16px;
+        background: #FFFFFF;
+        border: 1px solid #E7E7E7;
+      }
+      .icon {
+        width: 64px;
+        height: 64px;
+        margin: 0 auto 16px;
+        border-radius: 12px;
+        background: #0B3B2B;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      h1 { font-size: 20px; margin: 0 0 8px; font-weight: 700; }
+      p { font-size: 14px; margin: 0 0 24px; color: #4A5555; line-height: 1.5; }
+      button {
+        background: #0B3B2B;
+        color: #FFFFFF;
+        border: none;
+        border-radius: 8px;
+        padding: 10px 20px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:hover { background: #093024; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="icon" aria-hidden="true">&#128680;</div>
+      <h1>You're offline</h1>
+      <p>Connect to the internet to access MjengoSmart. Some content may be cached for offline viewing.</p>
+      <button onclick="window.location.reload()">Try again</button>
+    </div>
+  </body>
+</html>
