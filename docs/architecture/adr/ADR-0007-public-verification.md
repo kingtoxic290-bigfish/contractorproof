@@ -2,6 +2,12 @@
 
 ## Status
 
+Superseded by B1 (2026-11-25). Anonymous public verification was removed: the
+unauthenticated `GET`/`POST /api/v1/public/verify` endpoints and the public
+`/verify` pages no longer exist. Historical `Verification.source = PUBLIC` records
+and existing blockchain anchors are preserved. The Passport projection decision
+below remains in effect.
+
 Accepted (Agent 0, 2026-09-24)
 
 ## Context

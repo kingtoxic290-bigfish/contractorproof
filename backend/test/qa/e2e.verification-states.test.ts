@@ -18,7 +18,7 @@ import {
 describe("verification states MATCH / MISMATCH / PENDING / UNAVAILABLE", () => {
   afterEach(cleanupQaUsers);
 
-  it("does not invent MATCH for unknown evidence; privileged HTTP is 404 and public compare is UNAVAILABLE", async () => {
+  it("does not invent MATCH for unknown evidence; privileged HTTP is 404 and the anonymous public endpoint is removed", async () => {
     const auditor = await privileged(Role.AUDITOR);
     const unknown = await request(app)
       .post("/api/v1/verification")
@@ -33,9 +33,8 @@ describe("verification states MATCH / MISMATCH / PENDING / UNAVAILABLE", () => {
       .post("/api/v1/public/verify")
       .field("evidenceVersionId", "11111111-1111-4111-8111-111111111111")
       .attach("file", Buffer.from("unknown-bytes"), "u.txt");
-    expect(publicUnknown.status).toBe(200);
-    expect(publicUnknown.body.data.verification.status).toBe("UNAVAILABLE");
-    expect(publicUnknown.body.data.verification.status).not.toBe("MATCH");
+    expect(publicUnknown.status).toBe(404);
+    expect(JSON.stringify(publicUnknown.body)).not.toMatch(/MATCH/);
     assertNoSecrets(publicUnknown.body);
   });
 
@@ -104,7 +103,7 @@ describe("verification states MATCH / MISMATCH / PENDING / UNAVAILABLE", () => {
       .post("/api/v1/public/verify")
       .field("evidenceVersionId", "not-a-uuid")
       .attach("file", Buffer.from("x"), "x.txt");
-    expect(publicMalformed.status).toBe(400);
+    expect(publicMalformed.status).toBe(404);
     assertNoSecrets(publicMalformed.body);
   });
 });

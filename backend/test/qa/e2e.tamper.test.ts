@@ -71,15 +71,5 @@ describe("E2E-002 tamper detection", () => {
     expect(persisted?.presentedSha256).toBe(hashB);
     expect(persisted?.authoritativeSha256).toBe(hashA);
     assertNoSecrets(tamper.body);
-
-    const publicTamper = await request(app)
-      .post("/api/v1/public/verify")
-      .field("evidenceVersionId", upload.body.data.evidence.currentVersionId)
-      .attach("file", modifiedBytes, "modified.txt");
-    expect(publicTamper.status).toBe(200);
-    expect(publicTamper.body.data.verification.status).toBe("MISMATCH");
-    expect(publicTamper.body.data.verification.status).not.toBe("MATCH");
-    expect(publicTamper.body.data.verification.meaning).toMatch(/does not match/i);
-    assertNoSecrets(publicTamper.body);
   });
 });
