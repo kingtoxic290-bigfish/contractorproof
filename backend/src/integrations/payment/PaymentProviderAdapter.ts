@@ -15,7 +15,7 @@ export interface ProviderSubmitResult {
 }
 
 export interface PaymentProviderAdapter {
-  submit(input: { instructionId: string; amountMinor: number; currency: string; recipientRef: string }): Promise<ProviderSubmitResult>;
+  submit(input: { instructionId: string; externalReference: string; amountMinor: number; currency: string; recipientRef: string }): Promise<ProviderSubmitResult>;
   queryStatus(providerRef: string): Promise<ProviderSubmitResult>;
   requestCancellation(providerRef: string): Promise<ProviderSubmitResult>;
   verifyWebhookSignature(rawBody: string, signature: string): boolean;

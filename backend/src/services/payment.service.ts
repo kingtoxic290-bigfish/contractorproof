@@ -37,7 +37,36 @@ export function assertValidTransition(from: PaymentInstructionStatus, to: Paymen
   }
 }
 
+/**
+ * Resolve a payment instruction to its project and enforce that the caller is an
+ * actual participant of that project (project client or project contractor).
+ * Ordinary payment operations have no blanket global ADMIN bypass: ADMIN callers
+ * must still be a participant of the target project.
+ */
+async function assertProjectPaymentActor(
+  tx: any,
+  projectId: string,
+  userId: string,
+  options: { requireClient?: boolean } = {},
+): Promise<any> {
+  const project = await tx.project.findUnique({
+    where: { id: projectId },
+    include: { Contractor: { select: { userId: true } } },
+  });
+  if (!project) throw new ApiError(404, "PROJECT_NOT_FOUND", "project not found");
+  const isClient = project.clientId === userId;
+  const isContractor = Boolean(project.Contractor) && project.Contractor.userId === userId;
+  if (!isClient && !isContractor) {
+    throw new ApiError(403, "FORBIDDEN", "not a participant of this project");
+  }
+  if (options.requireClient && !isClient) {
+    throw new ApiError(403, "FORBIDDEN", "only the project client may perform this action");
+  }
+  return project;
+}
+
 export async function createPaymentInstruction(input: {
+  actorUserId: string;
   projectId: string;
   milestoneId: string;
   contractorId: string;
@@ -64,6 +93,7 @@ export async function createPaymentInstruction(input: {
   }
 
   return prisma.$transaction(async (tx) => {
+    await assertProjectPaymentActor(tx, input.projectId, input.actorUserId);
     const project = await tx.project.findUnique({ where: { id: input.projectId } });
     if (!project) throw new ApiError(404, "PROJECT_NOT_FOUND", "project not found");
     const milestone = await tx.milestone.findUnique({ where: { id: input.milestoneId } });
@@ -140,15 +170,13 @@ export async function approvePaymentInstruction(
     const instruction = await tx.paymentInstruction.findUnique({ where: { id: instructionId } });
     if (!instruction) throw new ApiError(404, "NOT_FOUND", "instruction not found");
 
-    // Verify the approver is the client who owns this project
     await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${instruction.projectId} FOR UPDATE`;
+    // Only the project client may approve; caller must be a participant of the project.
+    await assertProjectPaymentActor(tx, instruction.projectId, approverId, { requireClient: true });
     const project = await tx.project.findUnique({ where: { id: instruction.projectId } });
     if (!project) throw new ApiError(404, "NOT_FOUND", "project not found");
     const approvalHold = await tx.disputeHold.findFirst({ where: { projectId: instruction.projectId, active: true } });
     if (approvalHold) throw new ApiError(409, "DISPUTE_HOLD_ACTIVE", "active dispute hold on project");
-    if (project.clientId !== approverId) {
-      throw new ApiError(403, "FORBIDDEN", "only the project client may approve payments");
-    }
 
     // ADMIN does not bypass client approval for payment execution
     assertValidTransition(instruction.status as PaymentInstructionStatus, "APPROVED");
@@ -193,6 +221,7 @@ export async function approvePaymentInstruction(
 }
 
 export async function createPaymentTransaction(input: {
+  actorUserId: string;
   instructionId: string;
   amountMinor: number;
   currency: string;
@@ -200,6 +229,8 @@ export async function createPaymentTransaction(input: {
 }) {
   const instruction = await prisma.paymentInstruction.findUnique({ where: { id: input.instructionId } });
   if (!instruction) throw new ApiError(404, "NOT_FOUND", "instruction not found");
+  // Resolve the instruction to its project and enforce caller is a project participant.
+  await assertProjectPaymentActor(prisma, instruction.projectId, input.actorUserId);
   if (instruction.status !== "APPROVED") {
     throw new ApiError(409, "INVALID_STATE", "instruction must be approved");
   }
@@ -236,9 +267,12 @@ export async function createPaymentTransaction(input: {
 export async function submitPaymentInstruction(
   id: string,
   adapter: PaymentProviderAdapter,
+  actorUserId: string,
 ) {
   const instruction = await prisma.paymentInstruction.findUnique({ where: { id } });
   if (!instruction) throw new ApiError(404, "NOT_FOUND", "instruction not found");
+  // Resolve the instruction to its project and enforce caller is a project participant.
+  await assertProjectPaymentActor(prisma, instruction.projectId, actorUserId);
 
   if (instruction.beneficiaryId) {
     const beneficiary = await prisma.contractorBeneficiary.findUnique({ where: { id: instruction.beneficiaryId } });
@@ -366,7 +400,7 @@ export async function submitPaymentInstruction(
     let result;
     let timeoutError: ApiError | null = null;
     try {
-      result = await adapter.submit({ instructionId: id, amountMinor: current.amountMinor, currency: current.currency, recipientRef: current.contractorId });
+      result = await adapter.submit({ instructionId: id, externalReference: current.idempotencyKey, amountMinor: current.amountMinor, currency: current.currency, recipientRef: current.contractorId });
     } catch {
       timeoutError = new ApiError(504, "PROVIDER_TIMEOUT", "PROVIDER_TIMEOUT: provider outcome uncertain - do not blindly retry");
       await tx.paymentAttempt.update({ where: { id: attempt.id }, data: { status: "FAILED", finishedAt: new Date(), error: "provider timeout or unknown" } });
@@ -537,11 +571,13 @@ export async function releaseReservationTx(tx: any, projectId: string, amountMin
   });
 }
 
-export async function transitionPaymentInstruction(id: string, to: PaymentInstructionStatus) {
+export async function transitionPaymentInstruction(id: string, to: PaymentInstructionStatus, actorUserId: string) {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "PaymentInstruction" WHERE id = ${id} FOR UPDATE`;
     const instruction = await tx.paymentInstruction.findUnique({ where: { id } });
     if (!instruction) throw new ApiError(404, "NOT_FOUND", "instruction not found");
+    // Resolve the instruction to its project and enforce caller is a project participant.
+    await assertProjectPaymentActor(tx, instruction.projectId, actorUserId);
     if (to === "REVERSED") {
       const reversalExists = await tx.paymentReversal.findFirst({ where: { instructionId: id } });
       if (reversalExists || instruction.status === "REVERSED") {
@@ -589,4 +625,25 @@ export async function releasePaymentReservation(id: string) {
     await tx.paymentAllocation.updateMany({ where: { instructionId: id, status: "RESERVED" }, data: { status: "RELEASED" } });
     return instruction;
   });
+}
+
+/**
+ * Fetch a single payment instruction, enforcing that the caller is a participant
+ * of the instruction's project. Returns 404 (not 403) for cross-project lookups
+ * to avoid enumerating payments the caller cannot access.
+ */
+export async function getPaymentInstruction(instructionId: string, actorUserId: string) {
+  const instruction = await prisma.paymentInstruction.findUnique({ where: { id: instructionId } });
+  if (!instruction) throw new ApiError(404, "NOT_FOUND", "instruction not found");
+  await assertProjectPaymentActor(prisma, instruction.projectId, actorUserId);
+  return instruction;
+}
+
+/**
+ * List payment instructions for a project, enforcing that the caller is a
+ * participant of that project.
+ */
+export async function listPaymentsForProject(projectId: string, actorUserId: string) {
+  await assertProjectPaymentActor(prisma, projectId, actorUserId);
+  return prisma.paymentInstruction.findMany({ where: { projectId } });
 }

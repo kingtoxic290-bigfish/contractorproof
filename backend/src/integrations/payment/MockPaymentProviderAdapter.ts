@@ -40,7 +40,7 @@ export class MockPaymentProviderAdapter implements PaymentProviderAdapter {
     }
   }
 
-  async submit(): Promise<ProviderSubmitResult> {
+  async submit(input: { instructionId: string; externalReference: string; amountMinor: number; currency: string; recipientRef: string }): Promise<ProviderSubmitResult> {
     return { status: "ACCEPTED", providerRef: `mock-ref-${crypto.randomBytes(8).toString("hex")}"` };
   }
 

@@ -60,6 +60,7 @@ describe("payment reconciliation", () => {
       data: { fundingId: funding.id, amountMinor: 10000, currency: "TZS", status: "CONFIRMED", confirmedAt: new Date() },
     });
     const instruction = await createPaymentInstruction({
+      actorUserId: owner.userId,
       projectId: project.id,
       milestoneId: milestone.id,
       contractorId: owner.contractorId,
@@ -73,7 +74,7 @@ describe("payment reconciliation", () => {
     });
     await approvePaymentInstruction(instruction.id, owner.userId, "hash");
     const adapter = new MockPaymentProviderAdapter();
-    await submitPaymentInstruction(instruction.id, adapter);
+    await submitPaymentInstruction(instruction.id, adapter, owner.userId);
     // first reconcile
     await reconcilePaymentAttempt((await prisma.paymentAttempt.findFirst({ where: { instructionId: instruction.id } }))!.id, adapter);
     const allocBefore = await prisma.paymentAllocation.findMany({ where: { instructionId: instruction.id } });
@@ -105,6 +106,7 @@ describe("payment reconciliation", () => {
     });
 
     const instruction = await createPaymentInstruction({
+      actorUserId: owner.userId,
       projectId: project.id,
       milestoneId: milestone.id,
       contractorId: owner.contractorId,
@@ -122,7 +124,7 @@ describe("payment reconciliation", () => {
     const submitSpy = vi.spyOn(adapter, "submit");
     const statusSpy = vi.spyOn(adapter, "queryStatus");
 
-    await submitPaymentInstruction(instruction.id, adapter);
+    await submitPaymentInstruction(instruction.id, adapter, owner.userId);
     expect(submitSpy).toHaveBeenCalledTimes(1);
 
     const attempt = await prisma.paymentAttempt.findFirst({ where: { instructionId: instruction.id }, orderBy: { attemptNo: "desc" } });
@@ -175,10 +177,10 @@ describe("payment reconciliation", () => {
     const version = await prisma.paymentAgreementVersion.create({ data: { agreementId: agreement.id, versionNumber: 1, content: "v1", contentHash: "hash", createdById: owner.userId } });
     const funding = await prisma.projectFunding.create({ data: { projectId: project.id, confirmedDepositMinor: 10000, reservedMinor: 0, confirmedPaymentMinor: 0 } });
     await prisma.projectDeposit.create({ data: { fundingId: funding.id, amountMinor: 10000, currency: "TZS", status: "CONFIRMED", confirmedAt: new Date() } });
-    const instruction = await createPaymentInstruction({ projectId: project.id, milestoneId: milestone.id, contractorId: owner.contractorId, clientId: owner.userId, beneficiaryId: beneficiary.id, agreementVersionId: version.id, amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}-good`, requestFingerprint: "fp-good" });
+    const instruction = await createPaymentInstruction({ actorUserId: owner.userId, projectId: project.id, milestoneId: milestone.id, contractorId: owner.contractorId, clientId: owner.userId, beneficiaryId: beneficiary.id, agreementVersionId: version.id, amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}-good`, requestFingerprint: "fp-good" });
     await approvePaymentInstruction(instruction.id, owner.userId, "hash");
     const adapter = new MockPaymentProviderAdapter();
-    await submitPaymentInstruction(instruction.id, adapter);
+    await submitPaymentInstruction(instruction.id, adapter, owner.userId);
     const attempt = await prisma.paymentAttempt.findFirst({ where: { instructionId: instruction.id }, orderBy: { attemptNo: "desc" } });
     const result = await reconcileByProviderEvent(adapter, { provider: "mock", providerEventId: `evt-good-${Date.now()}`, providerRef: attempt!.providerRef!, status: "CONFIRMED", amountMinor: 100, currency: "TZS" });
     expect(result.status).toBe("processed");
@@ -196,10 +198,10 @@ describe("payment reconciliation", () => {
     const version = await prisma.paymentAgreementVersion.create({ data: { agreementId: agreement.id, versionNumber: 1, content: "v1", contentHash: "hash", createdById: owner.userId } });
     const funding = await prisma.projectFunding.create({ data: { projectId: project.id, confirmedDepositMinor: 10000, reservedMinor: 0, confirmedPaymentMinor: 0 } });
     await prisma.projectDeposit.create({ data: { fundingId: funding.id, amountMinor: 10000, currency: "TZS", status: "CONFIRMED", confirmedAt: new Date() } });
-    const instruction = await createPaymentInstruction({ projectId: project.id, milestoneId: milestone.id, contractorId: owner.contractorId, clientId: owner.userId, beneficiaryId: beneficiary.id, agreementVersionId: version.id, amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}-bad-amount`, requestFingerprint: "fp-bad-amount" });
+    const instruction = await createPaymentInstruction({ actorUserId: owner.userId, projectId: project.id, milestoneId: milestone.id, contractorId: owner.contractorId, clientId: owner.userId, beneficiaryId: beneficiary.id, agreementVersionId: version.id, amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}-bad-amount`, requestFingerprint: "fp-bad-amount" });
     await approvePaymentInstruction(instruction.id, owner.userId, "hash");
     const adapter = new MockPaymentProviderAdapter();
-    await submitPaymentInstruction(instruction.id, adapter);
+    await submitPaymentInstruction(instruction.id, adapter, owner.userId);
     const attempt = await prisma.paymentAttempt.findFirst({ where: { instructionId: instruction.id }, orderBy: { attemptNo: "desc" } });
     await expect(reconcileByProviderEvent(adapter, { provider: "mock", providerEventId: `evt-bad-amount-${Date.now()}`, providerRef: attempt!.providerRef!, status: "CONFIRMED", amountMinor: 999, currency: "TZS" })).rejects.toThrow();
     const fundingAfter = await prisma.projectFunding.findUnique({ where: { projectId: project.id } });
@@ -217,10 +219,10 @@ describe("payment reconciliation", () => {
     const version = await prisma.paymentAgreementVersion.create({ data: { agreementId: agreement.id, versionNumber: 1, content: "v1", contentHash: "hash", createdById: owner.userId } });
     const funding = await prisma.projectFunding.create({ data: { projectId: project.id, confirmedDepositMinor: 10000, reservedMinor: 0, confirmedPaymentMinor: 0 } });
     await prisma.projectDeposit.create({ data: { fundingId: funding.id, amountMinor: 10000, currency: "TZS", status: "CONFIRMED", confirmedAt: new Date() } });
-    const instruction = await createPaymentInstruction({ projectId: project.id, milestoneId: milestone.id, contractorId: owner.contractorId, clientId: owner.userId, beneficiaryId: beneficiary.id, agreementVersionId: version.id, amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}-bad-ref`, requestFingerprint: "fp-bad-ref" });
+    const instruction = await createPaymentInstruction({ actorUserId: owner.userId, projectId: project.id, milestoneId: milestone.id, contractorId: owner.contractorId, clientId: owner.userId, beneficiaryId: beneficiary.id, agreementVersionId: version.id, amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}-bad-ref`, requestFingerprint: "fp-bad-ref" });
     await approvePaymentInstruction(instruction.id, owner.userId, "hash");
     const adapter = new MockPaymentProviderAdapter();
-    await submitPaymentInstruction(instruction.id, adapter);
+    await submitPaymentInstruction(instruction.id, adapter, owner.userId);
     const attempt = await prisma.paymentAttempt.findFirst({ where: { instructionId: instruction.id }, orderBy: { attemptNo: "desc" } });
     await expect(reconcileByProviderEvent(adapter, { provider: "mock", providerEventId: `evt-bad-ref-${Date.now()}`, providerRef: "wrong-ref", status: "CONFIRMED", amountMinor: 100, currency: "TZS" })).rejects.toThrow();
     const tx = await prisma.paymentTransaction.findUnique({ where: { instructionId: instruction.id } });
@@ -237,10 +239,10 @@ describe("payment reconciliation", () => {
     const version = await prisma.paymentAgreementVersion.create({ data: { agreementId: agreement.id, versionNumber: 1, content: "v1", contentHash: "hash", createdById: owner.userId } });
     const funding = await prisma.projectFunding.create({ data: { projectId: project.id, confirmedDepositMinor: 10000, reservedMinor: 0, confirmedPaymentMinor: 0 } });
     await prisma.projectDeposit.create({ data: { fundingId: funding.id, amountMinor: 10000, currency: "TZS", status: "CONFIRMED", confirmedAt: new Date() } });
-    const instruction = await createPaymentInstruction({ projectId: project.id, milestoneId: milestone.id, contractorId: owner.contractorId, clientId: owner.userId, beneficiaryId: beneficiary.id, agreementVersionId: version.id, amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}-bad-currency`, requestFingerprint: "fp-bad-currency" });
+    const instruction = await createPaymentInstruction({ actorUserId: owner.userId, projectId: project.id, milestoneId: milestone.id, contractorId: owner.contractorId, clientId: owner.userId, beneficiaryId: beneficiary.id, agreementVersionId: version.id, amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}-bad-currency`, requestFingerprint: "fp-bad-currency" });
     await approvePaymentInstruction(instruction.id, owner.userId, "hash");
     const adapter = new MockPaymentProviderAdapter();
-    await submitPaymentInstruction(instruction.id, adapter);
+    await submitPaymentInstruction(instruction.id, adapter, owner.userId);
     const attempt = await prisma.paymentAttempt.findFirst({ where: { instructionId: instruction.id }, orderBy: { attemptNo: "desc" } });
     await expect(reconcileByProviderEvent(adapter, { provider: "mock", providerEventId: `evt-bad-currency-${Date.now()}`, providerRef: attempt!.providerRef!, status: "CONFIRMED", amountMinor: 100, currency: "USD" })).rejects.toThrow();
     const tx = await prisma.paymentTransaction.findUnique({ where: { instructionId: instruction.id } });
@@ -257,10 +259,10 @@ describe("payment reconciliation", () => {
     const version = await prisma.paymentAgreementVersion.create({ data: { agreementId: agreement.id, versionNumber: 1, content: "v1", contentHash: "hash", createdById: owner.userId } });
     const funding = await prisma.projectFunding.create({ data: { projectId: project.id, confirmedDepositMinor: 10000, reservedMinor: 0, confirmedPaymentMinor: 0 } });
     await prisma.projectDeposit.create({ data: { fundingId: funding.id, amountMinor: 10000, currency: "TZS", status: "CONFIRMED", confirmedAt: new Date() } });
-    const instruction = await createPaymentInstruction({ projectId: project.id, milestoneId: milestone.id, contractorId: owner.contractorId, clientId: owner.userId, beneficiaryId: beneficiary.id, agreementVersionId: version.id, amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}-duplicate`, requestFingerprint: "fp-duplicate" });
+    const instruction = await createPaymentInstruction({ actorUserId: owner.userId, projectId: project.id, milestoneId: milestone.id, contractorId: owner.contractorId, clientId: owner.userId, beneficiaryId: beneficiary.id, agreementVersionId: version.id, amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}-duplicate`, requestFingerprint: "fp-duplicate" });
     await approvePaymentInstruction(instruction.id, owner.userId, "hash");
     const adapter = new MockPaymentProviderAdapter();
-    await submitPaymentInstruction(instruction.id, adapter);
+    await submitPaymentInstruction(instruction.id, adapter, owner.userId);
     const attempt = await prisma.paymentAttempt.findFirst({ where: { instructionId: instruction.id }, orderBy: { attemptNo: "desc" } });
     const eventId = `evt-duplicate-${Date.now()}`;
     const first = await reconcileByProviderEvent(adapter, { provider: "mock", providerEventId: eventId, providerRef: attempt!.providerRef!, status: "CONFIRMED", amountMinor: 100, currency: "TZS" });
@@ -281,10 +283,10 @@ describe("payment reconciliation", () => {
     const version = await prisma.paymentAgreementVersion.create({ data: { agreementId: agreement.id, versionNumber: 1, content: "v1", contentHash: "hash", createdById: owner.userId } });
     const funding = await prisma.projectFunding.create({ data: { projectId: project.id, confirmedDepositMinor: 10000, reservedMinor: 0, confirmedPaymentMinor: 0 } });
     await prisma.projectDeposit.create({ data: { fundingId: funding.id, amountMinor: 10000, currency: "TZS", status: "CONFIRMED", confirmedAt: new Date() } });
-    const instruction = await createPaymentInstruction({ projectId: project.id, milestoneId: milestone.id, contractorId: owner.contractorId, clientId: owner.userId, beneficiaryId: beneficiary.id, agreementVersionId: version.id, amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}-concurrent`, requestFingerprint: "fp-concurrent" });
+    const instruction = await createPaymentInstruction({ actorUserId: owner.userId, projectId: project.id, milestoneId: milestone.id, contractorId: owner.contractorId, clientId: owner.userId, beneficiaryId: beneficiary.id, agreementVersionId: version.id, amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}-concurrent`, requestFingerprint: "fp-concurrent" });
     await approvePaymentInstruction(instruction.id, owner.userId, "hash");
     const adapter = new MockPaymentProviderAdapter();
-    await submitPaymentInstruction(instruction.id, adapter);
+    await submitPaymentInstruction(instruction.id, adapter, owner.userId);
     const attempt = await prisma.paymentAttempt.findFirst({ where: { instructionId: instruction.id }, orderBy: { attemptNo: "desc" } });
     const eventId = `evt-concurrent-${Date.now()}`;
     const [a, b] = await Promise.all([
@@ -306,10 +308,10 @@ describe("payment reconciliation", () => {
     const version = await prisma.paymentAgreementVersion.create({ data: { agreementId: agreement.id, versionNumber: 1, content: "v1", contentHash: "hash", createdById: owner.userId } });
     const funding = await prisma.projectFunding.create({ data: { projectId: project.id, confirmedDepositMinor: 10000, reservedMinor: 0, confirmedPaymentMinor: 0 } });
     await prisma.projectDeposit.create({ data: { fundingId: funding.id, amountMinor: 10000, currency: "TZS", status: "CONFIRMED", confirmedAt: new Date() } });
-    const instruction = await createPaymentInstruction({ projectId: project.id, milestoneId: milestone.id, contractorId: owner.contractorId, clientId: owner.userId, beneficiaryId: beneficiary.id, agreementVersionId: version.id, amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}-stale-claim`, requestFingerprint: "fp-stale-claim" });
+    const instruction = await createPaymentInstruction({ actorUserId: owner.userId, projectId: project.id, milestoneId: milestone.id, contractorId: owner.contractorId, clientId: owner.userId, beneficiaryId: beneficiary.id, agreementVersionId: version.id, amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}-stale-claim`, requestFingerprint: "fp-stale-claim" });
     await approvePaymentInstruction(instruction.id, owner.userId, "hash");
     const adapter = new MockPaymentProviderAdapter();
-    await submitPaymentInstruction(instruction.id, adapter);
+    await submitPaymentInstruction(instruction.id, adapter, owner.userId);
     const attempt = await prisma.paymentAttempt.findFirst({ where: { instructionId: instruction.id }, orderBy: { attemptNo: "desc" } });
     const eventId = `evt-stale-${Date.now()}`;
     await prisma.paymentReconciliation.create({ data: { provider: "mock", providerEventId: eventId, providerRef: attempt!.providerRef!, instructionId: instruction.id, amountMinor: 100, status: "PROCESSING", claimToken: "old", claimExpiresAt: new Date(Date.now() - 1000), leaseExpiresAt: new Date(Date.now() - 1000), processingAttempts: 1 } });
@@ -327,10 +329,10 @@ describe("payment reconciliation", () => {
     const version = await prisma.paymentAgreementVersion.create({ data: { agreementId: agreement.id, versionNumber: 1, content: "v1", contentHash: "hash", createdById: owner.userId } });
     const funding = await prisma.projectFunding.create({ data: { projectId: project.id, confirmedDepositMinor: 10000, reservedMinor: 0, confirmedPaymentMinor: 0 } });
     await prisma.projectDeposit.create({ data: { fundingId: funding.id, amountMinor: 10000, currency: "TZS", status: "CONFIRMED", confirmedAt: new Date() } });
-    const instruction = await createPaymentInstruction({ projectId: project.id, milestoneId: milestone.id, contractorId: owner.contractorId, clientId: owner.userId, beneficiaryId: beneficiary.id, agreementVersionId: version.id, amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}-retry`, requestFingerprint: "fp-retry" });
+    const instruction = await createPaymentInstruction({ actorUserId: owner.userId, projectId: project.id, milestoneId: milestone.id, contractorId: owner.contractorId, clientId: owner.userId, beneficiaryId: beneficiary.id, agreementVersionId: version.id, amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}-retry`, requestFingerprint: "fp-retry" });
     await approvePaymentInstruction(instruction.id, owner.userId, "hash");
     const adapter = new MockPaymentProviderAdapter();
-    await submitPaymentInstruction(instruction.id, adapter);
+    await submitPaymentInstruction(instruction.id, adapter, owner.userId);
     const attempt = await prisma.paymentAttempt.findFirst({ where: { instructionId: instruction.id }, orderBy: { attemptNo: "desc" } });
     const recovery = await prisma.paymentReconciliation.create({ data: { provider: "mock", providerEventId: `evt-retry-${Date.now()}`, providerRef: attempt!.providerRef!, instructionId: instruction.id, amountMinor: 100, status: "RECEIVED", nextRetryAt: new Date(Date.now() - 1000) } });
     const result = await reconcileByProviderEvent(adapter, { provider: "mock", providerEventId: recovery.providerEventId, providerRef: attempt!.providerRef!, status: "CONFIRMED", amountMinor: 100, currency: "TZS" });
@@ -348,10 +350,10 @@ describe("payment reconciliation", () => {
     const version = await prisma.paymentAgreementVersion.create({ data: { agreementId: agreement.id, versionNumber: 1, content: "v1", contentHash: "hash", createdById: owner.userId } });
     const funding = await prisma.projectFunding.create({ data: { projectId: project.id, confirmedDepositMinor: 10000, reservedMinor: 0, confirmedPaymentMinor: 0 } });
     await prisma.projectDeposit.create({ data: { fundingId: funding.id, amountMinor: 10000, currency: "TZS", status: "CONFIRMED", confirmedAt: new Date() } });
-    const instruction = await createPaymentInstruction({ projectId: project.id, milestoneId: milestone.id, contractorId: owner.contractorId, clientId: owner.userId, beneficiaryId: beneficiary.id, agreementVersionId: version.id, amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}-late-fail`, requestFingerprint: "fp-late-fail" });
+    const instruction = await createPaymentInstruction({ actorUserId: owner.userId, projectId: project.id, milestoneId: milestone.id, contractorId: owner.contractorId, clientId: owner.userId, beneficiaryId: beneficiary.id, agreementVersionId: version.id, amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}-late-fail`, requestFingerprint: "fp-late-fail" });
     await approvePaymentInstruction(instruction.id, owner.userId, "hash");
     const adapter = new MockPaymentProviderAdapter();
-    await submitPaymentInstruction(instruction.id, adapter);
+    await submitPaymentInstruction(instruction.id, adapter, owner.userId);
     const attempt = await prisma.paymentAttempt.findFirst({ where: { instructionId: instruction.id }, orderBy: { attemptNo: "desc" } });
     await reconcileByProviderEvent(adapter, { provider: "mock", providerEventId: `evt-confirmed-${Date.now()}`, providerRef: attempt!.providerRef!, status: "CONFIRMED", amountMinor: 100, currency: "TZS" });
     await reconcileByProviderEvent(adapter, { provider: "mock", providerEventId: `evt-failed-${Date.now()}`, providerRef: attempt!.providerRef!, status: "FAILED", amountMinor: 100, currency: "TZS" });
@@ -369,10 +371,10 @@ describe("payment reconciliation", () => {
     const version = await prisma.paymentAgreementVersion.create({ data: { agreementId: agreement.id, versionNumber: 1, content: "v1", contentHash: "hash", createdById: owner.userId } });
     const funding = await prisma.projectFunding.create({ data: { projectId: project.id, confirmedDepositMinor: 10000, reservedMinor: 0, confirmedPaymentMinor: 0 } });
     await prisma.projectDeposit.create({ data: { fundingId: funding.id, amountMinor: 10000, currency: "TZS", status: "CONFIRMED", confirmedAt: new Date() } });
-    const instruction = await createPaymentInstruction({ projectId: project.id, milestoneId: milestone.id, contractorId: owner.contractorId, clientId: owner.userId, beneficiaryId: beneficiary.id, agreementVersionId: version.id, amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}-dup-journal`, requestFingerprint: "fp-dup-journal" });
+    const instruction = await createPaymentInstruction({ actorUserId: owner.userId, projectId: project.id, milestoneId: milestone.id, contractorId: owner.contractorId, clientId: owner.userId, beneficiaryId: beneficiary.id, agreementVersionId: version.id, amountMinor: 100, currency: "TZS", idempotencyKey: `k-${Date.now()}-dup-journal`, requestFingerprint: "fp-dup-journal" });
     await approvePaymentInstruction(instruction.id, owner.userId, "hash");
     const adapter = new MockPaymentProviderAdapter();
-    await submitPaymentInstruction(instruction.id, adapter);
+    await submitPaymentInstruction(instruction.id, adapter, owner.userId);
     const attempt = await prisma.paymentAttempt.findFirst({ where: { instructionId: instruction.id }, orderBy: { attemptNo: "desc" } });
     const eventId = `evt-journal-${Date.now()}`;
     await reconcileByProviderEvent(adapter, { provider: "mock", providerEventId: eventId, providerRef: attempt!.providerRef!, status: "CONFIRMED", amountMinor: 100, currency: "TZS" });
