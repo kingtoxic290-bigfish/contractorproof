@@ -1,0 +1,49 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R /Resources << /Font << /F1 4 0 R >> >> >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+<< /Length 874 >>
+stream
+BT
+/F1 18 Tf
+72 720 Td
+(MjengoSmart - Approved Logo Concept) Tj
+ET
+BT /F1 12 Tf 72 690 Td (MjengoSmart) Tj ET
+BT /F1 12 Tf 72 672 Td (Approved Logo Concept) Tj ET
+BT /F1 12 Tf 72 654 Td () Tj ET
+BT /F1 12 Tf 72 636 Td (Brand: MjengoSmart \(formerly ContractorProof\)) Tj ET
+BT /F1 12 Tf 72 618 Td (Status: Approved) Tj ET
+BT /F1 12 Tf 72 600 Td () Tj ET
+BT /F1 12 Tf 72 582 Td (Assets to export:) Tj ET
+BT /F1 12 Tf 72 564 Td (  frontend/public/logo.svg        - horizontal lockup \(mark + wordmark\)) Tj ET
+BT /F1 12 Tf 72 546 Td (  frontend/public/logo-symbol.svg - symbol-only mark) Tj ET
+BT /F1 12 Tf 72 528 Td () Tj ET
+BT /F1 12 Tf 72 510 Td (Variants: horizontal | symbol | text-only) Tj ET
+BT /F1 12 Tf 72 492 Td (Sizes: sm | md | lg | xl) Tj ET
+BT /F1 12 Tf 72 474 Td () Tj ET
+BT /F1 12 Tf 72 456 Td (See branding/README.md for usage and accessibility notes.) Tj ET
+
+endstream
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000311 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1221
+%%EOF

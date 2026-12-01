@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="22 404 372 256" role="img" aria-label="MjengoSmart"><defs>
+    <linearGradient id="gDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0B4A38"/><stop offset="1" stop-color="#06392B"/>
+    </linearGradient>
+    <linearGradient id="gMid" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0EA06A"/><stop offset="1" stop-color="#0A8F63"/>
+    </linearGradient>
+    <linearGradient id="gSwoosh" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0E9A68"/><stop offset="0.5" stop-color="#14AA72"/><stop offset="1" stop-color="#0E9A68"/>
+    </linearGradient>
+  </defs><g id="icon">
+    <!-- left dark slab -->
+    <polygon fill="url(#gDark)" points="63,486 102,456 102,608 63,628"/>
+    <!-- centre M (light green) -->
+    <polygon fill="url(#gMid)" points="108,463 190,524 238,488 238,606 192,606 192,568 186,564 108,506"/>
+    <!-- window -->
+    <g fill="#F5A912">
+      <rect x="127" y="568" width="16" height="16"/><rect x="147" y="568" width="16" height="16"/>
+      <rect x="127" y="588" width="16" height="16"/><rect x="147" y="588" width="16" height="16"/>
+    </g>
+    <!-- tall dark tower -->
+    <polygon fill="url(#gDark)" points="190,458 252,413 252,606 245,606 245,480 195,515"/>
+    <!-- striped tower -->
+    <g fill="#0A8F63">
+      <polygon points="260,420 308,454 308,621 300,620 300,457 288,449 288,616 281,615 281,445 275,441 275,614 268,613 268,438 260,432"/>
+      <polygon points="260,420 268,426 268,438 260,432" fill="#0A8F63"/>
+    </g>
+    <!-- small striped tower -->
+    <g fill="#0A8F63">
+      <polygon points="318,505 355,527 355,624 348,623 348,531 342,527 342,622 335,621 335,523 331,520 331,620 324,619 324,516 318,512"/>
+    </g>
+    <!-- swoosh -->
+    <path fill="url(#gSwoosh)" d="M28,652 C120,626 260,606 386,652 C270,624 130,628 28,652 Z"/>
+  </g>
+</svg>
