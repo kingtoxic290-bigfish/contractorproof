@@ -257,8 +257,9 @@ describe("blockchain proof history and reconciliation", () => {
     expect(unverifiableRow?.blockNumber).toBeNull();
   });
 
-  it("updates the existing Passport and public-verification projections after reconciliation", async () => {
+  it("updates the existing Passport and internal-verification projections after reconciliation", async () => {
     const owner = await registerContractor("Projection Owner");
+    const auditor = await privileged(Role.AUDITOR);
     const { project, milestone } = await seedProjectWithPolicy(owner.contractorId);
     const bytes = Buffer.from("reconciled public proof");
     const upload = await uploadEvidence(owner.token, milestone.id, bytes, "proof.txt");
@@ -277,22 +278,19 @@ describe("blockchain proof history and reconciliation", () => {
       getSuccessfulTransactionReceipt: async () => ({ txHash: event.txHash!, blockNumber: 72 }),
     }));
 
-    const pending = await request(app)
-      .post("/api/v1/public/verify")
-      .field("evidenceVersionId", version.id)
-      .attach("file", bytes, "proof.txt");
-    expect(pending.body.data.verification.status).toBe("PENDING");
-
     await request(app)
       .post(`/api/v1/blockchain/${event.id}/reconcile`)
       .set("Authorization", `Bearer ${owner.token}`)
       .expect(200);
 
-    const publicMatch = await request(app)
-      .post("/api/v1/public/verify")
+    const internalMatch = await request(app)
+      .post("/api/v1/verification")
+      .set("Authorization", `Bearer ${auditor.token}`)
       .field("evidenceVersionId", version.id)
       .attach("file", bytes, "proof.txt");
-    expect(publicMatch.body.data.verification.status).toBe("MATCH");
+    expect(internalMatch.status).toBe(200);
+    expect(internalMatch.body.data.verification.status).toBe("MATCH");
+    expect(internalMatch.body.data.verification.source).toBe("INTERNAL");
 
     const passport = await request(app)
       .get(`/api/v1/passports/${project.id}`)

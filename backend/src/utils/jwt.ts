@@ -1,11 +1,12 @@
+import crypto from "crypto";
 import jwt from "jsonwebtoken";
 import { env } from "../config/env";
 import type { JwtPayload } from "../types";
 
-const EXPIRES_IN = "12h";
+export const ACCESS_TOKEN_EXPIRES_IN = "1h";
 
 export function signAccessToken(payload: JwtPayload): string {
-  return jwt.sign(payload, env.jwtSecret, { expiresIn: EXPIRES_IN });
+  return jwt.sign(payload, env.jwtSecret, { expiresIn: ACCESS_TOKEN_EXPIRES_IN });
 }
 
 export function verifyAccessToken(token: string): JwtPayload {
@@ -18,4 +19,17 @@ export function verifyAccessToken(token: string): JwtPayload {
     email: decoded.email,
     role: decoded.role,
   };
+}
+
+export function generateRefreshToken(): string {
+  return crypto.randomBytes(48).toString("base64url");
+}
+
+export function hashRefreshToken(token: string): string {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+export function compareRefreshToken(token: string, tokenHash: string): boolean {
+  const expected = hashRefreshToken(token);
+  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(tokenHash));
 }

@@ -12,6 +12,10 @@ export type CreateEvidenceInput = {
   sizeBytes: number;
   sha256: string;
   createdById?: string;
+  scanStatus?: string;
+  scanThreat?: string | null;
+  scanScanner?: string | null;
+  scanAt?: Date | null;
 };
 
 export type AppendEvidenceVersionInput = {
@@ -22,6 +26,10 @@ export type AppendEvidenceVersionInput = {
   sizeBytes: number;
   sha256: string;
   createdById?: string;
+  scanStatus?: string;
+  scanThreat?: string | null;
+  scanScanner?: string | null;
+  scanAt?: Date | null;
 };
 
 const versionSelect = {
@@ -33,6 +41,10 @@ const versionSelect = {
   mimeType: true,
   sizeBytes: true,
   sha256: true,
+  scanStatus: true,
+  scanThreat: true,
+  scanScanner: true,
+  scanAt: true,
   createdById: true,
   createdAt: true,
 } satisfies Prisma.EvidenceVersionSelect;
@@ -124,6 +136,10 @@ export const evidenceRepository = {
           mimeType: input.mimeType,
           sizeBytes: input.sizeBytes,
           sha256,
+          scanStatus: input.scanStatus ?? "CLEAN",
+          scanThreat: input.scanThreat ?? null,
+          scanScanner: input.scanScanner ?? null,
+          scanAt: input.scanAt ?? null,
           createdById,
         },
         select: versionSelect,
@@ -173,6 +189,10 @@ export const evidenceRepository = {
           mimeType: input.mimeType,
           sizeBytes: input.sizeBytes,
           sha256,
+          scanStatus: input.scanStatus ?? "CLEAN",
+          scanThreat: input.scanThreat ?? null,
+          scanScanner: input.scanScanner ?? null,
+          scanAt: input.scanAt ?? null,
           createdById: input.createdById ?? evidence.uploadedById,
         },
         select: versionSelect,

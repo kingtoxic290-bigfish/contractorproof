@@ -4,7 +4,6 @@ import { ApiError } from "../../http/errors";
 import { evidenceRepository } from "../../repositories/evidence.repository";
 import { evidenceVersionRepository } from "../../repositories/evidenceVersion.repository";
 import { verificationRepository } from "../../repositories/verification.repository";
-import { blockchainEventRepository } from "../../repositories/blockchainEvent.repository";
 import { normalizeSha256 } from "../../repositories/sha256";
 import type { StorageService } from "../storage/StorageService";
 import { localStorageService } from "../storage/LocalFilesystemStorageService";
@@ -13,7 +12,6 @@ import { hashEvidenceBytes } from "./hash";
 import type {
   CompareInput,
   CompareTargetInput,
-  PublicVerificationView,
   VerificationView,
 } from "./types";
 import { requireUuid } from "./validation";
@@ -67,26 +65,17 @@ function unavailableResult(source: VerificationSource): VerificationView {
   };
 }
 
-function toPublicView(result: VerificationView): PublicVerificationView {
-  return {
-    status: result.status,
-    evidenceVersionId: result.evidenceVersionId,
-    meaning: result.meaning,
-    transactionHash: null,
-    blockNumber: null,
-  };
-}
-
-function requesterFor(source: VerificationSource, requestedById?: string | null) {
-  return source === "PUBLIC" ? null : (requestedById ?? null);
+function requesterFor(requestedById?: string | null) {
+  return requestedById ?? null;
 }
 
 export class VerificationService {
   constructor(private readonly storage: StorageService = localStorageService) {}
 
   /**
-   * Single compare path for INTERNAL and PUBLIC callers.
+   * Authenticated INTERNAL compare path.
    * MATCH/MISMATCH are fingerprint results only — never VERIFIED/SAFE/CLEAN.
+   * Anonymous PUBLIC verification was removed (B1); new writes are INTERNAL only.
    */
   async compare(input: CompareInput): Promise<VerificationView> {
     if (!input.presentedBytes || input.presentedBytes.length === 0) {
@@ -168,55 +157,6 @@ export class VerificationService {
     });
   }
 
-  async comparePublic(input: Omit<CompareInput, "source">): Promise<PublicVerificationView> {
-    const result = await this.compare({
-      ...input,
-      source: "PUBLIC",
-      requestedById: null,
-    });
-    const view = toPublicView(result);
-    if (!result.evidenceVersionId || result.status === "UNAVAILABLE") {
-      return view;
-    }
-
-    let proof;
-    try {
-      proof = await blockchainEventRepository.findVerificationProofByReference(
-        result.evidenceVersionId,
-      );
-    } catch {
-      return { ...view, status: "UNAVAILABLE", meaning: meaningFor("UNAVAILABLE") };
-    }
-    if (!proof) {
-      return { ...view, status: "UNAVAILABLE", meaning: meaningFor("UNAVAILABLE") };
-    }
-    if (!proof.txHash || !proof.blockNumber || proof.blockNumber <= 0) {
-      return { ...view, status: "PENDING", meaning: meaningFor("PENDING") };
-    }
-
-    // A confirmed event is authoritative only when it anchors the stored version hash.
-    let anchoredHashMatches = false;
-    try {
-      anchoredHashMatches = Boolean(
-        result.sha256 &&
-          proof.evidenceHash &&
-          normalizeSha256(proof.evidenceHash) === normalizeSha256(result.sha256),
-      );
-    } catch {
-      // Corrupt persisted proof data is not public verification evidence.
-      return { ...view, status: "UNAVAILABLE", meaning: meaningFor("UNAVAILABLE") };
-    }
-    if (!anchoredHashMatches) {
-      return { ...view, status: "UNAVAILABLE", meaning: meaningFor("UNAVAILABLE") };
-    }
-
-    return {
-      ...view,
-      transactionHash: proof.txHash,
-      blockNumber: proof.blockNumber,
-    };
-  }
-
   async listByVersion(evidenceVersionId: string): Promise<VerificationView[]> {
     const id = requireUuid(evidenceVersionId, "evidenceVersionId");
     const version = await evidenceVersionRepository.findById(id);
@@ -251,7 +191,7 @@ export class VerificationService {
         presentedSha256: params.presentedSha256,
         authoritativeSha256: params.authoritativeSha256,
         source: params.source,
-        requestedById: requesterFor(params.source, params.requestedById),
+        requestedById: requesterFor(params.requestedById),
       });
 
       return {

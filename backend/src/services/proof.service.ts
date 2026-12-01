@@ -32,7 +32,7 @@ import { normalizeSha256 } from "../repositories/sha256";
  *
  * INTERNAL MATCH may be anchored as VERIFICATION when the registry is writable
  * (Task 2B golden path). MISMATCH / PENDING / UNAVAILABLE never write.
- * Public compare never writes.
+ * Anonymous PUBLIC verification was removed (B1); only INTERNAL verification writes.
  */
 
 export type ProofBlockchainWriter = {

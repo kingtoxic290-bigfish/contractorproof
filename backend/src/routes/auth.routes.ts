@@ -1,9 +1,12 @@
 import { Router } from "express";
-import { login, me, register } from "../controllers/auth.controller";
+import { login, me, register, refresh, logout } from "../controllers/auth.controller";
 import { authenticate } from "../middleware/authenticate";
+import { loginRateLimit } from "../middleware/rateLimit";
 
 export const authRouter = Router();
 
 authRouter.post("/register", register);
-authRouter.post("/login", login);
+authRouter.post("/login", loginRateLimit, login);
+authRouter.post("/refresh", refresh);
+authRouter.post("/logout", authenticate, logout);
 authRouter.get("/me", authenticate, me);

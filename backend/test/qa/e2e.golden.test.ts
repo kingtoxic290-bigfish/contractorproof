@@ -276,17 +276,15 @@ describe("E2E-001 golden ContractorProof lifecycle (implemented slice)", () => {
     );
     assertNoSecrets(passport.body);
 
-    const publicVerify = await request(app)
-      .post("/api/v1/public/verify")
+    const internalVerify = await request(app)
+      .post("/api/v1/verification")
+      .set("Authorization", `Bearer ${auditor.token}`)
       .field("evidenceVersionId", evidence.currentVersionId)
       .attach("file", originalBytes, "original.txt");
-    expect(publicVerify.status).toBe(200);
-    expect(publicVerify.body.data.verification.status).toBe("MATCH");
-    expect(publicVerify.body.data.verification.meaning).toMatch(/does not prove/i);
-    expect(publicVerify.body.data.verification).not.toHaveProperty("sha256");
-    expect(publicVerify.body.data.verification).not.toHaveProperty("requestedById");
-    expect(publicVerify.body.data.verification).not.toHaveProperty("email");
-    assertNoSecrets(publicVerify.body, [registered.body.user.email, token]);
+    expect(internalVerify.status).toBe(200);
+    expect(internalVerify.body.data.verification.status).toBe("MATCH");
+    expect(internalVerify.body.data.verification.source).toBe("INTERNAL");
+    assertNoSecrets(internalVerify.body, [registered.body.user.email, token]);
 
   });
 });

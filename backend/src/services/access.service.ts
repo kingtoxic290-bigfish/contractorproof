@@ -387,7 +387,8 @@ export async function assertCanAccessVerificationTarget(
 }
 
 /**
- * Internal fingerprint compare is not attestation and is not public verify.
+ * Internal fingerprint compare is not attestation. Anonymous public verify was
+ * removed in B1, so this path is authenticated and permission-gated.
  * CONTRACTOR is never a verifier. Project access still applies, including
  * client ownership, so client review can trigger the system-controlled check.
  */

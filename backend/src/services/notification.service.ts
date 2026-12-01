@@ -4,6 +4,7 @@ import {
   findRecipientUnreadCount,
   markAllRecipientNotificationsAsRead,
   markNotificationAsRead,
+  recordEmailOutcome,
 } from "../repositories/notification.repository";
 import type { CreateNotificationInput } from "../repositories/notification.repository";
 
@@ -26,5 +27,9 @@ export const notificationService = {
 
   async markAllAsRead(recipientUserId: string) {
     return markAllRecipientNotificationsAsRead(recipientUserId);
+  },
+
+  async recordEmailOutcome(notificationId: string, input: { status: string; provider?: string; error?: string }) {
+    return recordEmailOutcome(notificationId, input) as Promise<any>;
   },
 };

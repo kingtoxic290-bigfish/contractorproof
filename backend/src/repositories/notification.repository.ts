@@ -133,3 +133,26 @@ export async function markAllRecipientNotificationsAsRead(recipientUserId: strin
     data: { readAt: new Date() },
   });
 }
+
+export async function recordEmailOutcome(notificationId: string, input: { status: string; provider?: string; error?: string }) {
+  const notification = await prisma.notification.findUnique({
+    where: { id: notificationId },
+  });
+  if (!notification) {
+    return null;
+  }
+  return prisma.notification.update({
+    where: { id: notificationId },
+    data: {
+      emailStatus: input.status as any,
+      emailProvider: input.provider || null,
+      emailError: input.error || null,
+      emailSentAt: input.status === "SENT" ? new Date() : null,
+    },
+    include: {
+      Project: { select: { id: true, name: true } },
+      Milestone: { select: { id: true, name: true } },
+      Evidence: { select: { id: true, fileName: true } },
+    },
+  }) as Promise<any>;
+}

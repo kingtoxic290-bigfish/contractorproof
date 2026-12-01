@@ -46,7 +46,11 @@ export type EvidenceView = {
 export type CompareTargetInput = {
   evidenceId?: string;
   evidenceVersionId?: string;
-  source: VerificationSource;
+  /**
+   * Anonymous PUBLIC verification was removed (B1). New comparisons are
+   * INTERNAL only; the PUBLIC enum value remains for historical records.
+   */
+  source: "INTERNAL";
   requestedById?: string | null;
 };
 
@@ -74,12 +78,4 @@ export type VerificationView = {
   sha256: string | null;
   meaning: string;
   createdAt: string | null;
-};
-
-export type PublicVerificationView = {
-  status: VerificationStatus;
-  evidenceVersionId: string | null;
-  meaning: string;
-  transactionHash: string | null;
-  blockNumber: number | null;
 };

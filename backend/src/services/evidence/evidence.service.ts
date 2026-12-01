@@ -8,6 +8,7 @@ import type { StorageService } from "../storage/StorageService";
 import { localStorageService } from "../storage/LocalFilesystemStorageService";
 import { EVIDENCE_ERROR_CODES, EvidenceError } from "./errors";
 import { hashEvidenceBytes } from "./hash";
+import { scanOrReject, type ScanDecision } from "../scanner";
 import { workflowNotificationService } from "../workflowNotification.service";
 import type {
   AppendEvidenceInput,
@@ -100,6 +101,28 @@ export class EvidenceService {
     const milestoneId = requireUuid(input.milestoneId, "milestoneId");
     const uploadedById = requireUuid(input.uploadedById, "uploadedById");
     const validated = validateUploadBuffer(input.buffer, input.originalName, input.mimeType);
+
+    // Malware scan before storage — fail closed in production.
+    const scan = await scanOrReject(input.buffer, input.originalName);
+    if (scan.infected) {
+      throw new EvidenceError(
+        EVIDENCE_ERROR_CODES.MALWARE_DETECTED,
+        scan.threat ? `malware detected: ${scan.threat}` : "malware detected",
+      );
+    }
+    if (!scan.scanned && scan.skippedReason?.includes("production_fail_closed")) {
+      throw new EvidenceError(
+        EVIDENCE_ERROR_CODES.SCANNER_UNAVAILABLE,
+        "malware scanner is unavailable",
+      );
+    }
+    if (!scan.scanned && scan.skippedReason?.includes("indeterminate")) {
+      throw new EvidenceError(
+        EVIDENCE_ERROR_CODES.SCAN_INDETERMINATE,
+        "malware scan returned an indeterminate result",
+      );
+    }
+
     const sha256 = hashEvidenceBytes(input.buffer);
 
     const milestone = await projectRepository.getMilestoneById(milestoneId);
@@ -107,10 +130,15 @@ export class EvidenceService {
       throw new EvidenceError(EVIDENCE_ERROR_CODES.MILESTONE_NOT_FOUND, "milestone not found");
     }
 
+    const scanAt = scan.scanned ? new Date() : null;
     const result = await this.persistAfterStore({
       fileName: validated.fileName,
       mimeType: validated.mimeType,
       buffer: input.buffer,
+      scanStatus: scan.scanned ? "CLEAN" : "SKIPPED",
+      scanThreat: scan.threat ?? null,
+      scanScanner: scan.scanner,
+      scanAt,
       write: (storageReference, sizeBytes) =>
         evidenceRepository.createWithInitialVersion({
           milestoneId,
@@ -120,6 +148,10 @@ export class EvidenceService {
           mimeType: validated.mimeType,
           sizeBytes,
           sha256,
+          scanStatus: scan.scanned ? "CLEAN" : "SKIPPED",
+          scanThreat: scan.threat ?? null,
+          scanScanner: scan.scanner,
+          scanAt,
           createdById: uploadedById,
         }),
     });
@@ -143,6 +175,28 @@ export class EvidenceService {
     const evidenceId = requireUuid(input.evidenceId, "evidenceId");
     const uploadedById = requireUuid(input.uploadedById, "uploadedById");
     const validated = validateUploadBuffer(input.buffer, input.originalName, input.mimeType);
+
+    // Malware scan before storage — fail closed in production.
+    const scan = await scanOrReject(input.buffer, input.originalName);
+    if (scan.infected) {
+      throw new EvidenceError(
+        EVIDENCE_ERROR_CODES.MALWARE_DETECTED,
+        scan.threat ? `malware detected: ${scan.threat}` : "malware detected",
+      );
+    }
+    if (!scan.scanned && scan.skippedReason?.includes("production_fail_closed")) {
+      throw new EvidenceError(
+        EVIDENCE_ERROR_CODES.SCANNER_UNAVAILABLE,
+        "malware scanner is unavailable",
+      );
+    }
+    if (!scan.scanned && scan.skippedReason?.includes("indeterminate")) {
+      throw new EvidenceError(
+        EVIDENCE_ERROR_CODES.SCAN_INDETERMINATE,
+        "malware scan returned an indeterminate result",
+      );
+    }
+
     const sha256 = hashEvidenceBytes(input.buffer);
 
     const existing = await evidenceRepository.findById(evidenceId);
@@ -150,10 +204,15 @@ export class EvidenceService {
       throw new EvidenceError(EVIDENCE_ERROR_CODES.EVIDENCE_NOT_FOUND, "evidence not found");
     }
 
+    const scanAt = scan.scanned ? new Date() : null;
     return this.persistAfterStore({
       fileName: validated.fileName,
       mimeType: validated.mimeType,
       buffer: input.buffer,
+      scanStatus: scan.scanned ? "CLEAN" : "SKIPPED",
+      scanThreat: scan.threat ?? null,
+      scanScanner: scan.scanner,
+      scanAt,
       write: (storageReference, sizeBytes) =>
         evidenceRepository.appendVersion({
           evidenceId,
@@ -162,6 +221,10 @@ export class EvidenceService {
           mimeType: validated.mimeType,
           sizeBytes,
           sha256,
+          scanStatus: scan.scanned ? "CLEAN" : "SKIPPED",
+          scanThreat: scan.threat ?? null,
+          scanScanner: scan.scanner,
+          scanAt,
           createdById: uploadedById,
         }),
     });
@@ -262,6 +325,10 @@ export class EvidenceService {
     fileName: string;
     mimeType: string;
     buffer: Buffer;
+    scanStatus: string;
+    scanThreat: string | null;
+    scanScanner: string;
+    scanAt: Date | null;
     write: (
       storageReference: string,
       sizeBytes: number,

@@ -533,37 +533,38 @@ describe.sequential("PHASE-2 acceptance: complete product lifecycle", () => {
     expect(denied.status).toBe(403);
   });
 
-  it("STEP 13-14 | public verification confirms the proof; tampered content is never MATCH", async () => {
-    const publicMatch = await request(app)
-      .post("/api/v1/public/verify")
+  it("STEP 13-14 | internal verification confirms the proof; tampered content is never MATCH", async () => {
+    const internalMatch = await request(app)
+      .post("/api/v1/verification")
+      .set("Authorization", auth(CTX.attestor.token))
       .field("evidenceVersionId", CTX.evidenceVersionId)
       .attach("file", EVIDENCE_A, "site-preparation.jpg");
-    expect(publicMatch.status).toBe(200);
-    expect(publicMatch.body.data.verification.status).toBe("MATCH");
-    expect(publicMatch.body.data.verification.blockchainProof.confirmed).toBe(true);
-    expect(publicMatch.body.data.verification.blockchainProof.transactionHash).toMatch(
-      /^0x[0-9a-f]{64}$/i,
-    );
-    expect(publicMatch.body.data.verification.blockchainProof.blockNumber).toBeGreaterThan(0);
-    // Public payloads stay public-safe.
-    assertNoSecrets(publicMatch.body, [CTX.projectId, CTX.contractorA.userId]);
-    expect(publicMatch.body.data.verification.sha256).toBeUndefined();
+    expect(internalMatch.status).toBe(200);
+    expect(internalMatch.body.data.verification.status).toBe("MATCH");
+    expect(internalMatch.body.data.verification.source).toBe("INTERNAL");
+    expect(internalMatch.body.data.proof).not.toBeNull();
+    expect(internalMatch.body.data.proof!.txHash).toMatch(/^0x[0-9a-f]{64}$/i);
+    expect(internalMatch.body.data.proof!.blockNumber).toBeGreaterThan(0);
+    // Internal payloads remain access-controlled.
+    assertNoSecrets(internalMatch.body, [CTX.projectId, CTX.contractorA.userId]);
 
-    const publicTampered = await request(app)
-      .post("/api/v1/public/verify")
+    const internalTampered = await request(app)
+      .post("/api/v1/verification")
+      .set("Authorization", auth(CTX.attestor.token))
       .field("evidenceVersionId", CTX.evidenceVersionId)
       .attach("file", TAMPERED_B, "tampered.jpg");
-    expect(publicTampered.status).toBe(200);
-    expect(publicTampered.body.data.verification.status).toBe("MISMATCH");
-    expect(publicTampered.body.data.verification.status).not.toBe("MATCH");
+    expect(internalTampered.status).toBe(200);
+    expect(internalTampered.body.data.verification.status).toBe("MISMATCH");
+    expect(internalTampered.body.data.verification.status).not.toBe("MATCH");
+    expect(internalTampered.body.data.proof).toBeNull();
 
     // A well-formed reference to a record that does not exist must not confirm.
     const unknown = await request(app)
-      .post("/api/v1/public/verify")
+      .post("/api/v1/verification")
+      .set("Authorization", auth(CTX.attestor.token))
       .field("evidenceVersionId", "00000000-0000-4000-8000-000000000000")
       .attach("file", EVIDENCE_A, "site-preparation.jpg");
-    expect(unknown.status).toBe(200);
-    expect(unknown.body.data.verification.status).toBe("UNAVAILABLE");
+    expect(unknown.status).toBe(404);
     assertNoSecrets(unknown.body);
   });
 
@@ -635,13 +636,13 @@ describe.sequential("PHASE-2 acceptance: complete product lifecycle", () => {
         401,
       ],
       [
-        "unauthenticated public verification still works",
+        "unauthenticated public verification is unavailable",
         () =>
           request(app)
             .post("/api/v1/public/verify")
             .field("evidenceVersionId", CTX.evidenceVersionId)
             .attach("file", EVIDENCE_A, "site-preparation.jpg"),
-        200,
+        404,
       ],
     ];
 

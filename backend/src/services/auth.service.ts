@@ -1,11 +1,48 @@
+import crypto from "crypto";
 import { Role } from "@prisma/client";
 import { isValidCrbReference } from "../integrations/crb/CrbAdapter";
 import { ApiError } from "../http/errors";
 import { prisma } from "../repositories/prisma";
 import { userRepository } from "../repositories/user.repository";
 import { ATTEST_ROLES, PRIVILEGED_ROLES, PUBLIC_REGISTER_ROLES, type PublicUser } from "../types";
-import { signAccessToken } from "../utils/jwt";
+import {
+  ACCESS_TOKEN_EXPIRES_IN,
+  compareRefreshToken,
+  generateRefreshToken,
+  hashRefreshToken,
+  signAccessToken,
+  verifyAccessToken,
+} from "../utils/jwt";
 import { hashPassword, verifyPasswordOrDummy } from "../utils/password";
+import {
+  clearFailedLoginAttempts,
+  recordFailedLoginAttempt,
+} from "../middleware/rateLimit";
+import type { Request } from "express";
+
+const REFRESH_TOKEN_COOKIE = "refreshToken";
+const CSRF_TOKEN_COOKIE = "csrfToken";
+const REFRESH_TOKEN_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+
+function cookieOptions(nodeEnv: string): Record<string, unknown> {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: nodeEnv === "production",
+    path: "/",
+    maxAge: REFRESH_TOKEN_MAX_AGE_MS,
+  };
+}
+
+function csrfCookieOptions(nodeEnv: string): Record<string, unknown> {
+  return {
+    httpOnly: false,
+    sameSite: "strict" as const,
+    secure: nodeEnv === "production",
+    path: "/",
+    maxAge: REFRESH_TOKEN_MAX_AGE_MS,
+  };
+}
 
 function toPublicUser(user: { id: string; email: string; fullName: string; role: Role }): PublicUser {
   return {
@@ -22,6 +59,10 @@ function isPublicRegisterRole(role: string): role is (typeof PUBLIC_REGISTER_ROL
 
 function isPrivilegedRole(role: string): boolean {
   return (PRIVILEGED_ROLES as readonly string[]).includes(role);
+}
+
+function cryptoRandomToken(): string {
+  return crypto.randomBytes(32).toString("base64url");
 }
 
 export const authService = {
@@ -103,21 +144,155 @@ export const authService = {
     };
   },
 
-  async login(input: { email: string; password: string }): Promise<{ token: string; user: PublicUser }> {
-    const user = await userRepository.findByEmail(input.email.trim());
+  async login(input: { email: string; password: string }, req?: Request): Promise<{
+    token: string;
+    refreshToken: string;
+    user: PublicUser;
+    csrfToken: string;
+  }> {
+    const email = input.email.trim();
+    const accountIdentifier = email.toLowerCase();
+
+    const user = await userRepository.findByEmail(email);
     const matches = await verifyPasswordOrDummy(user?.passwordHash, input.password);
     if (!user || !matches) {
+      if (req) {
+        recordFailedLoginAttempt(req, accountIdentifier);
+      }
       throw new ApiError(401, "UNAUTHENTICATED", "invalid email or password");
     }
+
+    if (req) {
+      clearFailedLoginAttempts(req, accountIdentifier);
+    }
+
     const publicUser = toPublicUser(user);
+    const accessToken = signAccessToken({
+      sub: publicUser.id,
+      email: publicUser.email,
+      role: publicUser.role,
+    });
+
+    const refreshToken = generateRefreshToken();
+    const csrfToken = cryptoRandomToken();
+    const familyId = cryptoRandomToken();
+    const tokenHash = hashRefreshToken(refreshToken);
+    const expiresAt = new Date(Date.now() + REFRESH_TOKEN_MAX_AGE_MS);
+
+    await prisma.refreshToken.create({
+      data: {
+        userId: publicUser.id,
+        tokenHash,
+        familyId,
+        expiresAt,
+      },
+    });
+
     return {
-      token: signAccessToken({
-        sub: publicUser.id,
-        email: publicUser.email,
-        role: publicUser.role,
-      }),
+      token: accessToken,
+      refreshToken,
       user: publicUser,
+      csrfToken,
     };
+  },
+
+  async refresh(refreshTokenValue: string): Promise<{
+    token: string;
+    refreshToken: string;
+    csrfToken: string;
+  }> {
+    const tokenHash = hashRefreshToken(refreshTokenValue);
+    const stored = await prisma.refreshToken.findUnique({
+      where: { tokenHash },
+    });
+
+    if (!stored || stored.revokedAt !== null) {
+      throw new ApiError(401, "UNAUTHENTICATED", "invalid or revoked refresh token");
+    }
+
+    if (stored.expiresAt < new Date()) {
+      await prisma.refreshToken.update({
+        where: { id: stored.id },
+        data: { revokedAt: new Date() },
+      });
+      throw new ApiError(401, "UNAUTHENTICATED", "refresh token expired");
+    }
+
+    // Reuse detection: if the token was already rotated (replacedBy set),
+    // revoke the entire family.
+    if (stored.replacedBy !== null) {
+      await prisma.refreshToken.updateMany({
+        where: { familyId: stored.familyId },
+        data: { revokedAt: new Date() },
+      });
+      throw new ApiError(401, "UNAUTHENTICATED", "refresh token family compromised");
+    }
+
+    const user = await userRepository.findById(stored.userId);
+    if (!user) {
+      throw new ApiError(401, "UNAUTHENTICATED", "user not found");
+    }
+
+    const publicUser = toPublicUser(user);
+
+    // Rotate: atomically revoke the old token and issue a new one in the SAME family.
+    // The updateMany where clause includes replacedBy: null so only the first
+    // concurrent writer succeeds; the second gets count=0 and is treated as reuse.
+    const newRefreshToken = generateRefreshToken();
+    const newCsrfToken = cryptoRandomToken();
+    const newTokenHash = hashRefreshToken(newRefreshToken);
+    const newExpiresAt = new Date(Date.now() + REFRESH_TOKEN_MAX_AGE_MS);
+
+    const updated = await prisma.refreshToken.updateMany({
+      where: { id: stored.id, replacedBy: null, revokedAt: null },
+      data: { replacedBy: newTokenHash },
+    });
+
+    if (updated.count === 0) {
+      // Another request already rotated this token. Revoke the family.
+      await prisma.refreshToken.updateMany({
+        where: { familyId: stored.familyId },
+        data: { revokedAt: new Date() },
+      });
+      throw new ApiError(401, "UNAUTHENTICATED", "refresh token family compromised");
+    }
+
+    await prisma.refreshToken.create({
+      data: {
+        userId: publicUser.id,
+        tokenHash: newTokenHash,
+        familyId: stored.familyId,
+        expiresAt: newExpiresAt,
+      },
+    });
+
+    const accessToken = signAccessToken({
+      sub: publicUser.id,
+      email: publicUser.email,
+      role: publicUser.role,
+    });
+
+    return {
+      token: accessToken,
+      refreshToken: newRefreshToken,
+      csrfToken: newCsrfToken,
+    };
+  },
+
+  async logout(refreshTokenValue?: string): Promise<void> {
+    if (refreshTokenValue) {
+      const tokenHash = hashRefreshToken(refreshTokenValue);
+      const token = await prisma.refreshToken.findUnique({
+        where: { tokenHash },
+      });
+      if (token) {
+        // Revoke the entire family on logout.
+        await prisma.refreshToken.updateMany({
+          where: { familyId: token.familyId },
+          data: { revokedAt: new Date() },
+        });
+      }
+    }
   },
 
   async me(userId: string): Promise<PublicUser> {

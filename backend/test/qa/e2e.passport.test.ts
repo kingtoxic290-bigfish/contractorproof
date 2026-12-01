@@ -14,7 +14,7 @@ import {
   uploadEvidence,
 } from "./fixtures";
 
-describe("passport and public verification", () => {
+describe("passport and internal verification", () => {
   afterEach(cleanupQaUsers);
 
   it("returns authenticated derived list/detail envelopes without inventing missing projects", async () => {
@@ -37,10 +37,12 @@ describe("passport and public verification", () => {
     expect(anonymous.status).toBe(401);
   });
 
-  it("public verification accepts only approved fields and rejects malformed or unknown proofs", async () => {
+  it("internal verification enforces authentication, input validation, and access control", async () => {
     const owner = await registerContractor();
+    const auditor = await privileged(Role.AUDITOR);
+    const stranger = await registerContractor("Stranger");
     const { project, milestone } = await seedProjectWithPolicy(owner.contractorId);
-    const bytes = Buffer.from("public-passport-bytes");
+    const bytes = Buffer.from("passport-bytes");
     const upload = await uploadEvidence(owner.token, milestone.id, bytes, "public.txt");
     const versionId = upload.body.data.evidence.currentVersionId as string;
     await prisma.blockchainEvent.create({
@@ -55,40 +57,50 @@ describe("passport and public verification", () => {
       },
     });
 
+    const unauthenticated = await request(app)
+      .post("/api/v1/verification")
+      .field("evidenceVersionId", versionId)
+      .attach("file", bytes, "public.txt");
+    expect(unauthenticated.status).toBe(401);
+
+    const missing = await request(app)
+      .post("/api/v1/verification")
+      .set("Authorization", `Bearer ${auditor.token}`)
+      .attach("file", bytes, "public.txt");
+    expect(missing.status).toBe(400);
+
+    const malformed = await request(app)
+      .post("/api/v1/verification")
+      .set("Authorization", `Bearer ${auditor.token}`)
+      .field("evidenceVersionId", "not-a-uuid")
+      .attach("file", bytes, "public.txt");
+    expect(malformed.status).toBe(400);
+
+    const unknown = await request(app)
+      .post("/api/v1/verification")
+      .set("Authorization", `Bearer ${auditor.token}`)
+      .field("evidenceVersionId", "11111111-1111-4111-8111-111111111111")
+      .attach("file", bytes, "public.txt");
+    expect(unknown.status).toBe(404);
+    assertNoSecrets(unknown.body);
+
+    const forbidden = await request(app)
+      .post("/api/v1/verification")
+      .set("Authorization", `Bearer ${stranger.token}`)
+      .field("evidenceId", upload.body.data.evidence.id)
+      .attach("file", bytes, "public.txt");
+    expect(forbidden.status).toBe(403);
+    assertNoSecrets(forbidden.body, [owner.email, stranger.email]);
+
     const match = await request(app)
-      .post("/api/v1/public/verify")
+      .post("/api/v1/verification")
+      .set("Authorization", `Bearer ${auditor.token}`)
       .field("evidenceVersionId", versionId)
       .attach("file", bytes, "public.txt");
     expect(match.status).toBe(200);
     expect(match.body.data.verification.status).toBe("MATCH");
-    expect(Object.keys(match.body.data.verification).sort()).toEqual(
-      ["blockchainProof", "evidenceVersionId", "meaning", "status"].sort(),
-    );
+    expect(match.body.data.verification.source).toBe("INTERNAL");
     assertNoSecrets(match.body, [owner.email]);
-
-    const unknown = await request(app)
-      .post("/api/v1/public/verify")
-      .field("evidenceVersionId", "11111111-1111-4111-8111-111111111111")
-      .attach("file", bytes, "public.txt");
-    expect(unknown.status).toBe(200);
-    expect(unknown.body.data.verification.status).toBe("UNAVAILABLE");
-    assertNoSecrets(unknown.body);
-
-    const missingId = await request(app)
-      .post("/api/v1/public/verify")
-      .attach("file", bytes, "public.txt");
-    expect(missingId.status).toBe(400);
-
-    const missingFile = await request(app)
-      .post("/api/v1/public/verify")
-      .field("evidenceId", upload.body.data.evidence.id);
-    expect(missingFile.status).toBe(400);
-
-    const scaffold = await request(app).get("/api/v1/public/verify");
-    expect(scaffold.status).toBe(200);
-    expect(scaffold.body.data.matchMeaning).toMatch(/does not prove/i);
-    expect(scaffold.body).toHaveProperty("meta");
-    assertNoSecrets(scaffold.body);
   });
 
   it("frontend passport and verification clients do not invent trust or security scores", () => {

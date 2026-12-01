@@ -20,6 +20,13 @@ import {
   updateBoqSection,
   upsertBoqAdjustments,
 } from "../controllers/boq.controller";
+import {
+  createBoqActivityMapping,
+  listBoqActivityMappings,
+  getBoqActivityMapping,
+  listActivityMappings,
+  supersedeBoqActivityMapping,
+} from "../controllers/boqActivityMapping.controller";
 
 export const boqRouter = Router();
 
@@ -41,3 +48,10 @@ boqRouter.post("/:boqId/items", requirePermission("CONTRACT_WRITE"), createBoqIt
 boqRouter.patch("/items/:itemId", requirePermission("CONTRACT_WRITE"), updateBoqItem);
 boqRouter.delete("/items/:itemId", requirePermission("CONTRACT_WRITE"), deleteBoqItem);
 boqRouter.put("/:boqId/adjustments", requirePermission("CONTRACT_WRITE"), upsertBoqAdjustments);
+
+// BOQ Activity Mapping routes
+boqRouter.post("/:boqId/activity-mappings", requirePermission("CONTRACT_WRITE"), createBoqActivityMapping);
+boqRouter.get("/activity-mappings", listBoqActivityMappings);
+boqRouter.get("/activity-mappings/:mappingId", getBoqActivityMapping);
+boqRouter.get("/programme/:programmeId/activities/:activityId/mappings", listActivityMappings);
+boqRouter.post("/activity-mappings/:mappingId/supersede", requirePermission("CONTRACT_WRITE"), supersedeBoqActivityMapping);

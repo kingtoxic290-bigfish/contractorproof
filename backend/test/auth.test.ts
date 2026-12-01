@@ -20,6 +20,7 @@ async function cleanup(): Promise<void> {
   if (ids.length === 0) {
     return;
   }
+  await prisma.refreshToken.deleteMany({ where: { userId: { in: ids } } });
   await prisma.contractor.deleteMany({ where: { userId: { in: ids } } });
   await prisma.user.deleteMany({ where: { id: { in: ids } } });
 }

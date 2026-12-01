@@ -17,7 +17,6 @@ export type {
   EvidenceBytes,
   EvidenceView,
   EvidenceVersionView,
-  PublicVerificationView,
   UploadEvidenceInput,
   VerificationView,
 } from "./types";

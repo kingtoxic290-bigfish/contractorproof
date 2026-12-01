@@ -219,10 +219,11 @@ describe("EvidenceService and VerificationService", () => {
     const mismatch = await verificationService.compare({
       presentedBytes: Buffer.from("authoritative-bytes-tampered"),
       evidenceVersionId: created.currentVersionId!,
-      source: "PUBLIC",
+      source: "INTERNAL",
+      requestedById: user.id,
     });
     expect(mismatch.status).toBe("MISMATCH");
-    expect(mismatch.source).toBe("PUBLIC");
+    expect(mismatch.source).toBe("INTERNAL");
     expect(mismatch.status).not.toBe("PENDING_VERIFICATION" as never);
     expect(mismatch.meaning).toMatch(/does not match/i);
 
@@ -233,49 +234,83 @@ describe("EvidenceService and VerificationService", () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]?.source).toBe("INTERNAL");
     expect(rows[0]?.requestedById).toBe(user.id);
-    expect(rows[1]?.source).toBe("PUBLIC");
-    expect(rows[1]?.requestedById).toBeNull();
+    expect(rows[1]?.source).toBe("INTERNAL");
+    expect(rows[1]?.requestedById).toBe(user.id);
 
     const evidence = await prisma.evidence.findUnique({ where: { id: created.id } });
     expect(evidence?.status).toBe("PENDING_VERIFICATION");
   });
 
-  it("returns a public view without storage paths or requester identity", async () => {
+  it("keeps historical PUBLIC verification records readable", async () => {
+    const { user, milestone } = await setup();
+    userId = user.id;
+    const created = await evidenceService.create({
+      milestoneId: milestone.id,
+      uploadedById: user.id,
+      originalName: "historical.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("historical-bytes"),
+    });
+    const version = await prisma.evidenceVersion.findUnique({
+      where: { id: created.currentVersionId! },
+    });
+
+    const historical = await prisma.verification.create({
+      data: {
+        evidenceVersionId: created.currentVersionId!,
+        status: "MATCH",
+        presentedSha256: version!.sha256,
+        authoritativeSha256: version!.sha256,
+        source: "PUBLIC",
+        requestedById: null,
+      },
+    });
+
+    const views = await verificationService.listByVersion(created.currentVersionId!);
+    const publicView = views.find((view) => view.id === historical.id);
+    expect(publicView).toMatchObject({ status: "MATCH", source: "PUBLIC" });
+    expect(publicView?.sha256).toBe(version!.sha256);
+
+    const stored = await prisma.verification.findUnique({ where: { id: historical.id } });
+    expect(stored?.source).toBe("PUBLIC");
+    expect(stored?.requestedById).toBeNull();
+  });
+
+  it("keeps confirmed blockchain proof history intact", async () => {
     const { user, project, milestone } = await setup();
     userId = user.id;
     const created = await evidenceService.create({
       milestoneId: milestone.id,
       uploadedById: user.id,
-      originalName: "public.png",
+      originalName: "anchored.png",
       mimeType: "image/png",
-      buffer: Buffer.from("public-bytes"),
+      buffer: Buffer.from("anchored-bytes"),
     });
     const version = await prisma.evidenceVersion.findUnique({
       where: { id: created.currentVersionId! },
     });
-    await prisma.blockchainEvent.create({
+    const txHash = `0x${"ab".repeat(32)}`;
+    const event = await prisma.blockchainEvent.create({
       data: {
         projectId: project.id,
         eventType: BlockchainEventType.VERIFICATION,
         logicalKey: `${BlockchainEventType.VERIFICATION}:${project.id}:${created.currentVersionId}`,
         referenceId: created.currentVersionId,
         evidenceHash: version!.sha256,
-        txHash: `0x${"ab".repeat(32)}`,
+        txHash,
         blockNumber: 2,
       },
     });
 
-    const publicResult = await verificationService.comparePublic({
-      presentedBytes: Buffer.from("public-bytes"),
-      evidenceVersionId: created.currentVersionId!,
-      requestedById: user.id,
+    const stored = await prisma.blockchainEvent.findUnique({ where: { id: event.id } });
+    expect(stored).toMatchObject({
+      eventType: BlockchainEventType.VERIFICATION,
+      referenceId: created.currentVersionId,
+      evidenceHash: version!.sha256,
+      txHash,
+      blockNumber: 2,
     });
-
-    expect(publicResult.status).toBe("MATCH");
-    expect(publicResult.evidenceVersionId).toBe(created.currentVersionId);
-    expect(JSON.stringify(publicResult)).not.toContain(storageDir);
-    expect(JSON.stringify(publicResult)).not.toContain(user.email);
-    expect(publicResult).not.toHaveProperty("requestedById");
+    expect(await verificationService.listByVersion(created.currentVersionId!)).toEqual([]);
   });
 
   it("rejects empty, oversized, and disallowed files before storage", async () => {
@@ -489,7 +524,8 @@ describe("EvidenceService and VerificationService", () => {
     const missing = await verificationService.compare({
       presentedBytes: Buffer.from("anything"),
       evidenceVersionId: randomUUID(),
-      source: "PUBLIC",
+      source: "INTERNAL",
+      requestedById: user.id,
     });
     expect(missing.status).toBe("UNAVAILABLE");
     expect(missing.id).toBeNull();

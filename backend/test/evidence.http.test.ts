@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import request from "supertest";
-import { BlockchainEventType, Role } from "@prisma/client";
+import { Role } from "@prisma/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { app } from "../src/app";
 import { prisma } from "../src/repositories/prisma";
@@ -380,60 +380,44 @@ describe("Evidence and verification HTTP", () => {
       .send({ evidenceVersionId: versionId });
     expect(unavailable.status).toBe(200);
     expect(unavailable.body.data.verification.status).toBe("UNAVAILABLE");
-
-    const publicMissing = await request(app)
-      .post("/api/v1/public/verify")
-      .field("evidenceVersionId", randomUUID())
-      .attach("file", Buffer.from("anything"), "site.jpg");
-    expect(publicMissing.status).toBe(200);
-    expect(publicMissing.body.data.verification.status).toBe("UNAVAILABLE");
-    assertNoLeakage(publicMissing.body);
   });
 
-  it("performs public MATCH/MISMATCH without private fields", async () => {
+  it("records MATCH and MISMATCH for authenticated internal verification only", async () => {
     const owner = await registerContractor();
     const { project, milestone } = await seedOwnedMilestone(owner.contractorId);
-    const bytes = Buffer.from("public-http-bytes");
-    const created = await uploadEvidence(owner.token, milestone.id, "public.png", bytes);
+    const auditor = await createPrivilegedUser(Role.AUDITOR);
+    const bytes = Buffer.from("internal-http-bytes");
+    const created = await uploadEvidence(owner.token, milestone.id, "internal.png", bytes);
     const versionId = created.body.data.evidence.currentVersionId as string;
-    await prisma.blockchainEvent.create({
-      data: {
-        projectId: project.id,
-        eventType: BlockchainEventType.VERIFICATION,
-        logicalKey: `${BlockchainEventType.VERIFICATION}:${project.id}:${versionId}`,
-        referenceId: versionId,
-        evidenceHash: created.body.data.evidence.sha256,
-        txHash: `0x${"ef".repeat(32)}`,
-        blockNumber: 7,
-      },
-    });
 
     const match = await request(app)
-      .post("/api/v1/public/verify")
+      .post("/api/v1/verification")
+      .set("Authorization", `Bearer ${auditor.token}`)
       .field("evidenceVersionId", versionId)
-      .field("requestedById", owner.userId)
-      .field("email", owner.email)
-      .attach("file", bytes, "public.png");
+      .attach("file", bytes, "internal.png");
     expect(match.status).toBe(200);
     expect(match.body.data.verification.status).toBe("MATCH");
-    expect(match.body.data.verification.meaning).toMatch(/does not prove/i);
-    expect(match.body.data.verification).not.toHaveProperty("sha256");
-    expect(match.body.data.verification).not.toHaveProperty("requestedById");
-    assertNoLeakage(match.body, [owner.email]);
+    expect(match.body.data.verification.source).toBe("INTERNAL");
+    expect(match.body.data.verification.evidenceVersionId).toBe(versionId);
+    expect(match.body.data.verification.sha256).toBe(sha256Buffer(bytes));
 
     const mismatch = await request(app)
-      .post("/api/v1/public/verify")
+      .post("/api/v1/verification")
+      .set("Authorization", `Bearer ${auditor.token}`)
       .field("evidenceId", created.body.data.evidence.id)
-      .attach("file", Buffer.from("public-http-bytes-changed"), "public.png");
+      .attach("file", Buffer.from("internal-http-bytes-changed"), "internal.png");
     expect(mismatch.status).toBe(200);
     expect(mismatch.body.data.verification.status).toBe("MISMATCH");
-    assertNoLeakage(mismatch.body, [owner.email]);
+    expect(mismatch.body.data.verification.source).toBe("INTERNAL");
 
-    const publicRows = await prisma.verification.findMany({
-      where: { evidenceVersionId: versionId, source: "PUBLIC" },
+    const rows = await prisma.verification.findMany({
+      where: { evidenceVersionId: versionId },
+      orderBy: { createdAt: "asc" },
     });
-    expect(publicRows.length).toBeGreaterThanOrEqual(2);
-    expect(publicRows.every((row) => row.requestedById === null)).toBe(true);
+    expect(rows.length).toBeGreaterThanOrEqual(2);
+    expect(rows.every((row) => row.source === "INTERNAL")).toBe(true);
+    expect(rows.every((row) => row.requestedById === auditor.userId)).toBe(true);
+    assertNoLeakage(match.body, [owner.email]);
   });
 
   it("does not let a stranger verify another contractor's evidence", async () => {
