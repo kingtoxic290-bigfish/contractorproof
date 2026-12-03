@@ -5,7 +5,7 @@ import { projectRepository } from "../../repositories/project.repository";
 import { prisma } from "../../repositories/prisma";
 import { RepositoryError } from "../../repositories/errors";
 import type { StorageService } from "../storage/StorageService";
-import { localStorageService } from "../storage/LocalFilesystemStorageService";
+import { storageService } from "../storage";
 import { EVIDENCE_ERROR_CODES, EvidenceError } from "./errors";
 import { hashEvidenceBytes } from "./hash";
 import { scanOrReject, type ScanDecision } from "../scanner";
@@ -95,7 +95,7 @@ function mapWriteError(error: unknown): never {
 }
 
 export class EvidenceService {
-  constructor(private readonly storage: StorageService = localStorageService) {}
+  constructor(private readonly storage: StorageService = storageService) {}
 
   async create(input: UploadEvidenceInput): Promise<EvidenceView> {
     const milestoneId = requireUuid(input.milestoneId, "milestoneId");
