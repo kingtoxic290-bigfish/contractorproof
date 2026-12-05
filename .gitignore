@@ -49,3 +49,5 @@ contracts/ignition/deployments/
 # Local agent/task archives
 ContractorProof-task*.zip
 .neon
+.env.staging
+.env.local
