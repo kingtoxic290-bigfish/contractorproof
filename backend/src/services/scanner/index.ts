@@ -2,6 +2,7 @@ import { env } from "../../config/env";
 import { ClamavScanner } from "./ClamavScanner";
 import type { MalwareScanner, ScanResult } from "./types";
 
+
 let scannerInstance: MalwareScanner | null = null;
 
 export function getScanner(): MalwareScanner {
@@ -48,12 +49,21 @@ export async function scanOrReject(
   try {
     result = await scanner.scan(buffer, originalName);
   } catch {
-    if (nodeEnv === "production") {
+    if (nodeEnv === "production" && !(process.env.ALLOW_UNSCANNED_UPLOADS === "true")) {
       return {
         scanned: false,
         infected: false,
         scanner: "clamav",
         skippedReason: "scan_error_production_fail_closed",
+      };
+    }
+    if (process.env.ALLOW_UNSCANNED_UPLOADS === "true") {
+      console.warn("WARNING: accepting unscanned upload (scanner unavailable/error)");
+      return {
+        scanned: false,
+        infected: false,
+        scanner: "clamav",
+        skippedReason: "unscanned_allowed",
       };
     }
     return {
@@ -65,12 +75,21 @@ export async function scanOrReject(
   }
 
   if (!result.scanned) {
-    if (nodeEnv === "production") {
+    if (nodeEnv === "production" && !(process.env.ALLOW_UNSCANNED_UPLOADS === "true")) {
       return {
         scanned: false,
         infected: false,
         scanner: "clamav",
         skippedReason: "scan_indeterminate_production_fail_closed",
+      };
+    }
+    if (process.env.ALLOW_UNSCANNED_UPLOADS === "true") {
+      console.warn("WARNING: accepting unscanned upload (scanner indeterminate)");
+      return {
+        scanned: false,
+        infected: false,
+        scanner: "clamav",
+        skippedReason: "unscanned_allowed",
       };
     }
     return {
