@@ -82,7 +82,71 @@
       "passwordRequired": "Ingiza nenosiri lako.",
       "passwordMinLength": "Tumia nenosiri la angalau sifa 8."
     },
-    "accessBasedOnRole": "Ufikiaji unategemea wajibu wa kitaalamu uliorekodiwa kwa akaunti yako. Rekodi zinatoa huduma."
+    "accessBasedOnRole": "Ufikiaji unategemea wajibu wa kitaalamu uliorekodiwa kwa akaunti yako. Rekodi zinatoa huduma.",
+    "showPassword": "Onyesha nenosiri",
+    "hidePassword": "Ficha nenosiri",
+    "newPassword": "Nenosiri jipya",
+    "confirmPassword": "Thibitisha nenosiri",
+    "currentPassword": "Nenosiri la sasa",
+    "forgotPassword": {
+      "title": "Nimeisahau nenosiri",
+      "description": "Ingiza anwani yako ya barua pepe na tutakutumia kiungo cha kuweka upya nenosiri lako.",
+      "sendLink": "Tuma kiungo cha kuweka upya",
+      "sending": "Inatuma...",
+      "checkEmailTitle": "Angalia barua pepe yako",
+      "checkEmailDescription": "Ikiwa akaunti ipo kwa barua pepe hiyo, utapokea kiungo cha kuweka upya nenosiri hivi karibuni.",
+      "emailSent": "Kiungo cha kuweka upya nenosiri kimetumwa kwenda {{email}}.",
+      "checkSpam": "Usipoikuta, angalia folda ya spam.",
+      "backToSignIn": "Rudi kwenye ingia",
+      "requestFailed": "Imeshindwa kutuma kiungo cha kuweka upya. Tafadhali jaribu tena."
+    },
+    "resetPassword": {
+      "title": "Weka upya nenosiri",
+      "description": "Ingiza nenosiri lako jipya hapa chini.",
+      "resetPassword": "Weka upya nenosiri",
+      "resetting": "Inaweka upya...",
+      "successTitle": "Nenosiri limeweka upya",
+      "successDescription": "Nenosiri lako limeweka upya kwa mafanikio.",
+      "passwordUpdated": "Nenosiri lako limeweka upya. Unaweza sasa kuingia kwa nenosiri lako jipya.",
+      "signInNow": "Ingia sasa",
+      "invalidToken": "Kiungo cha kuweka upya nenosiri kimeharibika au kimeisha muda wake.",
+      "invalidTokenTitle": "Kiungo kisichofaa",
+      "invalidTokenDescription": "Kiungo hiki cha kuweka upya nenosiri kimeharibika au kimeisha muda wake. Tafadhali omba kijipya.",
+      "requestNewLink": "Omba kiungo kipya cha kuweka upya",
+      "tokenExpired": "Kiungo hiki cha kuweka upya nenosiri kimeisha muda wake. Tafadhali omba kijipya.",
+      "tokenUsed": "Kiungo hiki cha kuweka upya nenosiri kimetumika tayari.",
+      "resetFailed": "Imeshindwa kuweka upya nenosiri. Tafadhali jaribu tena."
+    },
+    "changePassword": {
+      "title": "Badilisha nenosiri",
+      "description": "Ingiza nenosiri lako la sasa na nenosiri jipya kwa ajili ya kusasisha viambatanishi vyako.",
+      "currentPassword": "Nenosiri la sasa",
+      "newPassword": "Nenosiri jipya",
+      "confirmPassword": "Thibitisha nenosiri jipya",
+      "changePassword": "Badilisha nenosiri",
+      "changing": "Inabadilisha...",
+      "successTitle": "Nenosiri limebadilishwa",
+      "successDescription": "Nenosiri lako limebadilishwa kwa mafanikio. Mawasiliano yote yaliyopo yamefutwa.",
+      "allSessionsRevoked": "Utahitaji kuingia tena kwenye vifaa vingine.",
+      "incorrectCurrentPassword": "Nenosiri lako la sasa si sahihi.",
+      "changeFailed": "Imeshindwa kubadilisha nenosiri. Tafadhali jaribu tena.",
+      "accountInfoTitle": "Taarifa za akaunti",
+      "accountInfoDescription": "Maelezo yako ya sasa ya akaunti."
+    },
+    "validation": {
+      "fullNameRequired": "Ingiza jina lako kamili.",
+      "emailRequired": "Ingiza anwani yako ya barua pepe.",
+      "emailInvalid": "Ingiza anwani halali ya barua pepe.",
+      "passwordRequired": "Ingiza nenosiri lako.",
+      "passwordMinLength": "Tumia nenosiri la angalau sifa 8.",
+      "confirmPasswordRequired": "Thibitisha nenosiri lako.",
+      "passwordsDoNotMatch": "Nenosiri hazilingani.",
+      "currentPasswordRequired": "Ingiza nenosiri lako la sasa.",
+      "newPasswordRequired": "Ingiza nenosiri jipya."
+    }
+  },
+  "login": {
+    "brandDescription": "Usimamizi wa mradi wa ujenzi wa kiwango cha biashara. Rekodi za mkandarasi zilizothibitishwa. Uwezo wa uaminifu wa ushahidi wa blockchain. Iliundwa kwa wateja wanaodai uwajibikaji na waandarasi wanaofanya kazi vyema."
   },
   "dashboard": {
     "contractorTitle": "Dashibodi ya Kazi ya Mkandarasi",

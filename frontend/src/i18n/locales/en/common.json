@@ -20,6 +20,9 @@
     "returnToDashboard": "Return to dashboard",
     "notAvailable": "Not available",
     "notRecorded": "Not recorded",
+    "login": {
+      "brandDescription": "Enterprise-grade construction project management. Verified contractor records. Blockchain-backed evidence integrity. Built for clients who demand accountability and contractors who deliver excellence."
+    },
     "pageTitles": {
       "home": "Home",
       "dashboard": "Dashboard",
@@ -207,7 +210,68 @@
       "passwordRequired": "Enter your password.",
       "passwordMinLength": "Use a password of at least 8 characters."
     },
-    "accessBasedOnRole": "Access is based on the professional role recorded for your account. Records are supplied by the service."
+    "accessBasedOnRole": "Access is based on the professional role recorded for your account. Records are supplied by the service.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm password",
+    "currentPassword": "Current password",
+    "forgotPassword": {
+      "title": "Forgot password",
+      "description": "Enter your email address and we'll send you a link to reset your password.",
+      "sendLink": "Send reset link",
+      "sending": "Sending...",
+      "checkEmailTitle": "Check your email",
+      "checkEmailDescription": "If an account exists for that email, you will receive a password reset link shortly.",
+      "emailSent": "A password reset link has been sent to {{email}}.",
+      "checkSpam": "If you don't see it, check your spam folder.",
+      "backToSignIn": "Back to sign in",
+      "requestFailed": "Failed to send reset link. Please try again."
+    },
+    "resetPassword": {
+      "title": "Reset password",
+      "description": "Enter your new password below.",
+      "resetPassword": "Reset password",
+      "resetting": "Resetting...",
+      "successTitle": "Password reset",
+      "successDescription": "Your password has been successfully reset.",
+      "passwordUpdated": "Your password has been updated. You can now sign in with your new password.",
+      "signInNow": "Sign in now",
+      "invalidToken": "This reset link is invalid or has expired.",
+      "invalidTokenTitle": "Invalid reset link",
+      "invalidTokenDescription": "This password reset link is invalid or has expired. Please request a new one.",
+      "requestNewLink": "Request a new reset link",
+      "tokenExpired": "This reset link has expired. Please request a new one.",
+      "tokenUsed": "This reset link has already been used.",
+      "resetFailed": "Failed to reset password. Please try again."
+    },
+    "changePassword": {
+      "title": "Change password",
+      "description": "Enter your current password and a new password to update your credentials.",
+      "currentPassword": "Current password",
+      "newPassword": "New password",
+      "confirmPassword": "Confirm new password",
+      "changePassword": "Change password",
+      "changing": "Changing...",
+      "successTitle": "Password changed",
+      "successDescription": "Your password has been successfully changed. All active sessions have been revoked.",
+      "allSessionsRevoked": "You will need to sign in again on other devices.",
+      "incorrectCurrentPassword": "Your current password is incorrect.",
+      "changeFailed": "Failed to change password. Please try again.",
+      "accountInfoTitle": "Account information",
+      "accountInfoDescription": "Your current account details."
+    },
+    "validation": {
+      "fullNameRequired": "Enter your full name.",
+      "emailRequired": "Enter your email address.",
+      "emailInvalid": "Enter a valid email address.",
+      "passwordRequired": "Enter your password.",
+      "passwordMinLength": "Use a password of at least 8 characters.",
+      "confirmPasswordRequired": "Confirm your password.",
+      "passwordsDoNotMatch": "Passwords do not match.",
+      "currentPasswordRequired": "Enter your current password.",
+      "newPasswordRequired": "Enter a new password."
+    }
   },
   "dashboard": {
     "contractorTitle": "Contractor Work Dashboard",

@@ -1085,6 +1085,7 @@ model User {
   ProcurementDelivery                                    ProcurementDelivery[]
   Document                                               Document[]
   RefreshToken                                           RefreshToken[]
+  PasswordResetToken                                     PasswordResetToken[]
   ActivityProgressUpdate                                 ActivityProgressUpdate[]
   CollectionInstruction                                  CollectionInstruction[]
   ProjectExpense                                         ProjectExpense[]
@@ -1165,6 +1166,19 @@ model RefreshToken {
 
   @@index([userId])
   @@index([familyId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id           String   @id @default(uuid())
+  userId       String
+  tokenHash    String   @unique
+  expiresAt    DateTime
+  usedAt       DateTime?
+  createdAt    DateTime @default(now())
+  User         User     @relation(fields: [userId], references: [id])
+
+  @@index([userId])
   @@index([expiresAt])
 }
 

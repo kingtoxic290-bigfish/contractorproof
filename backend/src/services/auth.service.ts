@@ -18,11 +18,49 @@ import {
   clearFailedLoginAttempts,
   recordFailedLoginAttempt,
 } from "../middleware/rateLimit";
+import { sendNotificationEmail } from "../services/notifications/email.service";
+import { emailTemplates } from "../services/notifications/templates";
 import type { Request } from "express";
 
 const REFRESH_TOKEN_COOKIE = "refreshToken";
 const CSRF_TOKEN_COOKIE = "csrfToken";
 const REFRESH_TOKEN_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+const PASSWORD_RESET_TOKEN_EXPIRY_MS = 60 * 60 * 1000; // 1 hour
+const PASSWORD_RESET_RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
+const PASSWORD_RESET_RATE_LIMIT_MAX_ATTEMPTS = 3;
+
+const passwordResetRateLimitBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function prunePasswordResetBuckets(now: number): void {
+  for (const [key, bucket] of passwordResetRateLimitBuckets) {
+    if (bucket.resetAt <= now) passwordResetRateLimitBuckets.delete(key);
+  }
+}
+
+setInterval(() => {
+  const now = Date.now();
+  prunePasswordResetBuckets(now);
+}, PASSWORD_RESET_RATE_LIMIT_WINDOW_MS).unref();
+
+function checkPasswordResetRateLimit(email: string): void {
+  const normalizedEmail = email.trim().toLowerCase();
+  const key = `password-reset:${normalizedEmail}`;
+  const now = Date.now();
+  let bucket = passwordResetRateLimitBuckets.get(key);
+  if (!bucket || bucket.resetAt <= now) {
+    bucket = { count: 0, resetAt: now + PASSWORD_RESET_RATE_LIMIT_WINDOW_MS };
+    passwordResetRateLimitBuckets.set(key, bucket);
+  }
+  if (bucket.count >= PASSWORD_RESET_RATE_LIMIT_MAX_ATTEMPTS) {
+    const retryAfterSeconds = Math.ceil((bucket.resetAt - now) / 1000);
+    throw new ApiError(429, "RATE_LIMITED", "too many password reset requests; try again later");
+  }
+  bucket.count += 1;
+}
+
+function recordPasswordResetRequest(email: string): void {
+  checkPasswordResetRateLimit(email);
+}
 
 function cookieOptions(nodeEnv: string): Record<string, unknown> {
   return {
@@ -344,5 +382,120 @@ export const authService = {
       role,
     });
     return toPublicUser(created);
+  },
+
+  async forgotPassword(email: string): Promise<void> {
+    const normalizedEmail = email.trim().toLowerCase();
+    recordPasswordResetRequest(normalizedEmail);
+
+    const user = await userRepository.findByEmail(normalizedEmail);
+    if (!user) {
+      return;
+    }
+
+    const resetToken = cryptoRandomToken();
+    const tokenHash = crypto.createHash("sha256").update(resetToken).digest("hex");
+    const expiresAt = new Date(Date.now() + PASSWORD_RESET_TOKEN_EXPIRY_MS);
+
+    await prisma.passwordResetToken.create({
+      data: {
+        userId: user.id,
+        tokenHash,
+        expiresAt,
+      },
+    });
+
+    const frontendUrl = process.env.FRONTEND_URL ?? "http://localhost:5173";
+    const resetUrl = `${frontendUrl}/reset-password/${encodeURIComponent(resetToken)}`;
+
+    await sendNotificationEmail(
+      {
+        ...emailTemplates.passwordResetRequest({
+          recipientName: user.fullName,
+          resetUrl,
+          expiresAt: new Date(expiresAt).toLocaleString(),
+        }),
+        to: normalizedEmail,
+      }
+    );
+  },
+
+  async resetPassword(token: string, newPassword: string): Promise<void> {
+    if (!token || newPassword.length < 8) {
+      throw new ApiError(400, "VALIDATION_ERROR", "invalid token or password too short");
+    }
+
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    const stored = await prisma.passwordResetToken.findUnique({
+      where: { tokenHash },
+    });
+
+    if (!stored) {
+      throw new ApiError(400, "INVALID_TOKEN", "invalid or expired reset token");
+    }
+
+    if (stored.usedAt !== null) {
+      throw new ApiError(400, "TOKEN_USED", "reset token has already been used");
+    }
+
+    if (stored.expiresAt < new Date()) {
+      throw new ApiError(400, "TOKEN_EXPIRED", "reset token has expired");
+    }
+
+    const user = await userRepository.findById(stored.userId);
+    if (!user) {
+      throw new ApiError(404, "NOT_FOUND", "user not found");
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: user.id },
+        data: { passwordHash: await hashPassword(newPassword), updatedAt: new Date() },
+      });
+      await tx.passwordResetToken.update({
+        where: { id: stored.id },
+        data: { usedAt: new Date() },
+      });
+      await tx.refreshToken.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    });
+
+    await sendNotificationEmail(
+      {
+        ...emailTemplates.passwordResetConfirmed({
+          recipientName: user.fullName,
+        }),
+        to: user.email,
+      }
+    );
+  },
+
+  async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void> {
+    if (newPassword.length < 8) {
+      throw new ApiError(400, "VALIDATION_ERROR", "password must be at least 8 characters");
+    }
+
+    const user = await userRepository.findById(userId);
+    if (!user) {
+      throw new ApiError(404, "NOT_FOUND", "user not found");
+    }
+
+    const matches = await verifyPasswordOrDummy(user.passwordHash, currentPassword);
+    if (!matches) {
+      throw new ApiError(401, "UNAUTHENTICATED", "current password is incorrect");
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: user.id },
+        data: { passwordHash: await hashPassword(newPassword), updatedAt: new Date() },
+      });
+      await tx.refreshToken.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    });
   },
 };

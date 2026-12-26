@@ -130,3 +130,57 @@ export async function me(
     next(error);
   }
 }
+
+export async function forgotPassword(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { email } = req.body ?? {};
+    if (!email || typeof email !== "string") {
+      throw new HttpError(400, "email is required");
+    }
+    await authService.forgotPassword(email);
+    res.status(204).end();
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function resetPassword(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { token, password } = req.body ?? {};
+    if (!token || typeof token !== "string" || !password || typeof password !== "string") {
+      throw new HttpError(400, "token and password are required");
+    }
+    await authService.resetPassword(token, password);
+    res.status(204).end();
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function changePassword(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    if (!req.user) {
+      throw new HttpError(401, "unauthenticated");
+    }
+    const { currentPassword, newPassword } = req.body ?? {};
+    if (!currentPassword || typeof currentPassword !== "string" || !newPassword || typeof newPassword !== "string") {
+      throw new HttpError(400, "currentPassword and newPassword are required");
+    }
+    await authService.changePassword(req.user.id, currentPassword, newPassword);
+    res.status(204).end();
+  } catch (error) {
+    next(error);
+  }
+}

@@ -310,4 +310,52 @@ export const emailTemplates = {
       text: baseText(`Hello ${input.recipientName},\n\nProject ${input.projectName} has been marked as completed.\n\nProject: ${input.projectName}\n\nView project: ${input.projectUrl}`),
     };
   },
+
+  passwordResetRequest(input: {
+    recipientName: string;
+    resetUrl: string;
+    expiresAt: string;
+  }): NotificationEmailInput {
+    const body = `
+      <p style="margin:0 0 16px 0;font-size:14px;color:#374151;line-height:1.5;">Hello ${input.recipientName},</p>
+      <p style="margin:0 0 16px 0;font-size:14px;color:#374151;line-height:1.5;">
+        You requested a password reset for your ContractorProof account.
+      </p>
+      <p style="margin:16px 0 0 0;font-size:14px;color:#374151;line-height:1.5;">
+        Click the button below to set a new password. This link will expire on ${input.expiresAt}.
+      </p>
+      ${actionButton(input.resetUrl, "Reset Password")}
+      <p style="margin:16px 0 0 0;font-size:13px;color:#6b7280;">
+        If you did not request this, please ignore this email. Your password will remain unchanged.
+      </p>
+    `;
+
+    return {
+      subject: "Reset your ContractorProof password",
+      recipientName: input.recipientName,
+      html: baseHtml(body),
+      text: baseText(`Hello ${input.recipientName},\n\nYou requested a password reset for your ContractorProof account.\n\nReset your password: ${input.resetUrl}\n\nThis link will expire on ${input.expiresAt}.\n\nIf you did not request this, please ignore this email. Your password will remain unchanged.`),
+    };
+  },
+
+  passwordResetConfirmed(input: {
+    recipientName: string;
+  }): NotificationEmailInput {
+    const body = `
+      <p style="margin:0 0 16px 0;font-size:14px;color:#374151;line-height:1.5;">Hello ${input.recipientName},</p>
+      <p style="margin:0 0 16px 0;font-size:14px;color:#374151;line-height:1.5;">
+        Your ContractorProof password has been successfully reset.
+      </p>
+      <p style="margin:16px 0 0 0;font-size:14px;color:#374151;line-height:1.5;">
+        If you did not make this change, please contact support immediately.
+      </p>
+    `;
+
+    return {
+      subject: "Your ContractorProof password has been reset",
+      recipientName: input.recipientName,
+      html: baseHtml(body),
+      text: baseText(`Hello ${input.recipientName},\n\nYour ContractorProof password has been successfully reset.\n\nIf you did not make this change, please contact support immediately.`),
+    };
+  },
 };
